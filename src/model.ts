@@ -1,7 +1,7 @@
 export const CATEGORIES = [
   "Just chatting",
   "Tech & ideas",
-  "Languages",
+  "Campus life",
   "Outdoors",
   "Food & culture",
   "Gaming",
@@ -13,7 +13,6 @@ export type Lobby = {
   title: string;
   description: string;
   category: Category;
-  language: string;
   capacity: number;
   date: string;
   time: string;
@@ -28,7 +27,6 @@ export type NewLobby = Pick<
   | "title"
   | "description"
   | "category"
-  | "language"
   | "capacity"
   | "date"
   | "time"
@@ -42,7 +40,25 @@ export type AppState = {
 };
 
 export const DEMO_USER: Member = { id: "you", name: "Alex Morgan", avatar: 12 };
+export const DEMO_INVITE_CODE = "LL-GARCH7";
 export const STORAGE_KEY = "lunchlink-v1";
+export const LUNCH_MINUTES = 45;
+export const LUNCH_TIMES = Array.from({ length: 10 }, (_, index) =>
+  formatTime(11 * 60 + index * 15),
+);
+
+function formatTime(minutes: number): string {
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function minutesSinceMidnight(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+export function timeEnd(time: string): string {
+  return formatTime(minutesSinceMidnight(time) + LUNCH_MINUTES);
+}
 
 export function dateKey(offset = 0): string {
   const date = new Date();
@@ -69,12 +85,11 @@ export function initialState(): AppState {
     { id: "maya", name: "Maya", avatar: 49 },
     { id: "leo", name: "Leo", avatar: 14 },
   ];
-  const seeds: [string, string, Category, string, string, number, number][] = [
+  const seeds: [string, string, Category, string, number, number][] = [
     [
       "New here? Let's do lunch.",
       "New city, new semester, new faces. Come as you are, grab something good, and let's make campus feel a little more like home.",
       "Just chatting",
-      "English",
       "12:00",
       4,
       6,
@@ -83,16 +98,14 @@ export function initialState(): AppState {
       "Big ideas, small talk",
       "AI, side projects, and the ideas that keep you up at night. No pitch decks, just a relaxed lunch with curious people.",
       "Tech & ideas",
-      "English",
       "12:15",
       3,
       5,
     ],
     [
-      "A little Deutsch, a lot of fun",
-      "A friendly place to practise German, make mistakes, and laugh together. All levels welcome, from Hallo to fluent.",
-      "Languages",
-      "German & English",
+      "What's good around campus?",
+      "Swap favourite study spots, campus shortcuts, and places to spend a free afternoon. New to Garching? Pull up a chair.",
+      "Campus life",
       "12:30",
       3,
       6,
@@ -101,7 +114,6 @@ export function initialState(): AppState {
       "Trails, tales & weekend plans",
       "Looking for your next hiking buddy? Let's swap favourite trails around Munich and dream up a weekend adventure.",
       "Outdoors",
-      "English",
       "12:30",
       2,
       5,
@@ -110,7 +122,6 @@ export function initialState(): AppState {
       "A little taste of everywhere",
       "The foods we miss, the places we call home, and the best hidden gems in Munich. Bring your appetite and a story.",
       "Food & culture",
-      "English",
       "13:00",
       5,
       6,
@@ -119,9 +130,16 @@ export function initialState(): AppState {
       "One more game?",
       "Board games, co-op adventures, and friendly debates about the best game of all time. Everyone is welcome at this table.",
       "Gaming",
-      "English",
       "13:15",
       6,
+      6,
+    ],
+    [
+      "Lunch after the campus tour",
+      "Meet the other students from today's campus tour for a relaxed lunch.",
+      "Campus life",
+      "11:15",
+      2,
       6,
     ],
   ];
@@ -131,25 +149,25 @@ export function initialState(): AppState {
     feedback: [],
     lobbies: seeds.map(
       (
-        [title, description, category, language, time, count, capacity],
+        [title, description, category, time, count, capacity],
         index,
       ) => {
         const members = Array.from(
           { length: count },
           (_, position) => people[(index + position) % people.length],
         );
+        const inviteCode = `LL-GARCH${index + 1}`;
         return {
           id: `lunch-${index + 1}`,
           title,
           description,
           category,
-          language,
           time,
           capacity,
           date: dateKey(),
           location: "Mensa Garching",
-          visibility: "public",
-          inviteCode: `LL-GARCH${index + 1}`,
+          visibility: inviteCode === DEMO_INVITE_CODE ? "private" : "public",
+          inviteCode,
           host: members[0],
           members,
         };
@@ -187,13 +205,11 @@ export function leaveLobby(lobby: Lobby, userId: string): Lobby {
   };
 }
 
-export function createLobby(input: NewLobby, host: Member): Lobby {
+function validateLunch(input: NewLobby): NewLobby {
   if (input.title.trim().length < 5 || input.title.trim().length > 70)
     throw new Error("Give your lunch a title between 5 and 70 characters.");
   if (!CATEGORIES.includes(input.category))
     throw new Error("Choose a topic for your lunch.");
-  if (!input.language.trim() || input.language.length > 40)
-    throw new Error("Choose a conversation language.");
   if (
     !Number.isInteger(input.capacity) ||
     input.capacity < 2 ||
@@ -206,14 +222,36 @@ export function createLobby(input: NewLobby, host: Member): Lobby {
     Number.isNaN(Date.parse(`${input.date}T12:00:00`))
   )
     throw new Error("Choose today or a future date.");
-  if (!/^(11|12|13):(00|15|30|45)$/.test(input.time) || input.time > "13:30")
+  if (!LUNCH_TIMES.includes(input.time))
     throw new Error(
-      "Choose a start time from 11:00 to 13:30. Lunch ends by 14:00.",
+      "Choose a start time from 11:00 to 13:15. Lunch ends by 14:00.",
     );
   return {
     ...input,
     title: input.title.trim(),
     description: input.description.trim().slice(0, 500),
+  };
+}
+
+export function assertNoOverlap(
+  lobbies: Lobby[],
+  lunch: Pick<Lobby, "date" | "time"> & { id?: string },
+  memberIds: string[],
+): void {
+  const overlaps = lobbies.some(
+    (lobby) =>
+      lobby.id !== lunch.id &&
+      lobby.date === lunch.date &&
+      lunch.time < timeEnd(lobby.time) &&
+      lobby.time < timeEnd(lunch.time) &&
+      lobby.members.some((member) => memberIds.includes(member.id)),
+  );
+  if (overlaps) throw new Error("This time overlaps another lunch booking.");
+}
+
+export function createLobby(input: NewLobby, host: Member): Lobby {
+  return {
+    ...validateLunch(input),
     id: crypto.randomUUID(),
     host,
     members: [host],
@@ -222,10 +260,20 @@ export function createLobby(input: NewLobby, host: Member): Lobby {
   };
 }
 
+export function updateLobby(lobby: Lobby, input: NewLobby, host: Member): Lobby {
+  if (lobby.host.id !== host.id) throw new Error("Only the host can edit this lunch.");
+  const updated = validateLunch(input);
+  if (updated.capacity < lobby.members.length)
+    throw new Error("Keep enough seats for everyone who has already joined.");
+  return { ...lobby, ...updated };
+}
+
 export function restoreState(raw: string | null): AppState {
   if (!raw) return initialState();
   try {
-    const state = JSON.parse(raw) as AppState;
+    const state = JSON.parse(raw) as Omit<AppState, "lobbies"> & {
+      lobbies: (Omit<Lobby, "category"> & { category: Category | "Languages"; language?: string })[];
+    };
     if (
       !Array.isArray(state.lobbies) ||
       !Array.isArray(state.saved) ||
@@ -247,9 +295,8 @@ export function restoreState(raw: string | null): AppState {
           typeof lobby.description === "string" &&
           typeof lobby.date === "string" &&
           typeof lobby.time === "string" &&
-          typeof lobby.language === "string" &&
           typeof lobby.inviteCode === "string" &&
-          CATEGORIES.includes(lobby.category) &&
+          (lobby.category === "Languages" || CATEGORIES.includes(lobby.category)) &&
           ["public", "private"].includes(lobby.visibility) &&
           Number.isInteger(lobby.capacity) &&
           lobby.capacity >= 2 &&
@@ -267,7 +314,26 @@ export function restoreState(raw: string | null): AppState {
       )
     )
       return initialState();
-    return state;
+    const fixtures = initialState().lobbies;
+    const campusLunch = fixtures[2];
+    const lobbies = state.lobbies
+      .filter((lobby) => LUNCH_TIMES.includes(lobby.time))
+      .map(({ language: _language, category, ...lobby }): Lobby => {
+        if (category !== "Languages") return { ...lobby, category };
+        if (lobby.id === campusLunch.id) {
+          return {
+            ...lobby,
+            title: campusLunch.title,
+            description: campusLunch.description,
+            category: campusLunch.category,
+          };
+        }
+        return { ...lobby, category: "Just chatting" };
+      });
+    const saved = state.saved.filter((id) => lobbies.some((lobby) => lobby.id === id));
+    const sampleInvite = fixtures.find((lobby) => lobby.inviteCode === DEMO_INVITE_CODE)!;
+    if (!lobbies.some((lobby) => lobby.id === sampleInvite.id)) lobbies.push(sampleInvite);
+    return { ...state, lobbies, saved };
   } catch {
     return initialState();
   }

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertNoOverlap,
   createLobby,
   dateKey,
+  DEMO_INVITE_CODE,
   DEMO_USER,
   initialState,
   joinLobby,
   leaveLobby,
   restoreState,
+  timeEnd,
+  updateLobby,
   type NewLobby,
 } from "./model";
 
@@ -14,7 +18,6 @@ const input: NewLobby = {
   title: "Lunch with new friends",
   description: "A relaxed lunch.",
   category: "Just chatting",
-  language: "English",
   capacity: 4,
   date: dateKey(),
   time: "12:00",
@@ -45,6 +48,12 @@ describe("lunch membership", () => {
       joinLobby(lobby, DEMO_USER, lobby.inviteCode.toLowerCase()).members,
     ).toHaveLength(5);
   });
+  it("provides an invite-only fixture that is joinable with the demo code", () => {
+    const lunch = initialState().lobbies.find((lobby) => lobby.inviteCode === DEMO_INVITE_CODE)!;
+    expect(lunch.visibility).toBe("private");
+    expect(() => joinLobby(lunch, DEMO_USER)).toThrow("invite");
+    expect(joinLobby(lunch, DEMO_USER, DEMO_INVITE_CODE).members).toContain(DEMO_USER);
+  });
   it("keeps hosts from silently leaving their lunch", () => {
     const lobby = createLobby(input, DEMO_USER);
     expect(() => leaveLobby(lobby, DEMO_USER.id)).toThrow("hosting");
@@ -58,7 +67,12 @@ describe("Garching pilot rules", () => {
     expect(lobby.members).toEqual([DEMO_USER]);
     expect(lobby.inviteCode).toMatch(/^LL-/);
   });
-  it.each(["10:45", "13:45", "14:00", "25:00"])(
+  it("uses 45-minute slots with a final start of 13:15", () => {
+    const lunch = createLobby({ ...input, time: "13:15" }, DEMO_USER);
+    expect(timeEnd(lunch.time)).toBe("14:00");
+    expect(timeEnd("12:00")).toBe("12:45");
+  });
+  it.each(["10:45", "13:30", "13:45", "14:00", "25:00"])(
     "rejects a start time of %s",
     (time) => {
       expect(() => createLobby({ ...input, time }, DEMO_USER)).toThrow(
@@ -79,6 +93,27 @@ describe("Garching pilot rules", () => {
       createLobby({ ...input, date: "2020-01-01" }, DEMO_USER),
     ).toThrow("future");
   });
+  it("allows back-to-back bookings and rejects overlaps", () => {
+    const lunch = createLobby(input, DEMO_USER);
+    expect(() =>
+      assertNoOverlap([lunch], { ...input, time: "12:30" }, [DEMO_USER.id]),
+    ).toThrow("overlaps");
+    expect(() =>
+      assertNoOverlap([lunch], { ...input, time: "12:45" }, [DEMO_USER.id]),
+    ).not.toThrow();
+    expect(() => assertNoOverlap([lunch], lunch, [DEMO_USER.id])).not.toThrow();
+  });
+  it("keeps an edited lunch's members, identity, and invitation", () => {
+    const lunch = createLobby(input, DEMO_USER);
+    const updated = updateLobby(lunch, { ...input, time: "11:00" }, DEMO_USER);
+    expect(updated).toMatchObject({
+      id: lunch.id,
+      members: lunch.members,
+      inviteCode: lunch.inviteCode,
+      time: "11:00",
+    });
+    expect(() => updateLobby(lunch, input, { ...DEMO_USER, id: "guest" })).toThrow("host");
+  });
 });
 
 describe("local persistence", () => {
@@ -89,10 +124,29 @@ describe("local persistence", () => {
     state.lobbies[0] = joinLobby(state.lobbies[0], DEMO_USER);
     expect(restoreState(JSON.stringify(state))).toEqual(state);
   });
+  it("updates the legacy language fixture without losing its membership", () => {
+    const state = initialState();
+    const previous = {
+      ...joinLobby(state.lobbies[2], DEMO_USER),
+      category: "Languages",
+      title: "Old language table",
+      language: "German & English",
+    };
+    const restored = restoreState(JSON.stringify({
+      ...state,
+      lobbies: state.lobbies.map((lobby) => lobby.id === previous.id ? previous : lobby),
+    }));
+    expect(restored.lobbies[2]).toMatchObject({
+      title: "What's good around campus?",
+      category: "Campus life",
+      members: previous.members,
+    });
+    expect(restored.lobbies[2]).not.toHaveProperty("language");
+  });
   it.each([null, "broken", "{}", '{"lobbies":[{}],"saved":[],"feedback":[]}'])(
     "recovers safely from malformed storage: %s",
     (raw) => {
-      expect(restoreState(raw).lobbies).toHaveLength(6);
+      expect(restoreState(raw).lobbies).toHaveLength(initialState().lobbies.length);
     },
   );
 });

@@ -49,19 +49,23 @@ import {
   X,
   Gamepad2,
   Lightbulb,
-  Languages,
   type LucideIcon,
 } from "lucide-react";
 import {
   CATEGORIES,
+  DEMO_INVITE_CODE,
   DEMO_USER,
+  LUNCH_TIMES,
   STORAGE_KEY,
+  assertNoOverlap,
   createLobby,
   dateKey,
   friendlyDate,
   joinLobby,
   leaveLobby,
   restoreState,
+  timeEnd,
+  updateLobby,
   type AppState,
   type Category,
   type Lobby,
@@ -71,8 +75,8 @@ import {
 
 type View = "discover" | "lunches" | "saved" | "campus";
 type Modal =
-  | "login"
   | "create"
+  | "edit"
   | "detail"
   | "invite"
   | "pilot"
@@ -80,12 +84,13 @@ type Modal =
   | "notifications"
   | "profile"
   | "cancel"
+  | "leave"
   | "report"
   | null;
 const categoryIcons: Record<Category, LucideIcon> = {
   "Just chatting": Coffee,
   "Tech & ideas": Lightbulb,
-  Languages,
+  "Campus life": GraduationCap,
   Outdoors: Mountain,
   "Food & culture": Soup,
   Gaming: Gamepad2,
@@ -93,14 +98,10 @@ const categoryIcons: Record<Category, LucideIcon> = {
 const categoryClasses: Record<Category, string> = {
   "Just chatting": "peach",
   "Tech & ideas": "lilac",
-  Languages: "blue",
+  "Campus life": "blue",
   Outdoors: "mint",
   "Food & culture": "rose",
   Gaming: "yellow",
-};
-const timeEnd = (time: string) => {
-  const [hours, minutes] = time.split(":").map(Number);
-  return `${String(hours + Math.floor((minutes + 30) / 60)).padStart(2, "0")}:${String((minutes + 30) % 60).padStart(2, "0")}`;
 };
 
 function Avatar({
@@ -217,10 +218,6 @@ function LobbyCard({
           <Clock3 size={14} />
           {lobby.time} - {timeEnd(lobby.time)}
         </span>
-        <span>
-          <Globe2 size={14} />
-          {lobby.language}
-        </span>
       </div>
       <div className="card-location">
         <MapPin size={14} />
@@ -268,15 +265,15 @@ function LobbyCard({
   );
 }
 
-function CreateForm({
-  user,
-  onCreate,
+function LunchForm({
+  lunch,
+  onSubmit,
 }: {
-  user: Member;
-  onCreate: (lobby: Lobby) => void;
+  lunch?: Lobby;
+  onSubmit: (input: NewLobby) => void;
 }) {
-  const [capacity, setCapacity] = useState(6);
-  const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [capacity, setCapacity] = useState(lunch?.capacity ?? 6);
+  const [visibility, setVisibility] = useState(lunch?.visibility ?? "public");
   const [error, setError] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -286,13 +283,12 @@ function CreateForm({
         title: String(data.get("title")),
         description: String(data.get("description")),
         category: data.get("category") as Category,
-        language: String(data.get("language")),
         date: String(data.get("date")),
         time: String(data.get("time")),
         capacity,
         visibility,
       };
-      onCreate(createLobby(input, user));
+      onSubmit(input);
     } catch (issue) {
       setError((issue as Error).message);
     }
@@ -303,6 +299,7 @@ function CreateForm({
         Give your lunch a name{" "}
         <input
           name="title"
+          defaultValue={lunch?.title}
           placeholder="Something you'd love to talk about..."
           minLength={5}
           maxLength={70}
@@ -314,33 +311,20 @@ function CreateForm({
         A little more about it <span className="optional">Optional</span>
         <textarea
           name="description"
+          defaultValue={lunch?.description}
           placeholder="What's on the menu for conversation?"
           maxLength={500}
           rows={3}
         />
       </label>
-      <div className="form-grid">
-        <label>
-          Topic
-          <select name="category">
-            {CATEGORIES.map((category) => (
-              <option key={category}>{category}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Conversation language
-          <select name="language">
-            <option>English</option>
-            <option>German</option>
-            <option>German & English</option>
-            <option>Spanish</option>
-            <option>French</option>
-            <option>Italian</option>
-            <option>Any language</option>
-          </select>
-        </label>
-      </div>
+      <label>
+        Topic
+        <select name="category" defaultValue={lunch?.category}>
+          {CATEGORIES.map((category) => (
+            <option key={category}>{category}</option>
+          ))}
+        </select>
+      </label>
       <div className="form-grid">
         <label>
           Date
@@ -348,22 +332,18 @@ function CreateForm({
             type="date"
             name="date"
             min={dateKey()}
-            defaultValue={dateKey()}
+            defaultValue={lunch?.date ?? dateKey()}
             required
           />
         </label>
         <label>
           Start time
-          <select name="time" defaultValue="12:00">
-            {Array.from({ length: 11 }, (_, index) => {
-              const total = 660 + index * 15;
-              const time = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-              return (
-                <option key={time} value={time}>
-                  {time} - {timeEnd(time)}
-                </option>
-              );
-            })}
+          <select name="time" defaultValue={lunch?.time ?? "12:00"}>
+            {LUNCH_TIMES.map((time) => (
+              <option key={time} value={time}>
+                {time} - {timeEnd(time)}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -384,7 +364,7 @@ function CreateForm({
           <button
             type="button"
             aria-label="Fewer seats"
-            disabled={capacity <= 2}
+            disabled={capacity <= Math.max(2, lunch?.members.length ?? 0)}
             onClick={() => setCapacity(capacity - 1)}
           >
             <Minus size={16} />
@@ -414,8 +394,8 @@ function CreateForm({
             />
             <Globe2 size={19} />
             <span>
-              <b>Everyone on campus</b>
-              <small>Open to all TUM students</small>
+              <b>Open table</b>
+              <small>Listed in discovery</small>
             </span>
             {visibility === "public" && <Check size={17} />}
           </label>
@@ -445,8 +425,8 @@ function CreateForm({
           <Heart size={14} /> A little courage goes a long way.
         </span>
         <button className="button primary" type="submit">
-          <Plus size={17} />
-          Create lobby
+          {lunch ? <Check size={17} /> : <Plus size={17} />}
+          {lunch ? "Save changes" : "Create lunch"}
         </button>
       </div>
     </form>
@@ -470,9 +450,9 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [day, setDay] = useState(dateKey());
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [language, setLanguage] = useState("All languages");
+  const [finishBy, setFinishBy] = useState("");
   const [seatsOnly, setSeatsOnly] = useState(false);
-  const [sort, setSort] = useState("recommended");
+  const [sort, setSort] = useState("earliest");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
   const [inviteError, setInviteError] = useState("");
@@ -480,7 +460,6 @@ export default function App() {
   const [feedbackError, setFeedbackError] = useState("");
   const [lunchTab, setLunchTab] = useState("all");
   const [reportText, setReportText] = useState("");
-  const pendingAction = useRef<((user: Member) => void) | null>(null);
   const storageWarning = useRef(false);
   const boardRef = useRef<HTMLElement>(null);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
@@ -494,8 +473,7 @@ export default function App() {
         `${second.date}${second.time}`,
       ),
     );
-  const activeFilters =
-    Number(language !== "All languages") + Number(seatsOnly);
+  const activeFilters = Number(Boolean(finishBy)) + Number(seatsOnly);
 
   useEffect(() => {
     try {
@@ -537,40 +515,56 @@ export default function App() {
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function authenticate(action: (member: Member) => void) {
-    if (state.user) {
-      action(state.user);
-      return;
-    }
-    pendingAction.current = action;
-    setModal("login");
-  }
   function openCreate() {
-    authenticate(() => setModal("create"));
+    setModal("create");
   }
   function openDetails(lobby: Lobby) {
     setSelectedId(lobby.id);
     setModal("detail");
   }
   function join(lobby: Lobby, code?: string) {
-    authenticate((member) => {
-      try {
-        const joined = joinLobby(lobby, member, code);
-        setState((current) => ({
-          ...current,
-          lobbies: current.lobbies.map((item) =>
-            item.id === lobby.id ? joined : item,
-          ),
-        }));
-        setSelectedId(lobby.id);
-        setModal("detail");
-        toast.success("You're at the table!", {
-          description: `${friendlyDate(lobby.date)}, ${lobby.time} at Mensa Garching.`,
-        });
-      } catch (issue) {
-        toast.error((issue as Error).message);
-      }
-    });
+    if (!state.user) return;
+    try {
+      const joined = joinLobby(lobby, state.user, code);
+      assertNoOverlap(state.lobbies, lobby, [state.user.id]);
+      setState((current) => ({
+        ...current,
+        lobbies: current.lobbies.map((item) =>
+          item.id === lobby.id ? joined : item,
+        ),
+      }));
+      setSelectedId(lobby.id);
+      setModal("detail");
+      toast.success("You're at the table!", {
+        description: `${friendlyDate(lobby.date)}, ${lobby.time} at Mensa Garching.`,
+      });
+    } catch (issue) {
+      toast.error((issue as Error).message);
+    }
+  }
+  function submitLunch(input: NewLobby, original?: Lobby) {
+    if (!state.user) return;
+    const lunch = original
+      ? updateLobby(original, input, state.user)
+      : createLobby(input, state.user);
+    const scheduleChanged =
+      !original || original.date !== lunch.date || original.time !== lunch.time;
+    if (scheduleChanged)
+      assertNoOverlap(state.lobbies, lunch, lunch.members.map(({ id }) => id));
+    setState((current) => ({
+      ...current,
+      lobbies: original
+        ? current.lobbies.map((item) => item.id === lunch.id ? lunch : item)
+        : [lunch, ...current.lobbies],
+    }));
+    setSelectedId(lunch.id);
+    setModal("detail");
+    setDay(lunch.date);
+    setCategory("All lunches");
+    setQuery("");
+    setFinishBy("");
+    setSeatsOnly(false);
+    toast.success(original ? "Lunch updated." : "Your table is open.");
   }
   function save(id: string) {
     setState((current) => ({
@@ -658,7 +652,7 @@ export default function App() {
       return;
     }
     setInviteError("");
-    join(lobby, inviteCode);
+    openDetails(lobby);
   }
   function submitFeedback(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -696,7 +690,7 @@ export default function App() {
       (lobby) =>
         lobby.date === day &&
         (category === "All lunches" || lobby.category === category) &&
-        (language === "All languages" || lobby.language.includes(language)) &&
+        (!finishBy || timeEnd(lobby.time) <= finishBy) &&
         (!seatsOnly || lobby.members.length < lobby.capacity),
     );
   if (view === "lunches")
@@ -713,7 +707,7 @@ export default function App() {
     );
   if (query.trim())
     visibleLobbies = visibleLobbies.filter((lobby) =>
-      `${lobby.title} ${lobby.description} ${lobby.language} ${lobby.category} ${lobby.host.name}`
+      `${lobby.title} ${lobby.description} ${lobby.category} ${lobby.host.name}`
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
     );
@@ -758,8 +752,8 @@ export default function App() {
   );
   const isHost = selected?.host.id === state.user?.id;
   const modalTitles: Record<Exclude<Modal, null>, string> = {
-    login: "Your campus. Your people.",
     create: "Make room for a new connection.",
+    edit: "Edit your lunch",
     detail: selected?.title ?? "Lunch details",
     invite: "There is a seat with your name on it.",
     pilot: "Small tables. A big hello.",
@@ -767,8 +761,60 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     cancel: "Cancel this lunch?",
+    leave: "Leave this lunch?",
     report: "Keep our tables welcoming.",
   };
+  const modalDescriptions: Record<Exclude<Modal, null>, string> = {
+    create: "Pick a topic, time, and number of seats.",
+    edit: "Changes appear immediately in this browser.",
+    detail: selected
+      ? `${friendlyDate(selected.date)} at ${selected.time}–${timeEnd(selected.time)}`
+      : "Details for this lunch.",
+    invite: "Enter the code your host shared with you.",
+    pilot: "Small-group lunches at Mensa Garching.",
+    feedback: "Share feedback about this prototype.",
+    notifications: "Updates and upcoming lunch plans.",
+    profile: "Your fictional student account.",
+    cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
+    leave: "Your seat will become available again.",
+    report: "This form saves your concern on this device.",
+  };
+
+  if (!state.user) {
+    return (
+      <main className="demo-landing">
+        <div className="demo-landing-copy">
+          <div className="brand">
+            <span className="brand-mark"><UtensilsCrossed size={23} /></span>
+            <span>lunchlink<span className="brand-period">.</span></span>
+          </div>
+          <h1>Find someone to have lunch with.</h1>
+          <p>
+            Discover a small, welcoming lunch group at Mensa Garching, or
+            invite others to your own table.
+          </p>
+          <button
+            className="button primary"
+            onClick={() => {
+              const code = new URLSearchParams(window.location.search).get("invite");
+              setInviteCode(code ?? "");
+              setInviteError("");
+              setModal(code ? "invite" : null);
+              setState((current) => ({ ...current, user: DEMO_USER }));
+              navigate("discover");
+            }}
+          >
+            Continue as a demo student <ArrowRight size={17} />
+          </button>
+          <p className="demo-landing-note">
+            Student project prototype. Try fictional lunches without a TUM
+            account or password. Changes stay in this browser.
+          </p>
+        </div>
+        <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" fetchPriority="high" />
+      </main>
+    );
+  }
 
   const sidebarContent = (
     <>
@@ -786,7 +832,7 @@ export default function App() {
       </button>
       <div className="sidebar-campus">
         <span className="campus-dot" />
-        TUM Garching<span className="pilot-mini">PILOT</span>
+        TUM Garching<span className="pilot-mini">DEMO</span>
       </div>
       <nav className="main-nav">
         <span className="nav-caption">A PLACE AT THE TABLE</span>
@@ -876,24 +922,13 @@ export default function App() {
             className="profile-button"
             onClick={() => {
               setMobileMenu(false);
-              pendingAction.current = null;
-              setModal(state.user ? "profile" : "login");
+              setModal("profile");
             }}
           >
-            {state.user ? (
-              <Avatar member={state.user} />
-            ) : (
-              <span className="guest-avatar">
-                <GraduationCap size={21} />
-              </span>
-            )}
+            <Avatar member={state.user} />
             <span>
-              <strong>
-                {state.user ? "Alex Morgan" : "Hello, future friend"}
-              </strong>
-              <small>
-                {state.user ? "Demo student account" : "Your campus community"}
-              </small>
+              <strong>Alex Morgan</strong>
+              <small>Demo student account</small>
             </span>
             <ChevronRight size={15} />
           </button>
@@ -930,9 +965,7 @@ export default function App() {
               >
                 <Menu size={23} />
               </button>
-              <span className="topbar-label">
-                Your campus, a little closer.
-              </span>
+              <span className="topbar-label">Fictional demo</span>
               <span className="mobile-brand">lunchlink.</span>
             </div>
             <div className="topbar-actions">
@@ -954,27 +987,13 @@ export default function App() {
                 <Bell size={19} />
                 <span />
               </button>
-              {state.user ? (
-                <button
-                  className="topbar-avatar"
-                  aria-label="Your profile"
-                  onClick={() => setModal("profile")}
-                >
-                  <Avatar member={state.user} />
-                </button>
-              ) : (
-                <button
-                  className="login-button"
-                  onClick={() => {
-                    pendingAction.current = null;
-                    setModal("login");
-                  }}
-                >
-                  <span className="tum-small">TUM</span>
-                  <span>Student login</span>
-                  <ArrowRight size={14} />
-                </button>
-              )}
+              <button
+                className="topbar-avatar"
+                aria-label="Your profile"
+                onClick={() => setModal("profile")}
+              >
+                <Avatar member={state.user} />
+              </button>
             </div>
           </header>
           <main className="main-content">
@@ -992,7 +1011,7 @@ export default function App() {
                 onClick={openCreate}
               >
                 <Plus size={18} />
-                Create a lobby
+                Create lunch
               </button>
             </div>
             {view === "discover" && (
@@ -1084,8 +1103,7 @@ export default function App() {
                   <div>
                     <h3>Different places. One shared table.</h3>
                     <p>
-                      Every language, background, and field of study is welcome
-                      here.
+                      Every background and field of study is welcome here.
                     </p>
                   </div>
                   <button
@@ -1158,7 +1176,7 @@ export default function App() {
                       <input
                         type="search"
                         aria-label="Search lunches"
-                        placeholder="A topic, a language, your kind of people..."
+                        placeholder="Search by topic or lunch name"
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                       />
@@ -1225,17 +1243,15 @@ export default function App() {
                   {filtersOpen && view === "discover" && (
                     <div className="advanced-filters">
                       <label>
-                        Conversation language
+                        Finish by
                         <select
-                          value={language}
-                          onChange={(event) => setLanguage(event.target.value)}
+                          value={finishBy}
+                          onChange={(event) => setFinishBy(event.target.value)}
                         >
-                          <option>All languages</option>
-                          <option>English</option>
-                          <option>German</option>
-                          <option>Spanish</option>
-                          <option>French</option>
-                          <option>Italian</option>
+                          <option value="">Any time</option>
+                          {LUNCH_TIMES.map(timeEnd).map((time) => (
+                            <option key={time}>{time}</option>
+                          ))}
                         </select>
                       </label>
                       <label className="checkbox-label">
@@ -1251,7 +1267,7 @@ export default function App() {
                       <button
                         className="text-button"
                         onClick={() => {
-                          setLanguage("All languages");
+                          setFinishBy("");
                           setSeatsOnly(false);
                         }}
                       >
@@ -1303,7 +1319,7 @@ export default function App() {
                         aria-label="Sort lunches"
                         onChange={(event) => setSort(event.target.value)}
                       >
-                        <option value="recommended">Recommended</option>
+                        <option value="default">Default order</option>
                         <option value="earliest">Earliest first</option>
                         <option value="seats">Most open seats</option>
                       </select>
@@ -1356,7 +1372,7 @@ export default function App() {
                             className="button secondary"
                             onClick={() => {
                               setQuery("");
-                              setLanguage("All languages");
+                              setFinishBy("");
                               setSeatsOnly(false);
                               setCategory("All lunches");
                             }}
@@ -1378,7 +1394,7 @@ export default function App() {
                           {view === "discover" ? (
                             <>
                               <Plus size={16} />
-                              Create a lobby
+                              Create lunch
                             </>
                           ) : (
                             <>
@@ -1555,14 +1571,13 @@ export default function App() {
         onOpenChange={(open) => {
           if (!open) {
             setModal(null);
-            pendingAction.current = null;
           }
         }}
       >
         <Dialog.Portal>
           <Dialog.Backdrop className="dialog-backdrop" />
           <Dialog.Popup
-            className={`dialog ${modal === "create" || modal === "detail" ? "dialog-wide" : ""}`}
+            className={`dialog ${modal === "create" || modal === "edit" || modal === "detail" ? "dialog-wide" : ""}`}
           >
             <Dialog.Close
               className="icon-button dialog-close"
@@ -1574,100 +1589,17 @@ export default function App() {
               <span className="dialog-kicker">LUNCHLINK CAMPUS CLUB</span>
               <Dialog.Title>{modal ? modalTitles[modal] : ""}</Dialog.Title>
               <Dialog.Description className="dialog-description">
-                {modal === "create"
-                  ? "A good lunch starts with someone pulling up a chair."
-                  : modal === "login"
-                    ? "Good conversations start with a familiar campus."
-                    : modal === "detail" && selected
-                      ? `${friendlyDate(selected.date)} at ${selected.time} - ${timeEnd(selected.time)}`
-                      : modal === "feedback"
-                        ? "The honest version. We are listening."
-                        : modal === "invite"
-                          ? "A personal invitation to a shared table."
-                          : modal === "cancel"
-                            ? "Everyone at the table will lose this lunch plan."
-                            : modal === "report"
-                              ? "Tell us if something at the table does not feel right."
-                              : "A little less alone. A little more together."}
+                {modal ? modalDescriptions[modal] : ""}
               </Dialog.Description>
             </div>
-            {modal === "login" && (
-              <div className="login-content">
-                <div className="tum-block">
-                  <span>TUM</span>
-                  <div>
-                    Technical University
-                    <br />
-                    of Munich
-                  </div>
-                  <ShieldCheck size={28} />
-                </div>
-                <div className="login-reasons">
-                  <span>
-                    <GraduationCap size={18} />A community for enrolled students
-                  </span>
-                  <span>
-                    <Users size={18} />
-                    Small tables, genuine connections
-                  </span>
-                  <span>
-                    <Heart size={18} />
-                    Every background belongs
-                  </span>
-                </div>
-                <div className="demo-notice">
-                  <strong>A quick note about this preview</strong>
-                  <p>
-                    TUM single sign-on is not connected yet. Continue with a
-                    demo student profile to try LunchLink. No enrollment is
-                    verified and no password is collected.
-                  </p>
-                </div>
-                <button
-                  className="button primary full-width"
-                  onClick={() => {
-                    setState((current) => ({ ...current, user: DEMO_USER }));
-                    setModal(null);
-                    const action = pendingAction.current;
-                    pendingAction.current = null;
-                    action?.(DEMO_USER);
-                    toast.success("Welcome to the table, Alex.", {
-                      description:
-                        "You are exploring with a local demo account.",
-                    });
-                  }}
-                >
-                  Continue as a demo student
-                  <ArrowRight size={17} />
-                </button>
-                <p className="privacy-note">
-                  <LockKeyhole size={12} />
-                  Your demo data stays in this browser.
-                </p>
-              </div>
+            {modal === "create" && (
+              <LunchForm onSubmit={(input) => submitLunch(input)} />
             )}
-            {modal === "create" && state.user && (
-              <CreateForm
-                user={state.user}
-                onCreate={(lobby) => {
-                  setState((current) => ({
-                    ...current,
-                    lobbies: [lobby, ...current.lobbies],
-                  }));
-                  setSelectedId(lobby.id);
-                  setModal("detail");
-                  setDay(lobby.date);
-                  setCategory("All lunches");
-                  setQuery("");
-                  setLanguage("All languages");
-                  setSeatsOnly(false);
-                  toast.success("Your table is open.", {
-                    description:
-                      lobby.visibility === "private"
-                        ? "Copy the invite code to bring your people."
-                        : "Here is to a few new faces.",
-                  });
-                }}
+            {modal === "edit" && selected && isHost && (
+              <LunchForm
+                key={selected.id}
+                lunch={selected}
+                onSubmit={(input) => submitLunch(input, selected)}
               />
             )}
             {modal === "detail" && selected && (
@@ -1719,10 +1651,10 @@ export default function App() {
                     </span>
                   </span>
                   <span>
-                    <Globe2 size={19} />
+                    <Clock3 size={19} />
                     <span>
-                      <small>CONVERSATION</small>
-                      <strong>{selected.language}</strong>
+                      <small>DURATION</small>
+                      <strong>45 minutes</strong>
                     </span>
                   </span>
                   <span>
@@ -1828,11 +1760,14 @@ export default function App() {
                         <CalendarPlus size={16} />
                         Add to calendar
                       </button>
+                      {isHost && (
+                        <button className="button secondary" onClick={() => setModal("edit")}>
+                          Edit lunch
+                        </button>
+                      )}
                       <button
                         className="text-button danger-text"
-                        onClick={() =>
-                          isHost ? setModal("cancel") : leave(selected)
-                        }
+                        onClick={() => setModal(isHost ? "cancel" : "leave")}
                       >
                         {isHost ? "Cancel lunch" : "Leave lunch"}
                       </button>
@@ -1905,9 +1840,18 @@ export default function App() {
                   </p>
                 )}
                 <p className="muted-note">
-                  This local preview can find invites for lunches created in
-                  this browser. Invitations across devices will be available
-                  when the backend is connected.
+                  Invites work within this browser. Try the sample code{" "}
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() => {
+                      setInviteCode(DEMO_INVITE_CODE);
+                      setInviteError("");
+                    }}
+                  >
+                    {DEMO_INVITE_CODE}
+                  </button>
+                  .
                 </p>
                 <button className="button primary full-width" type="submit">
                   Find my table
@@ -1937,7 +1881,7 @@ export default function App() {
                   <span>
                     <Clock3 size={19} />
                     <span>
-                      <strong>A proper lunch break</strong>30-minute lunches,
+                      <strong>A proper lunch break</strong>45-minute lunches,
                       between 11:00 and 14:00
                     </span>
                   </span>
@@ -2125,7 +2069,20 @@ export default function App() {
                 </button>
               </div>
             )}
-            {modal === "cancel" && selected && (
+            {modal === "leave" && selected && isJoined && !isHost && (
+              <div className="cancel-content">
+                <p>Leaving <strong>{selected.title}</strong> frees your seat.</p>
+                <div className="about-footer">
+                  <button className="button secondary" onClick={() => setModal("detail")}>
+                    Keep my seat
+                  </button>
+                  <button className="button danger" onClick={() => leave(selected)}>
+                    Yes, leave lunch
+                  </button>
+                </div>
+              </div>
+            )}
+            {modal === "cancel" && selected && isHost && (
               <div className="cancel-content">
                 <p>
                   Cancel <strong>{selected.title}</strong>? This removes the

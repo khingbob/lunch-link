@@ -1,13 +1,13 @@
 # LunchLink
 
-A mobile-friendly campus lunch club for meeting people beyond your lecture hall. This MVP starts at Mensa Garching, with small groups and 30-minute lunches between 11:00 and 14:00.
+A mobile-friendly campus lunch prototype with fictional groups at Mensa Garching. Lunch slots are 45 minutes between 11:00 and 14:00.
 
 ## Run locally
 
 Requires Node.js 22.18+ and npm.
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
@@ -21,20 +21,21 @@ npm run preview
 
 ## Included
 
-- Discover lunches by topic, language, date, and available seats; search and sort results.
-- Create public or invite-only lunches with a title, description, topic, language, date, time, and 2-8 seats.
-- Join, leave, save, and cancel lunches; view your plans and the people at your table.
+- Enter through the public landing page with **Continue as a demo student**.
+- Discover lunches by topic, date, finish time, and available seats. Search and sort results.
+- Create, edit, or cancel open and invite-only lunches. The host counts toward the seat limit.
+- Join, confirm leaving, and save lunches. The demo prevents overlapping bookings within this browser.
 - Redeem an invite code or URL, copy invites, and export a calendar event in the Europe/Berlin timezone.
 - Find the meeting spot, share post-lunch feedback, and record a concern.
 - Accessible dialogs, keyboard navigation, reduced-motion support, and responsive layouts.
 
 ## Preview boundaries
 
-**This is a functional, local frontend MVP, not a deployed multi-user service.** Six sample lunches and a demo student account let you try the whole flow without credentials.
+**This is a local frontend prototype.** Six open lunches, one sample invitation (`LL-GARCH7`), and a demo student account let you try the flows without credentials.
 
 - TUM single sign-on is not integrated. No password is collected and enrollment is not verified. The demo must not be used to claim verified student access.
 - Lobbies, memberships, saves, feedback, and reports are stored in this browser's `localStorage`. Changes sync between tabs on the same origin, not across devices. Clearing browser data resets the preview. Avoid submitting sensitive information.
-- Private lobbies are hidden from discovery unless you are a participant. Invite checks demonstrate the intended behavior, but frontend storage is not a security boundary. Cross-device invitations require a backend.
+- Invite-only lunches are visible to participants and through a valid local invite. Invite checks demonstrate the intended behavior, but frontend storage is not a security boundary. Cross-device invitations require a backend.
 - Feedback and reports are saved locally only. No moderator or project team receives them, and there is no AI moderation or live emergency response.
 - There is no Mensa partnership or reserved seating. Groups meet by the main entrance and choose a table together.
 - Lunch photos and demo avatar assets are stored locally. Fonts load from Google Fonts, with sans-serif fallbacks.
