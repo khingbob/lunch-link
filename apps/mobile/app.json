@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "LunchLink",
+    "slug": "lunchlink",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "com.lunchlink.mobile"
+    },
+    "android": {
+      "package": "com.lunchlink.mobile"
+    }
+  }
+}
