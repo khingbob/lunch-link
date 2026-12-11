@@ -168,6 +168,16 @@ describe("recommendations", () => {
     expect(matches.map((match) => match.lobby.id)).toEqual([familiar.id, first.id]);
     expect(matches[0].pastLunchMates.map((person) => person.name)).toEqual(["Daniel"]);
   });
+  it("uses saved friends to rank lunches that both include a past lunch-mate", () => {
+    const { lobbies } = initialState();
+    const past = lobbies.find((lunch) => lunch.id === "demo-past-1")!;
+    const earlier = { ...lobbies[0], members: [past.members[0]], time: "11:00" };
+    const later = { ...lobbies[1], members: [past.members[1]], time: "12:00" };
+    const sessions = [earlier, later, past];
+    const preferences = { languages: ["English"], topics: [] };
+    expect(recommendLunches(sessions, preferences, DEMO_USER.id)[0].lobby.id).toBe(earlier.id);
+    expect(recommendLunches(sessions, preferences, DEMO_USER.id, { friends: ["daniel"] })[0].lobby.id).toBe(later.id);
+  });
   it("accepts custom conversation languages and matches without case sensitivity", () => {
     expect(normalizeLanguages(["English", "english", "Catalan", " catalan ", "%%%"])).toEqual(["English", "Catalan"]);
     const lobby = { ...initialState().lobbies[0], languages: ["Catalan"] };

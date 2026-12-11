@@ -201,7 +201,9 @@ function LobbyCard({
   const full = lobby.members.length >= lobby.capacity;
   const almostFull = lobby.capacity - lobby.members.length <= 2 && !full;
   const past = lobby.date < dateKey();
+  const friends = match?.friendsAtTable.map((member) => member.name).join(" and ");
   const familiar = match?.pastLunchMates.map((member) => member.name).join(" and ");
+  const matchReason = friends ? `Friends at this table: ${friends}` : familiar ? `Past lunch with ${familiar}` : null;
   return (
     <article
       className={`lobby-card ${lobby.id === "lunch-1" ? "featured" : ""}`}
@@ -274,12 +276,12 @@ function LobbyCard({
           )}
         </button>
       </div>
-      {(familiar || almostFull) && (
+      {(matchReason || almostFull) && (
         <div className="card-availability">
           <span className="tiny-dot" />
-          {familiar ? `Past lunch with ${familiar}` : lobby.capacity - lobby.members.length === 1
+          {matchReason ?? (lobby.capacity - lobby.members.length === 1
             ? "One last seat at the table"
-            : "A couple of seats with your name on them"}
+            : "A couple of seats with your name on them")}
         </div>
       )}
     </article>
@@ -507,6 +509,7 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [day, setDay] = useState(dateKey());
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [startTime, setStartTime] = useState(state.availability?.start ?? "11:00");
   const [finishBy, setFinishBy] = useState(state.availability?.end ?? "14:00");
   const [windowError, setWindowError] = useState("");
@@ -538,7 +541,9 @@ export default function App() {
   const pastMates = getPastLunchMates(state.lobbies, state.user?.id ?? DEMO_USER.id, today);
   const friends = pastMates.filter(({ id }) => state.friends.includes(id));
   const otherPastMates = pastMates.filter(({ id }) => !state.friends.includes(id));
-  const activeFilters = Number(Boolean(availability && day === today)) + Number(seatsOnly);
+  const isFiltered = Boolean(query.trim()) || (
+    view === "discover" && (seatsOnly || category !== "All lunches" || (availability !== null && day === today))
+  );
 
   useEffect(() => {
     try {
@@ -587,12 +592,16 @@ export default function App() {
     setSelectedId(lobby.id);
     setModal("detail");
   }
-  function enterDemo(preferences: Preferences) {
-    const code = new URLSearchParams(window.location.search).get("invite");
+  function enterDemo(preferences: Preferences, browseAll = false) {
+    const code = !state.user ? new URLSearchParams(window.location.search).get("invite") : null;
     setInviteCode(code ?? "");
     setInviteError("");
     setModal(code ? "invite" : null);
     setRegistering(false);
+    setDay(today);
+    setSort(browseAll ? "default" : "recommended");
+    setQuery("");
+    setCategory("All lunches");
     setState((current) => ({ ...current, user: DEMO_USER, preferences }));
     navigate("discover");
   }
@@ -607,21 +616,27 @@ export default function App() {
   }
   function matchToday(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const window = { start: startTime, end: finishBy, date: today };
-    if (!validWindow(window)) {
+    const lunchWindow = { start: startTime, end: finishBy, date: today };
+    if (!validWindow(lunchWindow)) {
       setWindowError("Choose a window that leaves at least 45 minutes for lunch.");
       return;
     }
     setWindowError("");
     setDay(today);
     setSort("recommended");
-    setState((current) => ({ ...current, availability: window }));
+    setState((current) => ({ ...current, availability: lunchWindow }));
   }
   function resetTimeWindow() {
     setStartTime("11:00");
     setFinishBy("14:00");
     setWindowError("");
     setState((current) => ({ ...current, availability: null }));
+  }
+  function clearDiscoveryFilters() {
+    setQuery("");
+    setSeatsOnly(false);
+    setCategory("All lunches");
+    resetTimeWindow();
   }
   function join(lobby: Lobby, code?: string) {
     if (!state.user || lobby.date < today) return;
@@ -784,7 +799,7 @@ export default function App() {
     state.lobbies,
     state.preferences ?? { languages: [], topics: [] },
     state.user?.id ?? DEMO_USER.id,
-    { availability: day === today ? availability : null },
+    { availability: day === today ? availability : null, friends: state.friends },
   );
   const matchesById = new Map(matches.map((match) => [match.lobby.id, match]));
   let visibleLobbies = state.lobbies.filter(
@@ -886,7 +901,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
-    friends: "Add people you’ve shared a lunch with.",
+    friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
     cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
     leave: "Your seat will become available again.",
     report: "This form saves your concern on this device.",
@@ -904,6 +919,8 @@ export default function App() {
             preferences={state.preferences}
             lobbies={state.lobbies}
             userId={state.user?.id ?? DEMO_USER.id}
+            friends={state.friends}
+            availability={availability}
             onSave={enterDemo}
             onBack={() => {
               setRegistering(false);
@@ -1356,13 +1373,13 @@ export default function App() {
                           </select>
                         </label>
                         <button
-                          className={`filter-button ${filtersOpen || activeFilters ? "selected" : ""}`}
+                          className={`filter-button ${filtersOpen || seatsOnly ? "selected" : ""}`}
                           onClick={() => setFiltersOpen(!filtersOpen)}
                           aria-expanded={filtersOpen}
                         >
                           <SlidersHorizontal size={15} />
                           <span>Filters</span>
-                          {activeFilters > 0 && <b>{activeFilters}</b>}
+                          {seatsOnly && <b>1</b>}
                         </button>
                       </>
                     )}
@@ -1381,7 +1398,40 @@ export default function App() {
                     </label>
                   )}
                   {filtersOpen && view === "discover" && (
-                    <form className="advanced-filters lunch-window" onSubmit={matchToday}>
+                    <div className="advanced-filters">
+                      <label className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={seatsOnly}
+                          onChange={(event) => setSeatsOnly(event.target.checked)}
+                        />
+                        Only tables with open seats
+                      </label>
+                    </div>
+                  )}
+                  {view === "discover" && (
+                    <div className="today-availability">
+                      <Clock3 size={16} aria-hidden="true" />
+                      <span>
+                        <strong>Lunch today</strong>
+                        {availability && day === today ? (
+                          <small role="status">Showing lunches that fit {availability.start}–{availability.end} today</small>
+                        ) : <small>Find a table that fits your break.</small>}
+                      </span>
+                      <button
+                        type="button"
+                        className="button secondary"
+                        aria-expanded={timePickerOpen}
+                        aria-controls="lunch-time-picker"
+                        onClick={() => setTimePickerOpen(!timePickerOpen)}
+                      >
+                        {availability ? "Change time" : "Set a time"}
+                        <ChevronDown size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                  {timePickerOpen && view === "discover" && (
+                    <form id="lunch-time-picker" className="advanced-filters lunch-window" onSubmit={matchToday}>
                       <label>
                         From
                         <select
@@ -1411,33 +1461,15 @@ export default function App() {
                         </select>
                       </label>
                       <button className="button primary" type="submit">Match today</button>
-                      <label className="checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={seatsOnly}
-                          onChange={(event) =>
-                            setSeatsOnly(event.target.checked)
-                          }
-                        />
-                        Only tables with open seats
-                      </label>
                       <button
                         className="text-button"
                         type="button"
-                        onClick={() => {
-                          resetTimeWindow();
-                          setSeatsOnly(false);
-                        }}
+                        onClick={resetTimeWindow}
                       >
                         Reset
                       </button>
                       {windowError && <p className="form-error" role="alert">{windowError}</p>}
                     </form>
-                  )}
-                  {view === "discover" && availability && day === today && (
-                    <p className="window-status" role="status">
-                      Showing lunches that fit {availability.start}–{availability.end} today
-                    </p>
                   )}
                   {view === "discover" && (
                     <div
@@ -1516,34 +1548,42 @@ export default function App() {
                             : Soup
                       }
                       title={
-                        query || activeFilters || category !== "All lunches"
+                        isFiltered
                           ? "No tables quite like that. Yet."
                           : view === "saved"
                             ? "Good things are worth keeping."
                             : view === "lunches"
                               ? "Your calendar has room for someone new."
-                              : "Be the first at the table."
+                              : sort === "recommended"
+                                ? "No matching lunches yet."
+                                : "Be the first at the table."
                       }
                     >
                       {view === "saved"
                         ? "Nothing on your shortlist just yet."
                         : view === "lunches"
                           ? "No lunch plans yet. Let's change that."
-                          : "A fresh conversation could start with you."}
+                          : sort === "recommended"
+                            ? "Browse all tables or try a different lunch window."
+                            : "A fresh conversation could start with you."}
                       <span className="empty-actions">
-                        {(query ||
-                          activeFilters ||
-                          category !== "All lunches") && (
+                        {isFiltered && (
+                          <button
+                            className="button secondary"
+                            onClick={clearDiscoveryFilters}
+                          >
+                            Clear filters
+                          </button>
+                        )}
+                        {view === "discover" && sort === "recommended" && (
                           <button
                             className="button secondary"
                             onClick={() => {
-                              setQuery("");
-                              resetTimeWindow();
-                              setSeatsOnly(false);
-                              setCategory("All lunches");
+                              clearDiscoveryFilters();
+                              setSort("default");
                             }}
                           >
-                            Clear filters
+                            Browse all tables
                           </button>
                         )}
                         <button

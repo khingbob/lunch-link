@@ -11,7 +11,9 @@ npm run dev
 
 Open Vite’s **Network** URL in Safari or Chrome on a phone connected to the same Wi-Fi.
 
-Select **Continue as a demo student** to choose languages and topics. Both are optional. In **Discover lunches**, open **Filters**, choose **From** and **Finish by**, and select **Match today** to find lunches that fit your schedule. The **Recommended** sort prioritizes shared interests, then familiar lunch-mates. Use **Friends** or **My lunches → Past** to add someone to your friend list.
+Select **Continue as a demo student** to choose conversation languages and interests, then preview your matches. Each step is optional. Change your selections later through **Edit preferences** in your profile.
+
+In **Discover lunches**, select **Set a time** under **Lunch today**, choose **From** and **Finish by**, and select **Match today**. The **Recommended** sort prioritizes shared interests, then saved friends and past lunch-mates. Use **Friends** or **My lunches → Past** to add someone to your friend list.
 
 The demo provides public and invite-only lunches, local bookings, and a sample invite code (`LL-GARCH7`). Preferences, friends, and bookings stay in the current browser. There are no real accounts, enrolment checks, or reserved seats.
 

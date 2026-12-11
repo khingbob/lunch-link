@@ -336,10 +336,15 @@ export function recommendLunches(
   lobbies: Lobby[],
   preferences: Preferences,
   userId: string,
-  { today = dateKey(), availability = null }: { today?: string; availability?: TimeWindow | null } = {},
+  { today = dateKey(), availability = null, friends = [] }: {
+    today?: string;
+    availability?: TimeWindow | null;
+    friends?: readonly string[];
+  } = {},
 ) {
   const preferredLanguages = new Set(preferences.languages.map((language) => language.toLowerCase()));
   const pastMateIds = new Set(getPastLunchMates(lobbies, userId, today).map((member) => member.id));
+  const friendIds = new Set(friends.filter((id) => pastMateIds.has(id)));
   const todayWindow = availability ? { ...availability, date: today } : null;
   return lobbies
     .filter((lobby) =>
@@ -355,10 +360,12 @@ export function recommendLunches(
       sharedLanguages: lobby.languages.filter((language) => preferredLanguages.has(language.toLowerCase())),
       topicMatch: preferences.topics.includes(lobby.category),
       pastLunchMates: lobby.members.filter((member) => pastMateIds.has(member.id)),
+      friendsAtTable: lobby.members.filter((member) => friendIds.has(member.id)),
     }))
     .filter((match) => !preferredLanguages.size || match.sharedLanguages.length > 0)
     .sort((first, second) =>
       Number(second.topicMatch) - Number(first.topicMatch) ||
+      second.friendsAtTable.length - first.friendsAtTable.length ||
       second.pastLunchMates.length - first.pastLunchMates.length ||
       `${first.lobby.date}${first.lobby.time}`.localeCompare(`${second.lobby.date}${second.lobby.time}`),
     );
