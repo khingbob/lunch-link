@@ -7,12 +7,28 @@ export const CATEGORIES = [
   "Gaming",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
+export const LANGUAGES = [
+  "English",
+  "German",
+  "Arabic",
+  "French",
+  "Hindi",
+  "Italian",
+  "Mandarin",
+  "Portuguese",
+  "Spanish",
+  "Turkish",
+  "Ukrainian",
+] as const;
+export type Language = (typeof LANGUAGES)[number];
+export type Preferences = { languages: Language[]; topics: Category[] };
 export type Member = { id: string; name: string; avatar: number };
 export type Lobby = {
   id: string;
   title: string;
   description: string;
   category: Category;
+  languages: Language[];
   capacity: number;
   date: string;
   time: string;
@@ -27,6 +43,7 @@ export type NewLobby = Pick<
   | "title"
   | "description"
   | "category"
+  | "languages"
   | "capacity"
   | "date"
   | "time"
@@ -35,6 +52,7 @@ export type NewLobby = Pick<
 export type AppState = {
   lobbies: Lobby[];
   user: Member | null;
+  preferences: Preferences | null;
   saved: string[];
   feedback: { rating: number; message: string; date: string }[];
 };
@@ -85,11 +103,12 @@ export function initialState(): AppState {
     { id: "maya", name: "Maya", avatar: 49 },
     { id: "leo", name: "Leo", avatar: 14 },
   ];
-  const seeds: [string, string, Category, string, number, number][] = [
+  const seeds: [string, string, Category, Language[], string, number, number][] = [
     [
       "New here? Let's do lunch.",
       "New city, new semester, new faces. Come as you are, grab something good, and let's make campus feel a little more like home.",
       "Just chatting",
+      ["English"],
       "12:00",
       4,
       6,
@@ -98,6 +117,7 @@ export function initialState(): AppState {
       "Big ideas, small talk",
       "AI, side projects, and the ideas that keep you up at night. No pitch decks, just a relaxed lunch with curious people.",
       "Tech & ideas",
+      ["English", "Hindi"],
       "12:15",
       3,
       5,
@@ -106,6 +126,7 @@ export function initialState(): AppState {
       "What's good around campus?",
       "Swap favourite study spots, campus shortcuts, and places to spend a free afternoon. New to Garching? Pull up a chair.",
       "Campus life",
+      ["German", "Turkish"],
       "12:30",
       3,
       6,
@@ -114,6 +135,7 @@ export function initialState(): AppState {
       "Trails, tales & weekend plans",
       "Looking for your next hiking buddy? Let's swap favourite trails around Munich and dream up a weekend adventure.",
       "Outdoors",
+      ["German", "English"],
       "12:30",
       2,
       5,
@@ -122,6 +144,7 @@ export function initialState(): AppState {
       "A little taste of everywhere",
       "The foods we miss, the places we call home, and the best hidden gems in Munich. Bring your appetite and a story.",
       "Food & culture",
+      ["Spanish", "Arabic"],
       "13:00",
       5,
       6,
@@ -130,6 +153,7 @@ export function initialState(): AppState {
       "One more game?",
       "Board games, co-op adventures, and friendly debates about the best game of all time. Everyone is welcome at this table.",
       "Gaming",
+      ["English", "French"],
       "13:15",
       6,
       6,
@@ -138,6 +162,7 @@ export function initialState(): AppState {
       "Lunch after the campus tour",
       "Meet the other students from today's campus tour for a relaxed lunch.",
       "Campus life",
+      ["English", "German"],
       "11:15",
       2,
       6,
@@ -145,11 +170,12 @@ export function initialState(): AppState {
   ];
   return {
     user: null,
+    preferences: null,
     saved: [],
     feedback: [],
     lobbies: seeds.map(
       (
-        [title, description, category, time, count, capacity],
+        [title, description, category, languages, time, count, capacity],
         index,
       ) => {
         const members = Array.from(
@@ -162,6 +188,7 @@ export function initialState(): AppState {
           title,
           description,
           category,
+          languages,
           time,
           capacity,
           date: dateKey(),
@@ -210,6 +237,8 @@ function validateLunch(input: NewLobby): NewLobby {
     throw new Error("Give your lunch a title between 5 and 70 characters.");
   if (!CATEGORIES.includes(input.category))
     throw new Error("Choose a topic for your lunch.");
+  const languages = selectedOptions(input.languages, LANGUAGES);
+  if (!languages.length) throw new Error("Choose at least one conversation language.");
   if (
     !Number.isInteger(input.capacity) ||
     input.capacity < 2 ||
@@ -228,17 +257,18 @@ function validateLunch(input: NewLobby): NewLobby {
     );
   return {
     ...input,
+    languages,
     title: input.title.trim(),
     description: input.description.trim().slice(0, 500),
   };
 }
 
-export function assertNoOverlap(
+function hasOverlap(
   lobbies: Lobby[],
   lunch: Pick<Lobby, "date" | "time"> & { id?: string },
   memberIds: string[],
-): void {
-  const overlaps = lobbies.some(
+): boolean {
+  return lobbies.some(
     (lobby) =>
       lobby.id !== lunch.id &&
       lobby.date === lunch.date &&
@@ -246,18 +276,57 @@ export function assertNoOverlap(
       lobby.time < timeEnd(lunch.time) &&
       lobby.members.some((member) => memberIds.includes(member.id)),
   );
-  if (overlaps) throw new Error("This time overlaps another lunch booking.");
+}
+
+export function assertNoOverlap(
+  lobbies: Lobby[],
+  lunch: Pick<Lobby, "date" | "time"> & { id?: string },
+  memberIds: string[],
+): void {
+  if (hasOverlap(lobbies, lunch, memberIds))
+    throw new Error("This time overlaps another lunch booking.");
+}
+
+export function recommendLunches(
+  lobbies: Lobby[],
+  preferences: Preferences,
+  userId: string,
+  today = dateKey(),
+) {
+  return lobbies
+    .filter((lobby) =>
+      lobby.visibility === "public" &&
+      lobby.date >= today &&
+      lobby.members.length < lobby.capacity &&
+      !lobby.members.some((member) => member.id === userId) &&
+      !hasOverlap(lobbies, lobby, [userId]),
+    )
+    .map((lobby) => ({
+      lobby,
+      sharedLanguages: lobby.languages.filter((language) => preferences.languages.includes(language)),
+      topicMatch: preferences.topics.includes(lobby.category),
+    }))
+    .filter((match) => match.sharedLanguages.length > 0)
+    .sort((first, second) =>
+      Number(second.topicMatch) - Number(first.topicMatch) ||
+      `${first.lobby.date}${first.lobby.time}`.localeCompare(`${second.lobby.date}${second.lobby.time}`),
+    );
 }
 
 export function createLobby(input: NewLobby, host: Member): Lobby {
   return {
     ...validateLunch(input),
-    id: crypto.randomUUID(),
+    id: randomHex(16),
     host,
     members: [host],
     location: "Mensa Garching",
-    inviteCode: `LL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    inviteCode: `LL-${randomHex(4).toUpperCase()}`,
   };
+}
+
+function randomHex(length: number) {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export function updateLobby(lobby: Lobby, input: NewLobby, host: Member): Lobby {
@@ -268,11 +337,22 @@ export function updateLobby(lobby: Lobby, input: NewLobby, host: Member): Lobby 
   return { ...lobby, ...updated };
 }
 
+function selectedOptions<Option extends string>(input: unknown, options: readonly Option[]): Option[] {
+  return Array.isArray(input)
+    ? [...new Set(input)].filter((value): value is Option => options.includes(value))
+    : [];
+}
+
 export function restoreState(raw: string | null): AppState {
   if (!raw) return initialState();
   try {
-    const state = JSON.parse(raw) as Omit<AppState, "lobbies"> & {
-      lobbies: (Omit<Lobby, "category"> & { category: Category | "Languages"; language?: string })[];
+    const state = JSON.parse(raw) as Omit<AppState, "lobbies" | "preferences"> & {
+      preferences?: Partial<Preferences>;
+      lobbies: (Omit<Lobby, "category" | "languages"> & {
+        category: Category | "Languages";
+        languages?: Language[];
+        language?: string;
+      })[];
     };
     if (
       !Array.isArray(state.lobbies) ||
@@ -318,22 +398,35 @@ export function restoreState(raw: string | null): AppState {
     const campusLunch = fixtures[2];
     const lobbies = state.lobbies
       .filter((lobby) => LUNCH_TIMES.includes(lobby.time))
-      .map(({ language: _language, category, ...lobby }): Lobby => {
-        if (category !== "Languages") return { ...lobby, category };
+      .map(({ language, languages, category, ...lobby }): Lobby => {
+        const fixture = fixtures.find((item) => item.id === lobby.id);
+        const date = fixture && lobby.date < fixture.date &&
+          !lobby.members.some((member) => member.id === DEMO_USER.id)
+          ? fixture.date
+          : lobby.date;
+        const conversation = selectedOptions(
+          languages ?? (typeof language === "string" ? language.split(/\s*(?:&|,|\/)\s*/) : fixture?.languages),
+          LANGUAGES,
+        );
+        if (category !== "Languages") return { ...lobby, date, category, languages: conversation };
         if (lobby.id === campusLunch.id) {
           return {
             ...lobby,
+            date,
             title: campusLunch.title,
             description: campusLunch.description,
             category: campusLunch.category,
+            languages: campusLunch.languages,
           };
         }
-        return { ...lobby, category: "Just chatting" };
+        return { ...lobby, date, category: "Just chatting", languages: conversation };
       });
     const saved = state.saved.filter((id) => lobbies.some((lobby) => lobby.id === id));
     const sampleInvite = fixtures.find((lobby) => lobby.inviteCode === DEMO_INVITE_CODE)!;
     if (!lobbies.some((lobby) => lobby.id === sampleInvite.id)) lobbies.push(sampleInvite);
-    return { ...state, lobbies, saved };
+    const languages = selectedOptions(state.preferences?.languages, LANGUAGES);
+    const topics = selectedOptions(state.preferences?.topics, CATEGORIES);
+    return { ...state, lobbies, saved, preferences: languages.length ? { languages, topics } : null };
   } catch {
     return initialState();
   }

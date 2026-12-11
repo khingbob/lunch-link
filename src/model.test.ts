@@ -8,6 +8,7 @@ import {
   initialState,
   joinLobby,
   leaveLobby,
+  recommendLunches,
   restoreState,
   timeEnd,
   updateLobby,
@@ -18,6 +19,7 @@ const input: NewLobby = {
   title: "Lunch with new friends",
   description: "A relaxed lunch.",
   category: "Just chatting",
+  languages: ["English"],
   capacity: 4,
   date: dateKey(),
   time: "12:00",
@@ -66,6 +68,9 @@ describe("Garching pilot rules", () => {
     expect(lobby.location).toBe("Mensa Garching");
     expect(lobby.members).toEqual([DEMO_USER]);
     expect(lobby.inviteCode).toMatch(/^LL-/);
+  });
+  it("requires a conversation language when hosting", () => {
+    expect(() => createLobby({ ...input, languages: [] }, DEMO_USER)).toThrow("language");
   });
   it("uses 45-minute slots with a final start of 13:15", () => {
     const lunch = createLobby({ ...input, time: "13:15" }, DEMO_USER);
@@ -116,6 +121,32 @@ describe("Garching pilot rules", () => {
   });
 });
 
+describe("recommendations", () => {
+  it("prioritizes topic matches and otherwise sorts shared languages by time", () => {
+    const matches = recommendLunches(
+      initialState().lobbies,
+      { languages: ["English"], topics: ["Outdoors"] },
+      DEMO_USER.id,
+    );
+    expect(matches.map((match) => match.lobby.id)).toEqual(["lunch-4", "lunch-1", "lunch-2"]);
+    expect(matches[0]).toMatchObject({ topicMatch: true, sharedLanguages: ["English"] });
+  });
+  it("updates suggestions when the language or topic changes", () => {
+    const { lobbies } = initialState();
+    expect(recommendLunches(lobbies, { languages: ["Spanish"], topics: [] }, DEMO_USER.id)
+      .map((match) => match.lobby.id)).toEqual(["lunch-5"]);
+    expect(recommendLunches(lobbies, { languages: ["English"], topics: [] }, DEMO_USER.id)[0].lobby.id).toBe("lunch-1");
+    expect(recommendLunches(lobbies, { languages: ["Ukrainian"], topics: [] }, DEMO_USER.id)).toEqual([]);
+  });
+  it("excludes past and overlapping lunches and lunches already joined", () => {
+    const { lobbies } = initialState();
+    lobbies[0] = joinLobby(lobbies[0], DEMO_USER);
+    lobbies.push({ ...lobbies[1], id: "past", date: dateKey(-1) });
+    const matches = recommendLunches(lobbies, { languages: ["English"], topics: [] }, DEMO_USER.id);
+    expect(matches).toEqual([]);
+  });
+});
+
 describe("local persistence", () => {
   it("restores memberships and saved lunches", () => {
     const state = initialState();
@@ -123,6 +154,21 @@ describe("local persistence", () => {
     state.saved = ["lunch-2"];
     state.lobbies[0] = joinLobby(state.lobbies[0], DEMO_USER);
     expect(restoreState(JSON.stringify(state))).toEqual(state);
+  });
+  it("stores preferences without resetting existing demo data", () => {
+    const state = initialState();
+    state.user = DEMO_USER;
+    state.preferences = { languages: ["English", "German"], topics: ["Outdoors"] };
+    state.saved = ["lunch-3"];
+    expect(restoreState(JSON.stringify(state))).toEqual(state);
+  });
+  it("refreshes unbooked fictional lunches for a later demo day", () => {
+    const state = initialState();
+    state.lobbies[0].date = dateKey(-1);
+    state.lobbies[1] = { ...joinLobby(state.lobbies[1], DEMO_USER), date: dateKey(-1) };
+    const restored = restoreState(JSON.stringify(state));
+    expect(restored.lobbies[0].date).toBe(dateKey());
+    expect(restored.lobbies[1].date).toBe(dateKey(-1));
   });
   it("updates the legacy language fixture without losing its membership", () => {
     const state = initialState();

@@ -1,2178 +1,617 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Toaster, toast } from "sonner";
 import {
-  ArrowDownUp,
-  ArrowLeft,
-  ArrowRight,
-  Bell,
-  Bookmark,
-  CalendarDays,
-  CalendarPlus,
-  Check,
-  CheckCheck,
-  ChevronDown,
-  ChevronRight,
-  CircleHelp,
-  Clock3,
-  Coffee,
-  Compass,
-  Copy,
-  ExternalLink,
-  Globe2,
-  GraduationCap,
-  Heart,
-  Leaf,
-  LockKeyhole,
-  LogOut,
-  MapPin,
-  Menu,
-  MessageCircle,
-  MessageCircleHeart,
-  Minus,
-  Mountain,
-  Plus,
-  Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  Soup,
-  Sparkles,
-  Star,
-  Users,
-  UtensilsCrossed,
-  X,
-  Gamepad2,
-  Lightbulb,
-  type LucideIcon,
+  ArrowRight, Bookmark, CalendarDays, Check, ChevronDown, Compass, MapPin, Plus,
+  Ticket, UserRound, UtensilsCrossed, X,
 } from "lucide-react";
+import { Toaster, toast } from "sonner";
+import { LunchForm } from "./LunchForm";
+import { PreferencesForm } from "./PreferencesForm";
 import {
-  CATEGORIES,
-  DEMO_INVITE_CODE,
-  DEMO_USER,
-  LUNCH_TIMES,
-  STORAGE_KEY,
-  assertNoOverlap,
-  createLobby,
-  dateKey,
-  friendlyDate,
-  joinLobby,
-  leaveLobby,
-  restoreState,
-  timeEnd,
-  updateLobby,
-  type AppState,
-  type Category,
-  type Lobby,
-  type Member,
-  type NewLobby,
+  CATEGORIES, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, STORAGE_KEY, assertNoOverlap,
+  createLobby, dateKey, friendlyDate, joinLobby, leaveLobby, recommendLunches,
+  restoreState, timeEnd, updateLobby, type AppState, type Category, type Lobby,
+  type NewLobby, type Preferences,
 } from "./model";
 
-type View = "discover" | "lunches" | "saved" | "campus";
-type Modal =
-  | "create"
-  | "edit"
-  | "detail"
-  | "invite"
-  | "pilot"
-  | "feedback"
-  | "notifications"
-  | "profile"
-  | "cancel"
-  | "leave"
-  | "report"
-  | null;
-const categoryIcons: Record<Category, LucideIcon> = {
-  "Just chatting": Coffee,
-  "Tech & ideas": Lightbulb,
-  "Campus life": GraduationCap,
-  Outdoors: Mountain,
-  "Food & culture": Soup,
-  Gaming: Gamepad2,
-};
-const categoryClasses: Record<Category, string> = {
-  "Just chatting": "peach",
-  "Tech & ideas": "lilac",
-  "Campus life": "blue",
-  Outdoors: "mint",
-  "Food & culture": "rose",
-  Gaming: "yellow",
-};
+type View = "discover" | "plans";
+type Modal = "profile" | "create" | "edit" | "detail" | "invite" | "leave" | "cancel" | "about" | "feedback" | "report";
+type Match = ReturnType<typeof recommendLunches>[number];
+const confirmation = { id: "lunchlink-confirmation" };
 
-function Avatar({
-  member,
-  small = false,
-}: {
-  member: Member;
-  small?: boolean;
-}) {
-  const [failed, setFailed] = useState(false);
-  return failed ? (
-    <span className={`avatar avatar-fallback ${small ? "small" : ""}`}>
-      {member.name.slice(0, 1)}
+function readInvite() {
+  return new URLSearchParams(window.location.search).get("invite") ?? "";
+}
+
+function Brand() {
+  return (
+    <span className="brand">
+      <span className="brand-icon"><UtensilsCrossed size={19} aria-hidden="true" /></span>
+      LunchLink
     </span>
-  ) : (
-    <img
-      className={`avatar ${small ? "small" : ""}`}
-      src={`/avatar-${member.avatar}.jpg`}
-      alt={member.name}
-      loading="lazy"
-      onError={() => setFailed(true)}
-    />
   );
 }
 
-function AvatarStack({ members }: { members: Member[] }) {
-  return (
-    <div className="avatar-stack">
-      {members.slice(0, 3).map((member) => (
-        <Avatar key={member.id} member={member} small />
-      ))}
-      {members.length > 3 && (
-        <span className="avatar small avatar-more">+{members.length - 3}</span>
-      )}
-    </div>
-  );
+function meetingTime(lobby: Lobby) {
+  return `${friendlyDate(lobby.date)} · ${lobby.time}–${timeEnd(lobby.time)}`;
 }
 
-function EmptyState({
-  icon: Icon,
-  title,
-  children,
-  action,
-}: {
-  icon: LucideIcon;
-  title: string;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="empty-state">
-      <span className="empty-icon">
-        <Icon size={28} strokeWidth={1.5} />
-      </span>
-      <h3>{title}</h3>
-      <p>{children}</p>
-      {action}
-    </div>
-  );
+function openSeats(lobby: Lobby) {
+  const count = lobby.capacity - lobby.members.length;
+  if (!count) return "Full";
+  return `${count} ${count === 1 ? "seat" : "seats"} open`;
 }
 
-function LobbyCard({
-  lobby,
-  saved,
-  user,
-  onSave,
-  onOpen,
-  onJoin,
+function LunchCard({
+  lobby, match, joined, onOpen,
 }: {
   lobby: Lobby;
-  saved: boolean;
-  user: Member | null;
-  onSave: () => void;
+  match?: Match;
+  joined: boolean;
   onOpen: () => void;
-  onJoin: () => void;
 }) {
-  const Icon = categoryIcons[lobby.category];
-  const joined = lobby.members.some((member) => member.id === user?.id);
-  const full = lobby.members.length >= lobby.capacity;
-  const almostFull = lobby.capacity - lobby.members.length <= 2 && !full;
   return (
-    <article
-      className={`lobby-card ${lobby.id === "lunch-1" ? "featured" : ""}`}
-    >
-      <div className="card-top">
-        <span className={`topic-label ${categoryClasses[lobby.category]}`}>
-          <span className="topic-icon">
-            <Icon size={16} />
-          </span>
-          {lobby.category}
+    <li className="lunch-card">
+      <div className="lunch-card-top">
+        <span className="topic">{lobby.category}</span>
+        <span className={joined ? "joined-label" : "seat-label"}>
+          {joined ? <><Check size={14} /> Joined</> : openSeats(lobby)}
         </span>
-        <button
-          className={`icon-button bookmark-button ${saved ? "is-saved" : ""}`}
-          onClick={onSave}
-          title={saved ? "Unsave lunch" : "Save lunch"}
-          aria-label={`${saved ? "Unsave" : "Save"} ${lobby.title}`}
-          aria-pressed={saved}
-        >
-          <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
-        </button>
       </div>
-      <button className="card-title" onClick={onOpen}>
-        {lobby.title}
-      </button>
-      <p className="card-description">{lobby.description}</p>
-      {lobby.date !== dateKey() && (
-        <span className="card-day">
-          <CalendarDays size={12} />
-          {friendlyDate(lobby.date)}
-        </span>
+      <h2><button className="lunch-title" onClick={onOpen}>{lobby.title}</button></h2>
+      <p className="lunch-time">{meetingTime(lobby)}</p>
+      {match ? (
+        <p className="match-reason">
+          {match.topicMatch && "Topic match · "}
+          {match.sharedLanguages.join(", ")} in common
+        </p>
+      ) : (
+        <p className="muted">{lobby.languages.join(", ") || "Language not set"}</p>
       )}
-      <div className="card-meta">
-        <span>
-          <Clock3 size={14} />
-          {lobby.time} - {timeEnd(lobby.time)}
-        </span>
-      </div>
-      <div className="card-location">
-        <MapPin size={14} />
-        <span>Mensa Garching</span>
-        {lobby.visibility === "private" && (
-          <span className="private-tag">
-            <LockKeyhole size={11} /> Invite only
-          </span>
-        )}
-      </div>
-      <div className="card-bottom">
-        <div className="card-members">
-          <AvatarStack members={lobby.members} />
-          <span>
-            <b>{lobby.members.length}</b>/{lobby.capacity} joined
-          </span>
-        </div>
-        <button
-          className={`join-button ${joined ? "joined" : ""}`}
-          disabled={full && !joined}
-          onClick={joined ? onOpen : onJoin}
-        >
-          {joined ? (
-            <>
-              <Check size={14} /> Joined
-            </>
-          ) : full ? (
-            "Table full"
-          ) : (
-            <>
-              Join lunch <ArrowRight size={14} />
-            </>
-          )}
-        </button>
-      </div>
-      {almostFull && (
-        <div className="card-availability">
-          <span className="tiny-dot" />
-          {lobby.capacity - lobby.members.length === 1
-            ? "One last seat at the table"
-            : "A couple of seats with your name on them"}
-        </div>
-      )}
-    </article>
+    </li>
   );
 }
 
-function LunchForm({
-  lunch,
-  onSubmit,
-}: {
-  lunch?: Lobby;
-  onSubmit: (input: NewLobby) => void;
-}) {
-  const [capacity, setCapacity] = useState(lunch?.capacity ?? 6);
-  const [visibility, setVisibility] = useState(lunch?.visibility ?? "public");
-  const [error, setError] = useState("");
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    try {
-      const input: NewLobby = {
-        title: String(data.get("title")),
-        description: String(data.get("description")),
-        category: data.get("category") as Category,
-        date: String(data.get("date")),
-        time: String(data.get("time")),
-        capacity,
-        visibility,
-      };
-      onSubmit(input);
-    } catch (issue) {
-      setError((issue as Error).message);
-    }
+function CalendarButton({ lunch }: { lunch: Lobby }) {
+  function download() {
+    const escape = (text: string) => text.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+    const stamp = (time: string) => `${lunch.date.replaceAll("-", "")}T${time.replace(":", "")}00`;
+    const content = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LunchLink//Campus Lunch//EN",
+      "BEGIN:VEVENT", `UID:${lunch.id}@lunchlink.local`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
+      `DTSTART;TZID=Europe/Berlin:${stamp(lunch.time)}`,
+      `DTEND;TZID=Europe/Berlin:${stamp(timeEnd(lunch.time))}`,
+      `SUMMARY:${escape(lunch.title)}`,
+      "LOCATION:Mensa Garching - main entrance",
+      `DESCRIPTION:${escape(lunch.description)}`,
+      "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+    const url = URL.createObjectURL(new Blob([content], { type: "text/calendar;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "lunchlink-lunch.ics";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  return (
-    <form className="lobby-form" onSubmit={submit}>
-      <label>
-        Give your lunch a name{" "}
-        <input
-          name="title"
-          defaultValue={lunch?.title}
-          placeholder="Something you'd love to talk about..."
-          minLength={5}
-          maxLength={70}
-          required
-          autoFocus
-        />
-      </label>
-      <label>
-        A little more about it <span className="optional">Optional</span>
-        <textarea
-          name="description"
-          defaultValue={lunch?.description}
-          placeholder="What's on the menu for conversation?"
-          maxLength={500}
-          rows={3}
-        />
-      </label>
-      <label>
-        Topic
-        <select name="category" defaultValue={lunch?.category}>
-          {CATEGORIES.map((category) => (
-            <option key={category}>{category}</option>
-          ))}
-        </select>
-      </label>
-      <div className="form-grid">
-        <label>
-          Date
-          <input
-            type="date"
-            name="date"
-            min={dateKey()}
-            defaultValue={lunch?.date ?? dateKey()}
-            required
-          />
-        </label>
-        <label>
-          Start time
-          <select name="time" defaultValue={lunch?.time ?? "12:00"}>
-            {LUNCH_TIMES.map((time) => (
-              <option key={time} value={time}>
-                {time} - {timeEnd(time)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="fixed-location">
-        <MapPin size={20} />
-        <div>
-          <strong>Mensa Garching</strong>
-          <span>Boltzmannstra&szlig;e 19, Garching</span>
-        </div>
-        <span className="badge">Pilot location</span>
-      </div>
-      <div className="capacity-row">
-        <div>
-          <label htmlFor="capacity">Seats at your table</label>
-          <p>Including you. Small groups, better conversations.</p>
-        </div>
-        <div className="stepper">
-          <button
-            type="button"
-            aria-label="Fewer seats"
-            disabled={capacity <= Math.max(2, lunch?.members.length ?? 0)}
-            onClick={() => setCapacity(capacity - 1)}
-          >
-            <Minus size={16} />
-          </button>
-          <output id="capacity" aria-live="polite">
-            {capacity}
-          </output>
-          <button
-            type="button"
-            aria-label="More seats"
-            disabled={capacity >= 8}
-            onClick={() => setCapacity(capacity + 1)}
-          >
-            <Plus size={16} />
-          </button>
-        </div>
-      </div>
-      <fieldset className="visibility-field">
-        <legend>Who's invited?</legend>
-        <div className="visibility-options">
-          <label className={visibility === "public" ? "selected" : ""}>
-            <input
-              type="radio"
-              name="visibility"
-              checked={visibility === "public"}
-              onChange={() => setVisibility("public")}
-            />
-            <Globe2 size={19} />
-            <span>
-              <b>Open table</b>
-              <small>Listed in discovery</small>
-            </span>
-            {visibility === "public" && <Check size={17} />}
-          </label>
-          <label className={visibility === "private" ? "selected" : ""}>
-            <input
-              type="radio"
-              name="visibility"
-              checked={visibility === "private"}
-              onChange={() => setVisibility("private")}
-            />
-            <LockKeyhole size={19} />
-            <span>
-              <b>Invite only</b>
-              <small>Just your invited people</small>
-            </span>
-            {visibility === "private" && <Check size={17} />}
-          </label>
-        </div>
-      </fieldset>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="form-footer">
-        <span>
-          <Heart size={14} /> A little courage goes a long way.
-        </span>
-        <button className="button primary" type="submit">
-          {lunch ? <Check size={17} /> : <Plus size={17} />}
-          {lunch ? "Save changes" : "Create lunch"}
-        </button>
-      </div>
-    </form>
-  );
+
+  return <button className="button secondary" onClick={download}>Add to calendar</button>;
 }
+
+const navigation = [
+  { id: "discover", label: "Discover", icon: Compass },
+  { id: "plans", label: "My lunches", icon: CalendarDays },
+] as const;
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => {
-    try {
-      return restoreState(localStorage.getItem(STORAGE_KEY));
-    } catch {
-      return restoreState(null);
-    }
+    try { return restoreState(window.localStorage.getItem(STORAGE_KEY)); }
+    catch { return restoreState(null); }
   });
+  const [registering, setRegistering] = useState(false);
   const [view, setView] = useState<View>("discover");
-  const [modal, setModal] = useState<Modal>(null);
+  const [feed, setFeed] = useState<"personal" | "all">("personal");
+  const [plans, setPlans] = useState<"joined" | "saved">("joined");
+  const [modal, setModal] = useState<Modal | null>(() => readInvite() ? "invite" : null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [category, setCategory] = useState<Category | "All lunches">(
-    "All lunches",
-  );
+  const [inviteCode, setInviteCode] = useState(readInvite);
+  const [accessCode, setAccessCode] = useState("");
+  const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [day, setDay] = useState(dateKey());
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [day, setDay] = useState("");
+  const [category, setCategory] = useState<Category | "">("");
   const [finishBy, setFinishBy] = useState("");
   const [seatsOnly, setSeatsOnly] = useState(false);
-  const [sort, setSort] = useState("earliest");
-  const [mobileMenu, setMobileMenu] = useState(false);
-  const [inviteCode, setInviteCode] = useState("");
-  const [inviteError, setInviteError] = useState("");
-  const [rating, setRating] = useState(0);
-  const [feedbackError, setFeedbackError] = useState("");
-  const [lunchTab, setLunchTab] = useState("all");
-  const [reportText, setReportText] = useState("");
-  const storageWarning = useRef(false);
-  const boardRef = useRef<HTMLElement>(null);
-  const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
-  const myLunches = state.lobbies.filter((lobby) =>
-    lobby.members.some((member) => member.id === state.user?.id),
-  );
-  const upcoming = myLunches
-    .filter((lobby) => lobby.date >= dateKey())
-    .sort((first, second) =>
-      `${first.date}${first.time}`.localeCompare(
-        `${second.date}${second.time}`,
-      ),
-    );
-  const activeFilters = Number(Boolean(finishBy)) + Number(seatsOnly);
+  const [sort, setSort] = useState<"time" | "seats">("time");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  const storageWarned = useRef(false);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      if (!storageWarning.current) {
-        toast.warning(
-          "Browser storage is unavailable. Changes will last until this page is closed.",
-        );
-        storageWarning.current = true;
+      if (!storageWarned.current) {
+        toast.warning("Browser storage is unavailable. Changes last until you close this page.");
+        storageWarned.current = true;
       }
     }
   }, [state]);
 
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("invite");
-    if (code) {
-      setInviteCode(code);
-      setModal("invite");
-    }
-    const onStorage = (event: StorageEvent) => {
+    function sync(event: StorageEvent) {
       if (event.key === STORAGE_KEY) setState(restoreState(event.newValue));
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 761px)");
-    const closeMobileMenu = () => {
-      if (desktop.matches) setMobileMenu(false);
-    };
-    desktop.addEventListener("change", closeMobileMenu);
-    return () => desktop.removeEventListener("change", closeMobileMenu);
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, []);
 
   function navigate(next: View) {
     setView(next);
-    setMobileMenu(false);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
   }
-  function openCreate() {
-    setModal("create");
+
+  function show(next: Modal | null) {
+    setError("");
+    setModal(next);
   }
-  function openDetails(lobby: Lobby) {
-    setSelectedId(lobby.id);
-    setModal("detail");
+
+  function enterDemo(preferences: Preferences) {
+    setState((current) => ({ ...current, user: DEMO_USER, preferences }));
+    setRegistering(false);
+    const code = readInvite();
+    setInviteCode(code);
+    show(code ? "invite" : null);
+    setFeed("personal");
+    clearFilters();
+    setFiltersOpen(false);
+    navigate("discover");
   }
-  function join(lobby: Lobby, code?: string) {
-    if (!state.user) return;
-    try {
-      const joined = joinLobby(lobby, state.user, code);
-      assertNoOverlap(state.lobbies, lobby, [state.user.id]);
-      setState((current) => ({
-        ...current,
-        lobbies: current.lobbies.map((item) =>
-          item.id === lobby.id ? joined : item,
-        ),
-      }));
-      setSelectedId(lobby.id);
-      setModal("detail");
-      toast.success("You're at the table!", {
-        description: `${friendlyDate(lobby.date)}, ${lobby.time} at Mensa Garching.`,
-      });
-    } catch (issue) {
-      toast.error((issue as Error).message);
-    }
+
+  const user = state.user;
+  const preferences = state.preferences;
+  const begin = () => preferences ? enterDemo(preferences) : setRegistering(true);
+
+  function pickLunch(lunch: Lobby, code = "") {
+    setSelectedId(lunch.id);
+    setAccessCode(code);
+    show("detail");
   }
-  function submitLunch(input: NewLobby, original?: Lobby) {
-    if (!state.user) return;
-    const lunch = original
-      ? updateLobby(original, input, state.user)
-      : createLobby(input, state.user);
-    const scheduleChanged =
-      !original || original.date !== lunch.date || original.time !== lunch.time;
-    if (scheduleChanged)
-      assertNoOverlap(state.lobbies, lunch, lunch.members.map(({ id }) => id));
+
+  function replaceLunch(updated: Lobby) {
     setState((current) => ({
       ...current,
-      lobbies: original
-        ? current.lobbies.map((item) => item.id === lunch.id ? lunch : item)
-        : [lunch, ...current.lobbies],
+      lobbies: current.lobbies.map((lobby) => lobby.id === updated.id ? updated : lobby),
     }));
-    setSelectedId(lunch.id);
-    setModal("detail");
-    setDay(lunch.date);
-    setCategory("All lunches");
-    setQuery("");
-    setFinishBy("");
-    setSeatsOnly(false);
-    toast.success(original ? "Lunch updated." : "Your table is open.");
   }
-  function save(id: string) {
+
+  function join(lunch: Lobby) {
+    if (!user) return;
+    try {
+      assertNoOverlap(state.lobbies, lunch, [user.id]);
+      replaceLunch(joinLobby(lunch, user, accessCode));
+      setError("");
+      toast.success("You joined the lunch.", confirmation);
+    } catch (issue) {
+      setError((issue as Error).message);
+    }
+  }
+
+  function submitLunch(input: NewLobby, previous?: Lobby) {
+    if (!user) return;
+    const updated = previous ? updateLobby(previous, input, user) : createLobby(input, user);
+    if (!previous || previous.date !== updated.date || previous.time !== updated.time) {
+      assertNoOverlap(state.lobbies, updated, updated.members.map((member) => member.id));
+    }
+    if (previous) replaceLunch(updated);
+    else setState((current) => ({ ...current, lobbies: [...current.lobbies, updated] }));
+    pickLunch(updated);
+    toast.success(previous ? "Lunch updated." : "Lunch created.", confirmation);
+  }
+
+  function redeem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = inviteCode.trim().toUpperCase();
+    const lunch = state.lobbies.find((item) => item.inviteCode === code);
+    if (!lunch) {
+      setError("This invite wasn’t found in this browser.");
+      return;
+    }
+    if (readInvite()) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("invite");
+      window.history.replaceState(null, "", url);
+    }
+    pickLunch(lunch, code);
+  }
+
+  function toggleSaved(id: string) {
     setState((current) => ({
       ...current,
       saved: current.saved.includes(id)
-        ? current.saved.filter((saved) => saved !== id)
+        ? current.saved.filter((item) => item !== id)
         : [...current.saved, id],
     }));
   }
-  function leave(lobby: Lobby) {
+
+  async function copyInvite(lunch: Lobby) {
     try {
-      const updated = leaveLobby(lobby, state.user!.id);
-      setState((current) => ({
-        ...current,
-        lobbies: current.lobbies.map((item) =>
-          item.id === lobby.id ? updated : item,
-        ),
-      }));
-      setModal(null);
-      toast("You left this lunch.", {
-        description: "Your seat is available for someone new.",
-      });
-    } catch (issue) {
-      toast.error((issue as Error).message);
-    }
-  }
-  async function copyInvite(lobby: Lobby) {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/?invite=${lobby.inviteCode}`,
-      );
-      toast.success("Invite link copied.");
+      const url = new URL("/", window.location.origin);
+      url.searchParams.set("invite", lunch.inviteCode);
+      await navigator.clipboard.writeText(url.href);
+      toast.success("Invite link copied.", confirmation);
     } catch {
-      toast.error(
-        "Clipboard access is unavailable. Copy the invite code below instead.",
-      );
+      setError("Copy the code from the field above.");
     }
-  }
-  function exportCalendar(lobby: Lobby) {
-    const escape = (text: string) =>
-      text
-        .replace(/\\/g, "\\\\")
-        .replace(/\n/g, "\\n")
-        .replace(/,/g, "\\,")
-        .replace(/;/g, "\\;");
-    const stamp = `${lobby.date.replaceAll("-", "")}T${lobby.time.replace(":", "")}00`;
-    const end = `${lobby.date.replaceAll("-", "")}T${timeEnd(lobby.time).replace(":", "")}00`;
-    const text = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//LunchLink//Campus Lunch//EN",
-      "BEGIN:VEVENT",
-      `UID:${lobby.id}@lunchlink.local`,
-      `DTSTAMP:${new Date()
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .replace(/\.\d{3}/, "")}`,
-      `DTSTART;TZID=Europe/Berlin:${stamp}`,
-      `DTEND;TZID=Europe/Berlin:${end}`,
-      `SUMMARY:${escape(lobby.title)}`,
-      "LOCATION:Mensa Garching - Boltzmannstrasse 19",
-      `DESCRIPTION:${escape(`${lobby.description}\nMeet by the main entrance. No reserved table is guaranteed.`)}`,
-      "END:VEVENT",
-      "END:VCALENDAR",
-    ].join("\r\n");
-    const url = URL.createObjectURL(
-      new Blob([text], { type: "text/calendar;charset=utf-8" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "lunchlink-lunch.ics";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast.success("Your calendar invite is ready.");
-  }
-  function redeem(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const lobby = state.lobbies.find(
-      (item) => item.inviteCode === inviteCode.trim().toUpperCase(),
-    );
-    if (!lobby) {
-      setInviteError(
-        "That invite was not found on this device. Check the code with your host.",
-      );
-      return;
-    }
-    setInviteError("");
-    openDetails(lobby);
-  }
-  function submitFeedback(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!rating) {
-      setFeedbackError("Choose a rating before sending your feedback.");
-      return;
-    }
-    const data = new FormData(event.currentTarget);
-    setState((current) => ({
-      ...current,
-      feedback: [
-        ...current.feedback,
-        {
-          rating,
-          message: String(data.get("message")).trim(),
-          date: new Date().toISOString(),
-        },
-      ],
-    }));
-    setModal(null);
-    setRating(0);
-    setFeedbackError("");
-    toast.success("Thanks for making lunch a little better.", {
-      description: "Your feedback is saved in this local preview.",
-    });
   }
 
-  let visibleLobbies = state.lobbies.filter(
-    (lobby) =>
-      lobby.visibility === "public" ||
-      lobby.members.some((member) => member.id === state.user?.id),
-  );
-  if (view === "discover")
-    visibleLobbies = visibleLobbies.filter(
-      (lobby) =>
-        lobby.date === day &&
-        (category === "All lunches" || lobby.category === category) &&
-        (!finishBy || timeEnd(lobby.time) <= finishBy) &&
-        (!seatsOnly || lobby.members.length < lobby.capacity),
-    );
-  if (view === "lunches")
-    visibleLobbies = myLunches.filter((lobby) =>
-      lunchTab === "hosting"
-        ? lobby.host.id === state.user?.id
-        : lunchTab === "upcoming"
-          ? lobby.date >= dateKey()
-          : true,
-    );
-  if (view === "saved")
-    visibleLobbies = visibleLobbies.filter((lobby) =>
-      state.saved.includes(lobby.id),
-    );
-  if (query.trim())
-    visibleLobbies = visibleLobbies.filter((lobby) =>
-      `${lobby.title} ${lobby.description} ${lobby.category} ${lobby.host.name}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-    );
-  if (sort === "earliest")
-    visibleLobbies = [...visibleLobbies].sort((first, second) =>
-      `${first.date}${first.time}`.localeCompare(
-        `${second.date}${second.time}`,
-      ),
-    );
-  if (sort === "seats")
-    visibleLobbies = [...visibleLobbies].sort(
-      (first, second) =>
-        second.capacity -
-        second.members.length -
-        (first.capacity - first.members.length),
-    );
-  const titles: Record<View, [string, string, string]> = {
-    discover: [
-      "A LITTLE LUNCH. A LOT OF POSSIBILITY.",
-      "Find your lunch people",
-      "A shared table. A new perspective. A better lunch break.",
-    ],
-    lunches: [
-      "GOOD COMPANY, ON YOUR CALENDAR.",
-      "Your lunch plans",
-      "Something to look forward to, beyond the lecture hall.",
-    ],
-    saved: [
-      "FOR ANOTHER LUNCH BREAK.",
-      "A seat on your shortlist",
-      "The conversations that caught your eye.",
-    ],
-    campus: [
-      "A FAMILIAR PLACE. A FEW NEW FACES.",
-      "Meet you at the Mensa",
-      "Your little corner of the Garching campus.",
-    ],
-  };
-  const [eyebrow, title, subtitle] = titles[view];
-  const isJoined = selected?.members.some(
-    (member) => member.id === state.user?.id,
-  );
-  const isHost = selected?.host.id === state.user?.id;
-  const modalTitles: Record<Exclude<Modal, null>, string> = {
-    create: "Make room for a new connection.",
-    edit: "Edit your lunch",
-    detail: selected?.title ?? "Lunch details",
-    invite: "There is a seat with your name on it.",
-    pilot: "Small tables. A big hello.",
-    feedback: "How was your lunch break?",
-    notifications: "A little campus catch-up.",
-    profile: "Nice to meet you, Alex.",
-    cancel: "Cancel this lunch?",
-    leave: "Leave this lunch?",
-    report: "Keep our tables welcoming.",
-  };
-  const modalDescriptions: Record<Exclude<Modal, null>, string> = {
-    create: "Pick a topic, time, and number of seats.",
-    edit: "Changes appear immediately in this browser.",
-    detail: selected
-      ? `${friendlyDate(selected.date)} at ${selected.time}–${timeEnd(selected.time)}`
-      : "Details for this lunch.",
-    invite: "Enter the code your host shared with you.",
-    pilot: "Small-group lunches at Mensa Garching.",
-    feedback: "Share feedback about this prototype.",
-    notifications: "Updates and upcoming lunch plans.",
-    profile: "Your fictional student account.",
-    cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
-    leave: "Your seat will become available again.",
-    report: "This form saves your concern on this device.",
-  };
+  function clearFilters() {
+    setQuery("");
+    setDay("");
+    setCategory("");
+    setFinishBy("");
+    setSeatsOnly(false);
+    setSort("time");
+  }
 
-  if (!state.user) {
+  if (registering || (user && !preferences)) {
     return (
-      <main className="demo-landing">
-        <div className="demo-landing-copy">
-          <div className="brand">
-            <span className="brand-mark"><UtensilsCrossed size={23} /></span>
-            <span>lunchlink<span className="brand-period">.</span></span>
-          </div>
-          <h1>Find someone to have lunch with.</h1>
-          <p>
-            Discover a small, welcoming lunch group at Mensa Garching, or
-            invite others to your own table.
-          </p>
-          <button
-            className="button primary"
-            onClick={() => {
-              const code = new URLSearchParams(window.location.search).get("invite");
-              setInviteCode(code ?? "");
-              setInviteError("");
-              setModal(code ? "invite" : null);
-              setState((current) => ({ ...current, user: DEMO_USER }));
-              navigate("discover");
+      <main className="registration-page">
+        <Brand />
+        <section className="registration-panel" aria-label="Demo registration">
+          <PreferencesForm
+            existing={preferences}
+            onComplete={enterDemo}
+            onCancel={() => {
+              setRegistering(false);
+              if (!preferences) setState((current) => ({ ...current, user: null }));
             }}
-          >
-            Continue as a demo student <ArrowRight size={17} />
-          </button>
-          <p className="demo-landing-note">
-            Student project prototype. Try fictional lunches without a TUM
-            account or password. Changes stay in this browser.
-          </p>
-        </div>
-        <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" fetchPriority="high" />
+          />
+          <p className="form-note">Your choices stay in this browser.</p>
+        </section>
       </main>
     );
   }
 
-  const sidebarContent = (
-    <>
-      <button
-        className="brand"
-        onClick={() => navigate("discover")}
-        aria-label="LunchLink home"
-      >
-        <span className="brand-mark">
-          <UtensilsCrossed size={23} strokeWidth={1.8} />
-        </span>
-        <span>
-          lunchlink<span className="brand-period">.</span>
-        </span>
-      </button>
-      <div className="sidebar-campus">
-        <span className="campus-dot" />
-        TUM Garching<span className="pilot-mini">DEMO</span>
-      </div>
-      <nav className="main-nav">
-        <span className="nav-caption">A PLACE AT THE TABLE</span>
-        <button
-          className={view === "discover" ? "nav-item active" : "nav-item"}
-          onClick={() => navigate("discover")}
-        >
-          <Compass size={19} />
-          Discover lunches
-          <span className="nav-count">
-            {
-              state.lobbies.filter(
-                (lobby) =>
-                  lobby.visibility === "public" && lobby.date === dateKey(),
-              ).length
-            }
-          </span>
-        </button>
-        <button
-          className={view === "lunches" ? "nav-item active" : "nav-item"}
-          onClick={() => navigate("lunches")}
-        >
-          <CalendarDays size={19} />
-          My lunches
-          {myLunches.length > 0 && (
-            <span className="nav-count">{myLunches.length}</span>
-          )}
-        </button>
-        <button
-          className={view === "saved" ? "nav-item active" : "nav-item"}
-          onClick={() => navigate("saved")}
-        >
-          <Bookmark size={18} />
-          Saved for later
-          {state.saved.length > 0 && (
-            <span className="nav-count">{state.saved.length}</span>
-          )}
-        </button>
-        <span className="nav-caption second-caption">AROUND CAMPUS</span>
-        <button
-          className={view === "campus" ? "nav-item active" : "nav-item"}
-          onClick={() => navigate("campus")}
-        >
-          <MapPin size={19} />
-          The meeting spot
-        </button>
-        <button
-          className="nav-item"
-          onClick={() => {
-            setMobileMenu(false);
-            setModal("pilot");
-          }}
-        >
-          <CircleHelp size={19} />
-          About LunchLink
-        </button>
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="sidebar-note">
-          <MessageCircleHeart size={30} strokeWidth={1.3} />
-          <h3>
-            Good food.
-            <br />
-            Even better company.
-          </h3>
-          <p>
-            A familiar face starts
-            <br />
-            with a simple hello.
-          </p>
-          <span className="note-spark">
-            <Sparkles size={16} />
-          </span>
-        </div>
-        <button
-          className="feedback-link"
-          onClick={() => {
-            setMobileMenu(false);
-            setModal("feedback");
-          }}
-        >
-          <MessageCircle size={16} />A little feedback?
-          <ArrowRight size={14} />
-        </button>
-        <div className="sidebar-profile">
-          <button
-            className="profile-button"
-            onClick={() => {
-              setMobileMenu(false);
-              setModal("profile");
-            }}
-          >
-            <Avatar member={state.user} />
-            <span>
-              <strong>Alex Morgan</strong>
-              <small>Demo student account</small>
-            </span>
-            <ChevronRight size={15} />
-          </button>
-        </div>
-      </div>
-    </>
+  if (!user || !preferences) {
+    return (
+      <main className="landing">
+        <Brand />
+        <section className="landing-hero">
+          <div className="landing-copy">
+            <h1>Find someone to have lunch with.</h1>
+            <p>Join a small lunch group at Mensa Garching, or open a table of your own.</p>
+            <button className="button primary landing-cta" onClick={begin}>
+              {preferences ? "Open my demo" : "Get started"} <ArrowRight size={17} />
+            </button>
+            <small>Student project demo. No real account needed.</small>
+          </div>
+          <img src="/lunch-friends.jpg" alt="Friends sharing a meal around a table" fetchPriority="high" />
+        </section>
+      </main>
+    );
+  }
+
+  const selected = state.lobbies.find((lunch) => lunch.id === selectedId);
+  const belongsToUser = (lunch: Lobby) => lunch.members.some((member) => member.id === user.id);
+  const joined = selected ? belongsToUser(selected) : false;
+  const host = selected?.host.id === user.id;
+  const phase = view === "plans" ? plans : feed;
+  const matches = phase === "personal" ? recommendLunches(state.lobbies, preferences, user.id) : [];
+  const matchesById = new Map(matches.map((match) => [match.lobby.id, match]));
+  let displayed = phase === "personal" ? matches.map((match) => match.lobby) : state.lobbies.filter((lunch) => {
+    if (phase === "joined") return belongsToUser(lunch);
+    if (phase === "saved") return state.saved.includes(lunch.id) && (lunch.visibility === "public" || belongsToUser(lunch));
+    return lunch.visibility === "public" && lunch.date >= dateKey();
+  }).sort((first, second) =>
+    `${first.date}${first.time}`.localeCompare(`${second.date}${second.time}`),
   );
 
-  return (
-    <>
-      <Dialog.Root open={mobileMenu} onOpenChange={setMobileMenu}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="mobile-scrim" />
-          <Dialog.Popup className="sidebar mobile-sidebar">
-            <Dialog.Title className="sr-only">Campus navigation</Dialog.Title>
-            <Dialog.Description className="sr-only">
-              Explore LunchLink and your campus lunch plans.
-            </Dialog.Description>
-            {sidebarContent}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
-      <div className="app-shell">
-        <aside className="sidebar desktop-sidebar" aria-label="Main navigation">
-          {sidebarContent}
-        </aside>
-        <div className="workspace">
-          <header className="topbar">
-            <div className="topbar-left">
-              <button
-                className="icon-button mobile-menu-button"
-                aria-label="Open navigation"
-                onClick={() => setMobileMenu(true)}
-              >
-                <Menu size={23} />
-              </button>
-              <span className="topbar-label">Fictional demo</span>
-              <span className="mobile-brand">lunchlink.</span>
+  const filtersActive = Boolean(query.trim() || day || category || finishBy || seatsOnly || sort !== "time");
+  if (view === "discover") {
+    const search = query.trim().toLowerCase();
+    displayed = displayed.filter((lunch) =>
+      (!day || lunch.date === day) &&
+      (!category || lunch.category === category) &&
+      (!finishBy || timeEnd(lunch.time) <= finishBy) &&
+      (!seatsOnly || lunch.members.length < lunch.capacity) &&
+      (!search || `${lunch.title} ${lunch.category} ${lunch.description}`.toLowerCase().includes(search)),
+    );
+    if (sort === "seats") displayed.sort((first, second) =>
+      second.capacity - second.members.length - (first.capacity - first.members.length),
+    );
+  }
+
+  const hasDetail = selected && (selected.visibility === "public" || joined || accessCode === selected.inviteCode);
+  let title = "";
+  let description = "";
+  let content: ReactNode = null;
+
+  if (modal === "create" || (modal === "edit" && host && selected)) {
+    title = modal === "edit" ? "Edit lunch" : "Host a lunch";
+    description = "Choose when to meet and what you’d like to talk about.";
+    content = (
+      <LunchForm
+        key={modal}
+        lunch={modal === "edit" ? selected : undefined}
+        preferredLanguage={preferences.languages[0]}
+        onSubmit={(input) => submitLunch(input, modal === "edit" ? selected : undefined)}
+      />
+    );
+  } else if (modal === "detail" && hasDetail) {
+    title = selected.title;
+    description = meetingTime(selected);
+    content = (
+      <div className="detail">
+        {selected.description && <p>{selected.description}</p>}
+        <dl className="detail-facts">
+          <div><dt>Meet at</dt><dd>Mensa Garching main entrance</dd></div>
+          <div><dt>Topic</dt><dd>{selected.category}</dd></div>
+          <div><dt>Conversation</dt><dd>{selected.languages.join(", ") || "Language not set"}</dd></div>
+          <div><dt>Seats</dt><dd>{selected.members.length} of {selected.capacity} taken</dd></div>
+        </dl>
+        <p className="muted">Hosted by {host ? "you" : selected.host.name}{selected.visibility === "private" && " · Invite only"}</p>
+        {joined && <p className="notice inline-icon"><Check size={18} /> {host ? "You’re hosting this lunch." : "You’ve joined this lunch."}</p>}
+        {joined && (
+          <details className="language-picker">
+            <summary><span>People and invitation</span><ChevronDown size={16} /></summary>
+            <div className="details-body">
+              <p>{selected.members.map((member) => member.id === user.id ? "You" : member.name).join(", ")}</p>
+              <label className="field">Invite code <input readOnly value={selected.inviteCode} /></label>
+              <button className="button secondary" onClick={() => copyInvite(selected)}>Copy invite link</button>
+              <small className="muted">Demo invites work within the browser where the lunch exists.</small>
             </div>
-            <div className="topbar-actions">
-              <button
-                className="campus-switch"
-                onClick={() => setModal("pilot")}
-              >
-                <MapPin size={15} />
-                <span>Garching campus</span>
-                <ChevronDown size={13} />
-              </button>
-              <span className="topbar-divider" />
-              <button
-                className="icon-button notification-button"
-                aria-label="Notifications"
-                title="Notifications"
-                onClick={() => setModal("notifications")}
-              >
-                <Bell size={19} />
-                <span />
-              </button>
-              <button
-                className="topbar-avatar"
-                aria-label="Your profile"
-                onClick={() => setModal("profile")}
-              >
-                <Avatar member={state.user} />
-              </button>
-            </div>
-          </header>
-          <main className="main-content">
-            <div className="page-heading">
-              <div>
-                <p className="eyebrow">{eyebrow}</p>
-                <h1>
-                  {title}
-                  <span>.</span>
-                </h1>
-                <p className="page-subtitle">{subtitle}</p>
-              </div>
-              <button
-                className="button primary create-button"
-                onClick={openCreate}
-              >
-                <Plus size={18} />
-                Create lunch
-              </button>
-            </div>
-            {view === "discover" && (
-              <section
-                className="lunch-banner"
-                aria-label="Lunch together at Garching"
-              >
-                <img
-                  src="/lunch-friends.jpg"
-                  alt="Friends sharing food and conversation around a lunch table"
-                  fetchPriority="high"
-                />
-                <div className="banner-shade" />
-                <div className="banner-copy">
-                  <span className="banner-eyebrow">
-                    <span /> DIFFERENT STORIES. ONE TABLE.
-                  </span>
-                  <h2>
-                    Same campus.
-                    <br />
-                    New connections.
-                  </h2>
-                  <p>Come hungry. Leave a little more connected.</p>
-                </div>
-                <div className="banner-location">
-                  <span className="live-dot" />
-                  <span>The Garching lunch club</span>
-                  <span className="banner-location-divider" />
-                  <Clock3 size={13} />
-                  <span>11 am - 2 pm</span>
-                </div>
-                <span className="banner-corner">
-                  <UtensilsCrossed size={15} /> A seat for everyone.
-                </span>
-              </section>
-            )}
-            {view === "campus" ? (
-              <section className="campus-page">
-                <div className="campus-photo">
-                  <img
-                    src="/lunch-friends.jpg"
-                    alt="People gathered around a shared lunch table"
-                  />
-                  <span>
-                    <MapPin size={17} />
-                    Mensa Garching
-                  </span>
-                </div>
-                <div className="campus-info">
-                  <span className="badge">OUR FIRST MEETING SPOT</span>
-                  <h2>
-                    A familiar place to find
-                    <br />a few unfamiliar faces.
-                  </h2>
-                  <p>
-                    Right in the heart of campus. Meet your lunch group by the
-                    main entrance, then find a table together.
-                  </p>
-                  <div className="campus-facts">
-                    <span>
-                      <MapPin />
-                      Boltzmannstra&szlig;e 19, 85748 Garching
-                    </span>
-                    <span>
-                      <Clock3 />
-                      Lunch meetups: 11:00 - 14:00
-                    </span>
-                    <span>
-                      <GraduationCap />
-                      Garching-Forschungszentrum, U6
-                    </span>
-                    <span>
-                      <Users />
-                      No reserved tables during the pilot
-                    </span>
-                  </div>
-                  <a
-                    className="button primary"
-                    href="https://www.google.com/maps/search/?api=1&query=Mensa+Garching+Boltzmannstrasse+19"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Get directions
-                    <ExternalLink size={16} />
-                  </a>
-                </div>
-                <div className="campus-bottom">
-                  <Heart size={25} />
-                  <div>
-                    <h3>Different places. One shared table.</h3>
-                    <p>
-                      Every background and field of study is welcome here.
-                    </p>
-                  </div>
-                  <button
-                    className="text-button"
-                    onClick={() => navigate("discover")}
-                  >
-                    Find your table
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              </section>
-            ) : (
-              <div
-                className={`content-layout ${view !== "discover" ? "secondary-layout" : ""}`}
-              >
-                <section
-                  className="lobby-board"
-                  ref={boardRef}
-                  aria-label="Lunch lobbies"
-                >
-                  <div className="board-heading">
-                    <div>
-                      <h2>
-                        {view === "discover"
-                          ? "Good conversations start here"
-                          : view === "lunches"
-                            ? "A little something to look forward to"
-                            : "Keep the good ones close"}
-                      </h2>
-                      <p>
-                        {view === "discover"
-                          ? "Pull up a chair. There's someone you'd get along with."
-                          : view === "lunches"
-                            ? "Your people, your plans, your next lunch break."
-                            : "Your next favourite lunch could be right here."}
-                      </p>
-                    </div>
-                    {view === "discover" && (
-                      <span className="today-pill">
-                        <span />
-                        {friendlyDate(day)}
-                      </span>
-                    )}
-                  </div>
-                  {view === "lunches" && (
-                    <div
-                      className="view-tabs"
-                      role="group"
-                      aria-label="Lunch plan view"
-                    >
-                      {[
-                        ["all", "All my lunches"],
-                        ["upcoming", "Upcoming"],
-                        ["hosting", "I'm hosting"],
-                      ].map(([value, label]) => (
-                        <button
-                          key={value}
-                          className={lunchTab === value ? "selected" : ""}
-                          onClick={() => setLunchTab(value)}
-                          aria-pressed={lunchTab === value}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="search-toolbar">
-                    <div className="search-field">
-                      <Search size={17} />
-                      <input
-                        type="search"
-                        aria-label="Search lunches"
-                        placeholder="Search by topic or lunch name"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                      />
-                      {query && (
-                        <button
-                          className="icon-button"
-                          onClick={() => setQuery("")}
-                          aria-label="Clear search"
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
-                    {view === "discover" && (
-                      <>
-                        <label className="date-filter">
-                          <CalendarDays size={16} />
-                          <select
-                            value={day}
-                            onChange={(event) => setDay(event.target.value)}
-                            aria-label="Lunch day"
-                          >
-                            <option value={dateKey()}>Today</option>
-                            <option value={dateKey(1)}>Tomorrow</option>
-                            <option value={dateKey(2)}>
-                              {friendlyDate(dateKey(2))}
-                            </option>
-                            <option value="custom">Pick a date</option>
-                            {![
-                              dateKey(),
-                              dateKey(1),
-                              dateKey(2),
-                              "custom",
-                            ].includes(day) && (
-                              <option value={day}>{friendlyDate(day)}</option>
-                            )}
-                          </select>
-                        </label>
-                        <button
-                          className={`filter-button ${filtersOpen || activeFilters ? "selected" : ""}`}
-                          onClick={() => setFiltersOpen(!filtersOpen)}
-                          aria-expanded={filtersOpen}
-                        >
-                          <SlidersHorizontal size={15} />
-                          <span>Filters</span>
-                          {activeFilters > 0 && <b>{activeFilters}</b>}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  {day === "custom" && view === "discover" && (
-                    <label className="custom-date">
-                      Lunch date
-                      <input
-                        type="date"
-                        min={dateKey()}
-                        onChange={(event) => {
-                          if (event.target.value) setDay(event.target.value);
-                        }}
-                        autoFocus
-                      />
-                    </label>
-                  )}
-                  {filtersOpen && view === "discover" && (
-                    <div className="advanced-filters">
-                      <label>
-                        Finish by
-                        <select
-                          value={finishBy}
-                          onChange={(event) => setFinishBy(event.target.value)}
-                        >
-                          <option value="">Any time</option>
-                          {LUNCH_TIMES.map(timeEnd).map((time) => (
-                            <option key={time}>{time}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={seatsOnly}
-                          onChange={(event) =>
-                            setSeatsOnly(event.target.checked)
-                          }
-                        />
-                        Only tables with open seats
-                      </label>
-                      <button
-                        className="text-button"
-                        onClick={() => {
-                          setFinishBy("");
-                          setSeatsOnly(false);
-                        }}
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  )}
-                  {view === "discover" && (
-                    <div
-                      className="category-filters"
-                      role="group"
-                      aria-label="Lunch topics"
-                    >
-                      {(["All lunches", ...CATEGORIES] as const).map((item) => {
-                        const Icon =
-                          item === "All lunches"
-                            ? UtensilsCrossed
-                            : categoryIcons[item];
-                        return (
-                          <button
-                            key={item}
-                            className={
-                              category === item
-                                ? "category-chip selected"
-                                : "category-chip"
-                            }
-                            onClick={() => setCategory(item)}
-                            aria-pressed={category === item}
-                          >
-                            <Icon size={14} />
-                            {item}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="results-heading">
-                    <span>
-                      <b>{visibleLobbies.length}</b>{" "}
-                      {visibleLobbies.length === 1 ? "lobby" : "lobbies"}
-                      {view === "discover"
-                        ? " to make your lunch break"
-                        : " at the table"}
-                    </span>
-                    <label className="sort-select">
-                      <ArrowDownUp size={12} />
-                      <select
-                        value={sort}
-                        aria-label="Sort lunches"
-                        onChange={(event) => setSort(event.target.value)}
-                      >
-                        <option value="default">Default order</option>
-                        <option value="earliest">Earliest first</option>
-                        <option value="seats">Most open seats</option>
-                      </select>
-                      <ChevronDown size={12} />
-                    </label>
-                  </div>
-                  {visibleLobbies.length > 0 ? (
-                    <div className="lobby-grid">
-                      {visibleLobbies.map((lobby) => (
-                        <LobbyCard
-                          key={lobby.id}
-                          lobby={lobby}
-                          saved={state.saved.includes(lobby.id)}
-                          user={state.user}
-                          onSave={() => save(lobby.id)}
-                          onOpen={() => openDetails(lobby)}
-                          onJoin={() => join(lobby)}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      icon={
-                        view === "saved"
-                          ? Bookmark
-                          : view === "lunches"
-                            ? CalendarDays
-                            : Soup
-                      }
-                      title={
-                        query || activeFilters || category !== "All lunches"
-                          ? "No tables quite like that. Yet."
-                          : view === "saved"
-                            ? "Good things are worth keeping."
-                            : view === "lunches"
-                              ? "Your calendar has room for someone new."
-                              : "Be the first at the table."
-                      }
-                    >
-                      {view === "saved"
-                        ? "Nothing on your shortlist just yet."
-                        : view === "lunches"
-                          ? "No lunch plans yet. Let's change that."
-                          : "A fresh conversation could start with you."}
-                      <span className="empty-actions">
-                        {(query ||
-                          activeFilters ||
-                          category !== "All lunches") && (
-                          <button
-                            className="button secondary"
-                            onClick={() => {
-                              setQuery("");
-                              setFinishBy("");
-                              setSeatsOnly(false);
-                              setCategory("All lunches");
-                            }}
-                          >
-                            Clear filters
-                          </button>
-                        )}
-                        <button
-                          className="button primary"
-                          onClick={
-                            view === "discover"
-                              ? openCreate
-                              : () => {
-                                  setQuery("");
-                                  navigate("discover");
-                                }
-                          }
-                        >
-                          {view === "discover" ? (
-                            <>
-                              <Plus size={16} />
-                              Create lunch
-                            </>
-                          ) : (
-                            <>
-                              Explore lunches
-                              <ArrowRight size={16} />
-                            </>
-                          )}
-                        </button>
-                      </span>
-                    </EmptyState>
-                  )}
-                  <button
-                    className="invite-entry"
-                    onClick={() => {
-                      setInviteError("");
-                      setModal("invite");
-                    }}
-                  >
-                    <LockKeyhole size={15} />
-                    Got a lunch invite?
-                    <span>
-                      Enter your code
-                      <ArrowRight size={14} />
-                    </span>
-                  </button>
-                </section>
-                <aside
-                  className="right-rail"
-                  aria-label="Your campus at a glance"
-                >
-                  <section className="plans-section">
-                    <div className="rail-heading">
-                      <h3>Your next lunch</h3>
-                      <CalendarDays size={16} />
-                    </div>
-                    {upcoming.length ? (
-                      <button
-                        className="upcoming-lunch"
-                        onClick={() => openDetails(upcoming[0])}
-                      >
-                        <span className="upcoming-date">
-                          <small>
-                            {new Date(
-                              `${upcoming[0].date}T12:00:00`,
-                            ).toLocaleDateString("en", { month: "short" })}
-                          </small>
-                          <b>{Number(upcoming[0].date.slice(-2))}</b>
-                        </span>
-                        <strong>{upcoming[0].title}</strong>
-                        <span>
-                          <Clock3 size={13} />
-                          {friendlyDate(upcoming[0].date)}, {upcoming[0].time}
-                        </span>
-                        <span>
-                          <MapPin size={13} />
-                          Mensa Garching
-                        </span>
-                        <span className="upcoming-link">
-                          See who's coming
-                          <ArrowRight size={13} />
-                        </span>
-                      </button>
-                    ) : (
-                      <div className="no-plans">
-                        <span className="plans-illustration">
-                          <Coffee size={29} strokeWidth={1.4} />
-                          <span>
-                            <Sparkles size={15} />
-                          </span>
-                        </span>
-                        <h4>
-                          Your next good
-                          <br />
-                          conversation awaits.
-                        </h4>
-                        <p>
-                          No plans yet.
-                          <br />
-                          Plenty of possibilities.
-                        </p>
-                        <button
-                          className="text-button"
-                          onClick={() => {
-                            navigate("discover");
-                            boardRef.current?.scrollIntoView({
-                              behavior: "smooth",
-                              block: "start",
-                            });
-                          }}
-                        >
-                          Find a table
-                          <ArrowRight size={14} />
-                        </button>
-                      </div>
-                    )}
-                  </section>
-                  <section className="pilot-section">
-                    <span className="rail-eyebrow">
-                      <span />
-                      STARTING SMALL, TOGETHER
-                    </span>
-                    <h3>The Garching chapter.</h3>
-                    <p>
-                      A little experiment in making
-                      <br className="desktop-break" /> campus feel more like
-                      home.
-                    </p>
-                    <ul className="pilot-facts">
-                      <li>
-                        <span>
-                          <MapPin size={16} />
-                        </span>
-                        <div>
-                          <strong>Mensa Garching</strong>
-                          <small>Our first meeting spot</small>
-                        </div>
-                      </li>
-                      <li>
-                        <span>
-                          <Clock3 size={16} />
-                        </span>
-                        <div>
-                          <strong>11:00 - 14:00</strong>
-                          <small>A break from the everyday</small>
-                        </div>
-                      </li>
-                      <li>
-                        <span>
-                          <ShieldCheck size={17} />
-                        </span>
-                        <div>
-                          <strong>Students, just like you</strong>
-                          <small>A TUM campus community</small>
-                        </div>
-                      </li>
-                    </ul>
-                    <button
-                      className="text-button"
-                      onClick={() => setModal("pilot")}
-                    >
-                      A little about the pilot
-                      <ArrowRight size={14} />
-                    </button>
-                  </section>
-                  <section className="kindness-section">
-                    <span className="kindness-icon">
-                      <Heart size={17} />
-                    </span>
-                    <p>
-                      You don't need a perfect
-                      <br />
-                      introduction. Just a hello.
-                    </p>
-                    <span>YOU ALREADY BELONG HERE.</span>
-                  </section>
-                </aside>
-              </div>
-            )}
-            <footer className="page-footer">
-              <span>
-                <Leaf size={14} />A little less scrolling. A little more
-                belonging.
-              </span>
-              <span>
-                Made for students, by students.
-                <Heart size={12} />
-              </span>
-            </footer>
-          </main>
+          </details>
+        )}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="button-row">
+          {!joined && (
+            <button className="button primary" disabled={selected.members.length >= selected.capacity} onClick={() => join(selected)}>
+              {selected.members.length >= selected.capacity ? "Table full" : "Join lunch"}
+            </button>
+          )}
+          {host && <button className="button primary" onClick={() => show("edit")}>Edit lunch</button>}
+          <button className="button secondary inline-icon" aria-pressed={state.saved.includes(selected.id)} onClick={() => toggleSaved(selected.id)}>
+            <Bookmark size={16} /> {state.saved.includes(selected.id) ? "Saved" : "Save lunch"}
+          </button>
+          {joined && <CalendarButton lunch={selected} />}
+        </div>
+        <div className="detail-links">
+          {joined && (
+            <button className="text-button danger-text" onClick={() => show(host ? "cancel" : "leave")}>
+              {host ? "Cancel lunch" : "Leave lunch"}
+            </button>
+          )}
+          <button className="text-button" onClick={() => show("report")}>Report a concern</button>
         </div>
       </div>
-      <Dialog.Root
-        open={modal !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setModal(null);
-          }
-        }}
-      >
+    );
+  } else if (modal === "invite") {
+    title = "Enter an invite code";
+    description = "Open a lunch someone invited you to.";
+    content = (
+      <form className="stack-form" onSubmit={redeem}>
+        <label className="field">
+          Invite code
+          <input required value={inviteCode} onChange={(event) => {
+            setInviteCode(event.target.value);
+            setError("");
+          }} placeholder="LL-XXXXXXXX" autoComplete="off" autoCapitalize="characters" maxLength={32} />
+        </label>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <p className="muted">Try <button type="button" className="text-button" onClick={() => {
+          setInviteCode(DEMO_INVITE_CODE);
+          setError("");
+        }}>{DEMO_INVITE_CODE}</button> to see a sample invitation.</p>
+        <button className="button primary">Find lunch</button>
+      </form>
+    );
+  } else if (modal === "profile") {
+    title = "Your profile";
+    description = "Demo student account";
+    content = (
+      <div className="detail">
+        <dl className="detail-facts">
+          <div><dt>Languages</dt><dd>{preferences.languages.join(", ")}</dd></div>
+          <div><dt>Topics</dt><dd>{preferences.topics.join(", ") || "Any topic"}</dd></div>
+        </dl>
+        <button className="button primary" onClick={() => {
+          show(null);
+          setRegistering(true);
+          window.scrollTo(0, 0);
+        }}>Edit preferences</button>
+        <div className="detail-links">
+          <button className="text-button" onClick={() => show("about")}>About the demo</button>
+          <button className="text-button" onClick={() => show("feedback")}>Give feedback</button>
+          <button className="text-button" onClick={() => {
+            setState((current) => ({ ...current, user: null }));
+            show(null);
+          }}>Sign out</button>
+        </div>
+      </div>
+    );
+  } else if ((modal === "leave" && joined && !host && selected) || (modal === "cancel" && host && selected)) {
+    const cancelling = modal === "cancel";
+    title = cancelling ? "Cancel this lunch?" : "Leave this lunch?";
+    description = cancelling ? "This removes the lunch from the demo." : "Your seat will be available again.";
+    content = (
+      <div className="detail">
+        <p>{selected.title}</p>
+        <div className="button-row">
+          <button className="button secondary" onClick={() => show("detail")}>Keep the lunch</button>
+          <button className="button danger" onClick={() => {
+            if (cancelling) setState((current) => ({
+              ...current,
+              lobbies: current.lobbies.filter((lunch) => lunch.id !== selected.id),
+              saved: current.saved.filter((id) => id !== selected.id),
+            }));
+            else replaceLunch(leaveLobby(selected, user.id));
+            show(null);
+            toast.success(cancelling ? "Lunch cancelled." : "You left the lunch.", confirmation);
+          }}>{cancelling ? "Yes, cancel lunch" : "Yes, leave lunch"}</button>
+        </div>
+      </div>
+    );
+  } else if (modal === "about") {
+    title = "About LunchLink";
+    description = "A student project demo using fictional lunch groups.";
+    content = (
+      <div className="detail">
+        <p>Lunches last 45 minutes. Meet at the Mensa Garching main entrance and find a table together.</p>
+        <a className="button secondary" href="https://www.google.com/maps/search/?api=1&query=Mensa+Garching+Boltzmannstrasse+19" target="_blank" rel="noreferrer">Get directions</a>
+        <p className="muted">The demo uses local data and does not verify enrolment or reserve tables.</p>
+      </div>
+    );
+  } else if (modal === "feedback" || modal === "report") {
+    const report = modal === "report";
+    title = report ? "Report a concern" : "Prototype feedback";
+    description = "This stays in the browser. Use fictional details only.";
+    content = (
+      <form className="stack-form" onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const message = String(data.get("message")).trim();
+        if (!message) return;
+        setState((current) => ({
+          ...current,
+          feedback: [...current.feedback, {
+            rating: report ? 0 : Number(data.get("rating")),
+            message: report ? `REPORT ${selected?.id ?? ""}: ${message}` : message,
+            date: new Date().toISOString(),
+          }],
+        }));
+        show(null);
+        toast.success("Saved in this browser.", confirmation);
+      }}>
+        {!report && (
+          <label className="field">Rating
+            <select name="rating" defaultValue="5">
+              {[5, 4, 3, 2, 1].map((rating) => <option key={rating}>{rating}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="field">Your message <textarea name="message" rows={4} maxLength={1500} required /></label>
+        <button className="button primary" type="submit">{report ? "Save concern" : "Save feedback"}</button>
+      </form>
+    );
+  }
+
+  return (
+    <div className="app">
+      <a className="skip-link" href="#main">Skip to lunches</a>
+      <header className="app-header">
+        <div className="app-header-inner">
+          <button className="brand-button" aria-label="LunchLink home" onClick={() => navigate("discover")}><Brand /></button>
+          <nav className="app-nav" aria-label="Main navigation">
+            {navigation.map(({ id, label, icon: Icon }) => (
+              <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => navigate(id)}>
+                <Icon size={20} aria-hidden="true" /> {label}
+              </button>
+            ))}
+            <button onClick={() => show("profile")}><UserRound size={20} aria-hidden="true" /> Profile</button>
+          </nav>
+          <button className="button primary host-action" onClick={() => show("create")}><Plus size={18} /> Host a lunch</button>
+        </div>
+      </header>
+
+      <main className="app-main" id="main" ref={main} tabIndex={-1}>
+        <div className="page-intro">
+          <p className="location-label"><MapPin size={16} aria-hidden="true" /> Mensa Garching</p>
+          <h1>{view === "discover" ? "Find a lunch" : "My lunches"}</h1>
+        </div>
+
+        {view === "discover" ? (
+          <>
+            <div className="discovery-controls">
+              <div className="segmented" role="group" aria-label="Discover lunches">
+                <button aria-pressed={feed === "personal"} onClick={() => setFeed("personal")}>For you</button>
+                <button aria-pressed={feed === "all"} onClick={() => setFeed("all")}>All lunches</button>
+              </div>
+              <button className="text-button inline-icon" onClick={() => {
+                setInviteCode("");
+                show("invite");
+              }}><Ticket size={17} /> Invite code</button>
+            </div>
+            <p className="feed-note">
+              {feed === "personal"
+                ? "Open seats in a language you speak. Topics you like come first."
+                : "Browse open and full tables, with or without a match."}
+            </p>
+            <div className="filter-block">
+              <button
+                className="text-button inline-icon"
+                aria-expanded={filtersOpen}
+                aria-controls="lunch-filters"
+                onClick={() => setFiltersOpen(!filtersOpen)}
+              >
+                <ChevronDown size={16} /> {filtersActive ? "Filters applied" : "Filters"}
+              </button>
+              <div id="lunch-filters" hidden={!filtersOpen} className="filter-grid">
+                <label className="field">Search lunches <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+                <label className="field">Lunch date <input type="date" min={dateKey()} value={day} onChange={(event) => setDay(event.target.value)} /></label>
+                <label className="field">Topic <select value={category} onChange={(event) => setCategory(event.target.value as Category | "")}>
+                  <option value="">All topics</option>
+                  {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
+                </select></label>
+                <label className="field">Finish by <select value={finishBy} onChange={(event) => setFinishBy(event.target.value)}>
+                  <option value="">Any time</option>
+                  {LUNCH_TIMES.map(timeEnd).map((time) => <option key={time}>{time}</option>)}
+                </select></label>
+                <label className="field">Sort lunches <select value={sort} onChange={(event) => setSort(event.target.value === "seats" ? "seats" : "time")}>
+                  <option value="time">{feed === "personal" ? "Topic match, then time" : "Earliest first"}</option>
+                  <option value="seats">Most open seats</option>
+                </select></label>
+                <label className="choice"><input type="checkbox" checked={seatsOnly} onChange={(event) => setSeatsOnly(event.target.checked)} /> Only open seats</label>
+                {filtersActive && <button className="text-button" onClick={clearFilters}>Clear filters</button>}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="segmented plans-tabs" role="group" aria-label="My lunches">
+            <button aria-pressed={plans === "joined"} onClick={() => setPlans("joined")}>Joined and hosted</button>
+            <button aria-pressed={plans === "saved"} onClick={() => setPlans("saved")}>Saved</button>
+          </div>
+        )}
+
+        {displayed.length ? (
+          <ul className="lunch-grid" role="list" aria-label={phase === "personal" ? "Recommended lunches" : "Lunches"}>
+            {displayed.map((lunch) => (
+              <LunchCard key={lunch.id} lobby={lunch} joined={belongsToUser(lunch)} match={matchesById.get(lunch.id)} onOpen={() => pickLunch(lunch)} />
+            ))}
+          </ul>
+        ) : (
+          <section className="empty">
+            <h2>{view === "plans" ? "No lunches here yet" : "No lunches match right now"}</h2>
+            <p>{view === "plans" ? "Discover a table to join or save." : "Try another day, browse all lunches, or host one."}</p>
+            <div className="button-row">
+              {view === "discover" && filtersActive && <button className="button secondary" onClick={clearFilters}>Clear filters</button>}
+              {phase === "personal" && <button className="button secondary" onClick={() => setFeed("all")}>Browse all lunches</button>}
+              {view === "plans" && <button className="button secondary" onClick={() => navigate("discover")}>Discover lunches</button>}
+            </div>
+          </section>
+        )}
+      </main>
+
+      <Dialog.Root open={Boolean(modal && content)} onOpenChange={(open) => {
+        if (!open) show(null);
+      }}>
         <Dialog.Portal>
           <Dialog.Backdrop className="dialog-backdrop" />
-          <Dialog.Popup
-            className={`dialog ${modal === "create" || modal === "edit" || modal === "detail" ? "dialog-wide" : ""}`}
-          >
-            <Dialog.Close
-              className="icon-button dialog-close"
-              aria-label="Close dialog"
-            >
-              <X size={20} />
-            </Dialog.Close>
-            <div className="dialog-heading">
-              <span className="dialog-kicker">LUNCHLINK CAMPUS CLUB</span>
-              <Dialog.Title>{modal ? modalTitles[modal] : ""}</Dialog.Title>
-              <Dialog.Description className="dialog-description">
-                {modal ? modalDescriptions[modal] : ""}
-              </Dialog.Description>
-            </div>
-            {modal === "create" && (
-              <LunchForm onSubmit={(input) => submitLunch(input)} />
-            )}
-            {modal === "edit" && selected && isHost && (
-              <LunchForm
-                key={selected.id}
-                lunch={selected}
-                onSubmit={(input) => submitLunch(input, selected)}
-              />
-            )}
-            {modal === "detail" && selected && (
-              <div className="lobby-detail">
-                <div className="detail-tags">
-                  <span
-                    className={`topic-label ${categoryClasses[selected.category]}`}
-                  >
-                    {(() => {
-                      const Icon = categoryIcons[selected.category];
-                      return <Icon size={16} />;
-                    })()}
-                    {selected.category}
-                  </span>
-                  <span className="badge">
-                    {selected.visibility === "private" ? (
-                      <LockKeyhole size={12} />
-                    ) : (
-                      <Globe2 size={12} />
-                    )}
-                    {selected.visibility === "private"
-                      ? "Invite only"
-                      : "Open table"}
-                  </span>
-                  {isHost && (
-                    <span className="badge host-badge">You're hosting</span>
-                  )}
-                </div>
-                <p className="detail-description">
-                  {selected.description ||
-                    "A shared table, a good lunch, and a few new faces. Come as you are."}
-                </p>
-                <div className="detail-facts">
-                  <span>
-                    <CalendarDays size={19} />
-                    <span>
-                      <small>WHEN</small>
-                      <strong>
-                        {friendlyDate(selected.date)}, {selected.time} -{" "}
-                        {timeEnd(selected.time)}
-                      </strong>
-                    </span>
-                  </span>
-                  <span>
-                    <MapPin size={19} />
-                    <span>
-                      <small>WHERE</small>
-                      <strong>Mensa Garching</strong>
-                    </span>
-                  </span>
-                  <span>
-                    <Clock3 size={19} />
-                    <span>
-                      <small>DURATION</small>
-                      <strong>45 minutes</strong>
-                    </span>
-                  </span>
-                  <span>
-                    <Users size={19} />
-                    <span>
-                      <small>AT THE TABLE</small>
-                      <strong>
-                        {selected.members.length} of {selected.capacity} seats
-                        taken
-                      </strong>
-                    </span>
-                  </span>
-                </div>
-                <div className="meetup-note">
-                  <MapPin size={18} />
-                  <p>
-                    Meet by the <strong>main Mensa entrance</strong>, then find
-                    a table together. There are no reserved tables during this
-                    pilot.
-                  </p>
-                  <a
-                    href="https://www.google.com/maps/search/?api=1&query=Mensa+Garching+Boltzmannstrasse+19"
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Open Mensa Garching in maps"
-                    title="Open in maps"
-                  >
-                    <ExternalLink size={17} />
-                  </a>
-                </div>
-                <div className="detail-members">
-                  <h3>
-                    A few faces at your table
-                    <span>
-                      {selected.members.length}/{selected.capacity}
-                    </span>
-                  </h3>
-                  <div className="member-list">
-                    {selected.members.map((member) => (
-                      <div key={member.id}>
-                        <Avatar member={member} />
-                        <span>
-                          {member.id === state.user?.id ? "You" : member.name}
-                          {member.id === selected.host.id && (
-                            <small>Host</small>
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                    {Array.from(
-                      { length: selected.capacity - selected.members.length },
-                      (_, index) => (
-                        <div key={`empty-${index}`} className="open-seat">
-                          <span className="seat-avatar">
-                            <Plus size={17} />
-                          </span>
-                          <span>Open seat</span>
-                        </div>
-                      ),
-                    )}
-                  </div>
-                </div>
-                {isJoined && (
-                  <div className="joined-note">
-                    <CheckCheck size={18} />
-                    <span>You're at this table. Just bring yourself.</span>
-                  </div>
-                )}
-                {isJoined && (
-                  <div className="invite-box">
-                    <label htmlFor="share-code">
-                      {selected.visibility === "private"
-                        ? "Your private invite code"
-                        : "Bring a friend along"}
-                    </label>
-                    <div>
-                      <input
-                        id="share-code"
-                        value={selected.inviteCode}
-                        readOnly
-                      />
-                      <button
-                        className="button secondary"
-                        onClick={() => copyInvite(selected)}
-                      >
-                        <Copy size={14} />
-                        Copy invite
-                      </button>
-                    </div>
-                    <small>
-                      Demo invites work with lunches saved in this browser.
-                      Cross-device sharing needs the live backend.
-                    </small>
-                  </div>
-                )}
-                <div className="detail-actions">
-                  {isJoined ? (
-                    <>
-                      <button
-                        className="button secondary"
-                        onClick={() => exportCalendar(selected)}
-                      >
-                        <CalendarPlus size={16} />
-                        Add to calendar
-                      </button>
-                      {isHost && (
-                        <button className="button secondary" onClick={() => setModal("edit")}>
-                          Edit lunch
-                        </button>
-                      )}
-                      <button
-                        className="text-button danger-text"
-                        onClick={() => setModal(isHost ? "cancel" : "leave")}
-                      >
-                        {isHost ? "Cancel lunch" : "Leave lunch"}
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      className="button primary full-width"
-                      disabled={selected.members.length >= selected.capacity}
-                      onClick={() => join(selected, inviteCode)}
-                    >
-                      {selected.members.length >= selected.capacity ? (
-                        "This table is full"
-                      ) : (
-                        <>
-                          Take a seat
-                          <ArrowRight size={17} />
-                        </>
-                      )}
-                    </button>
-                  )}
-                  <button
-                    className={`icon-button detail-save ${state.saved.includes(selected.id) ? "is-saved" : ""}`}
-                    onClick={() => save(selected.id)}
-                    title="Save lunch"
-                    aria-label="Save this lunch"
-                    aria-pressed={state.saved.includes(selected.id)}
-                  >
-                    <Bookmark
-                      size={20}
-                      fill={
-                        state.saved.includes(selected.id)
-                          ? "currentColor"
-                          : "none"
-                      }
-                    />
-                  </button>
-                </div>
-                <button
-                  className="report-link"
-                  onClick={() => setModal("report")}
-                >
-                  Something not right? Let us know.
-                </button>
-              </div>
-            )}
-            {modal === "invite" && (
-              <form className="invite-form" onSubmit={redeem}>
-                <span className="invite-illustration">
-                  <LockKeyhole size={31} strokeWidth={1.5} />
-                </span>
-                <label>
-                  Your invite code
-                  <input
-                    placeholder="LL-XXXXXXXX"
-                    value={inviteCode}
-                    onChange={(event) => {
-                      setInviteCode(event.target.value.toUpperCase());
-                      setInviteError("");
-                    }}
-                    required
-                    autoFocus
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    maxLength={32}
-                  />
-                </label>
-                {inviteError && (
-                  <p className="form-error" role="alert">
-                    {inviteError}
-                  </p>
-                )}
-                <p className="muted-note">
-                  Invites work within this browser. Try the sample code{" "}
-                  <button
-                    className="text-button"
-                    type="button"
-                    onClick={() => {
-                      setInviteCode(DEMO_INVITE_CODE);
-                      setInviteError("");
-                    }}
-                  >
-                    {DEMO_INVITE_CODE}
-                  </button>
-                  .
-                </p>
-                <button className="button primary full-width" type="submit">
-                  Find my table
-                  <ArrowRight size={17} />
-                </button>
-              </form>
-            )}
-            {modal === "pilot" && (
-              <div className="about-content">
-                <div className="about-icon">
-                  <Soup size={34} strokeWidth={1.5} />
-                  <Heart size={19} />
-                </div>
-                <p>A new city can feel big. A lunch table doesn't have to.</p>
-                <p>
-                  LunchLink brings TUM students together for small, welcoming
-                  lunch groups, starting right here at Mensa Garching.
-                </p>
-                <div className="about-rules">
-                  <span>
-                    <MapPin size={19} />
-                    <span>
-                      <strong>One campus, one meeting spot</strong>Mensa
-                      Garching, Boltzmannstra&szlig;e 19
-                    </span>
-                  </span>
-                  <span>
-                    <Clock3 size={19} />
-                    <span>
-                      <strong>A proper lunch break</strong>45-minute lunches,
-                      between 11:00 and 14:00
-                    </span>
-                  </span>
-                  <span>
-                    <Users size={19} />
-                    <span>
-                      <strong>Small enough to feel at home</strong>2-8 people.
-                      Every background welcome.
-                    </span>
-                  </span>
-                  <span>
-                    <Heart size={19} />
-                    <span>
-                      <strong>A welcoming table is everyone's job</strong>Be
-                      kind, respect boundaries, and include every voice.
-                    </span>
-                  </span>
-                </div>
-                <p className="muted-note">
-                  There is no reserved seating or Mensa partnership in place.
-                  Meet at the main entrance and choose a table together. This is
-                  a local demo, not an official TUM service.
-                </p>
-                <div className="about-footer">
-                  <button
-                    className="button secondary"
-                    onClick={() => setModal("feedback")}
-                  >
-                    <MessageCircle size={16} />
-                    Share a thought
-                  </button>
-                  <button
-                    className="button primary"
-                    onClick={() => {
-                      setModal(null);
-                      navigate("discover");
-                    }}
-                  >
-                    Find a table
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              </div>
-            )}
-            {modal === "feedback" && (
-              <form className="feedback-form" onSubmit={submitFeedback}>
-                <label>How did it feel?</label>
-                <div
-                  className="rating-stars"
-                  role="group"
-                  aria-label="Rate your lunch"
-                >
-                  {[1, 2, 3, 4, 5].map((value) => (
-                    <button
-                      type="button"
-                      key={value}
-                      aria-label={`${value} ${value === 1 ? "star" : "stars"}`}
-                      aria-pressed={rating === value}
-                      onClick={() => {
-                        setRating(value);
-                        setFeedbackError("");
-                      }}
-                    >
-                      <Star
-                        size={31}
-                        fill={value <= rating ? "currentColor" : "none"}
-                      />
-                    </button>
-                  ))}
-                </div>
-                <label>
-                  What should we keep, change, or try?
-                  <textarea
-                    name="message"
-                    placeholder="The good, the awkward, the unexpectedly lovely..."
-                    maxLength={1500}
-                    rows={5}
-                  />
-                </label>
-                {feedbackError && (
-                  <p className="form-error" role="alert">
-                    {feedbackError}
-                  </p>
-                )}
-                <p className="muted-note">
-                  Feedback is saved on this device for the MVP preview. It is
-                  not sent to a server.
-                </p>
-                <button className="button primary full-width" type="submit">
-                  Send a little feedback
-                  <ArrowRight size={16} />
-                </button>
-              </form>
-            )}
-            {modal === "notifications" && (
-              <div className="notifications-content">
-                <span className="notification-label">CAMPUS NOTES</span>
-                <div className="notification-item">
-                  <span className="notification-icon">
-                    <Leaf size={20} />
-                  </span>
-                  <div>
-                    <strong>A fresh start in Garching.</strong>
-                    <p>
-                      The first chapter of LunchLink starts with a few new faces
-                      and a lunch break.
-                    </p>
-                    <button
-                      className="text-button"
-                      onClick={() => setModal("pilot")}
-                    >
-                      About the pilot
-                      <ArrowRight size={13} />
-                    </button>
-                  </div>
-                </div>
-                {upcoming.length > 0 && (
-                  <div className="notification-item">
-                    <span className="notification-icon">
-                      <CalendarDays size={20} />
-                    </span>
-                    <div>
-                      <strong>A good conversation is on your calendar.</strong>
-                      <p>
-                        {upcoming[0].title} &middot;{" "}
-                        {friendlyDate(upcoming[0].date)}, {upcoming[0].time}
-                      </p>
-                      <button
-                        className="text-button"
-                        onClick={() => openDetails(upcoming[0])}
-                      >
-                        View lunch
-                        <ArrowRight size={13} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <p className="all-caught-up">
-                  <CheckCheck size={16} />
-                  You're all caught up.
-                </p>
-              </div>
-            )}
-            {modal === "profile" && (
-              <div className="profile-content">
-                <Avatar member={state.user ?? DEMO_USER} />
-                <h3>Alex Morgan</h3>
-                <p>Informatics &middot; TUM Garching</p>
-                <span className="badge">
-                  <GraduationCap size={14} />
-                  Demo student account
-                </span>
-                <div className="profile-stats">
-                  <span>
-                    <b>{myLunches.length}</b>Lunch plans
-                  </span>
-                  <span>
-                    <b>{state.saved.length}</b>Saved lunches
-                  </span>
-                  <span>
-                    <b>
-                      {
-                        myLunches.filter(
-                          (lobby) => lobby.host.id === state.user?.id,
-                        ).length
-                      }
-                    </b>
-                    Tables hosted
-                  </span>
-                </div>
-                <p className="muted-note">
-                  This profile is a demo. Enrollment is not verified. Your lunch
-                  plans and feedback are stored only in this browser.
-                </p>
-                <button
-                  className="button secondary full-width"
-                  onClick={() => {
-                    setState((current) => ({ ...current, user: null }));
-                    setModal(null);
-                    toast("You have signed out of the demo.");
-                  }}
-                >
-                  <LogOut size={16} />
-                  Sign out
-                </button>
-              </div>
-            )}
-            {modal === "leave" && selected && isJoined && !isHost && (
-              <div className="cancel-content">
-                <p>Leaving <strong>{selected.title}</strong> frees your seat.</p>
-                <div className="about-footer">
-                  <button className="button secondary" onClick={() => setModal("detail")}>
-                    Keep my seat
-                  </button>
-                  <button className="button danger" onClick={() => leave(selected)}>
-                    Yes, leave lunch
-                  </button>
-                </div>
-              </div>
-            )}
-            {modal === "cancel" && selected && isHost && (
-              <div className="cancel-content">
-                <p>
-                  Cancel <strong>{selected.title}</strong>? This removes the
-                  lobby and frees everyone's lunch break. This can't be undone.
-                </p>
-                <div className="about-footer">
-                  <button
-                    className="button secondary"
-                    onClick={() => setModal("detail")}
-                  >
-                    <ArrowLeft size={15} />
-                    Keep the lunch
-                  </button>
-                  <button
-                    className="button danger"
-                    onClick={() => {
-                      setState((current) => ({
-                        ...current,
-                        lobbies: current.lobbies.filter(
-                          (lobby) => lobby.id !== selected.id,
-                        ),
-                        saved: current.saved.filter((id) => id !== selected.id),
-                      }));
-                      setModal(null);
-                      toast("Lunch cancelled. Here is to another time.");
-                    }}
-                  >
-                    Yes, cancel lunch
-                  </button>
-                </div>
-              </div>
-            )}
-            {modal === "report" && (
-              <form
-                className="feedback-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setState((current) => ({
-                    ...current,
-                    feedback: [
-                      ...current.feedback,
-                      {
-                        rating: 0,
-                        message: `REPORT ${selected?.id ?? ""}: ${reportText.trim()}`,
-                        date: new Date().toISOString(),
-                      },
-                    ],
-                  }));
-                  setReportText("");
-                  setModal(null);
-                  toast.success("Your concern has been saved on this device.", {
-                    description:
-                      "This demo has no live moderation team. For immediate danger, call 112.",
-                  });
-                }}
-              >
-                <label>
-                  What happened?
-                  <textarea
-                    value={reportText}
-                    onChange={(event) => setReportText(event.target.value)}
-                    minLength={10}
-                    maxLength={1500}
-                    rows={5}
-                    required
-                    placeholder="Tell us what made you uncomfortable..."
-                  />
-                </label>
-                <p className="muted-note">
-                  This preview saves reports locally only. No live moderator
-                  will receive this report. For immediate danger, call 112. For
-                  campus support, contact the TUM student advisory service.
-                </p>
-                <button className="button primary full-width" type="submit">
-                  Save report
-                  <ShieldCheck size={16} />
-                </button>
-              </form>
-            )}
+          <Dialog.Popup className="dialog">
+            <Dialog.Close className="icon-button dialog-close" aria-label="Close dialog"><X size={21} /></Dialog.Close>
+            <Dialog.Title className="dialog-title">{title}</Dialog.Title>
+            <Dialog.Description className="dialog-description">{description}</Dialog.Description>
+            {content}
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
       <Toaster
-        position="bottom-right"
-        richColors
-        closeButton
-        toastOptions={{
-          style: { fontFamily: "DM Sans, sans-serif", borderRadius: "8px" },
-        }}
+        position="bottom-center"
+        mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
+        visibleToasts={1}
+        duration={2600}
       />
-    </>
+    </div>
   );
 }
