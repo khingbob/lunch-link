@@ -11,11 +11,11 @@ npm run dev
 
 Open Vite’s **Network** URL in Safari or Chrome on a phone connected to the same Wi-Fi.
 
-Select **Find my table** to personalize the timetable. Languages and topics are optional, and the preview updates as you make choices. Pick a time range to see lunches that fit entirely within it. In **For you**, shared interests rank first, followed by familiar lunch-mates. Use **People** or **My lunches → Past** to add someone to your friend list.
+Select **Continue as a demo student** to choose languages and topics. Both are optional. In **Discover lunches**, open **Filters**, choose **From** and **Finish by**, and select **Match today** to find lunches that fit your schedule. The **Recommended** sort prioritizes shared interests, then familiar lunch-mates. Use **Friends** or **My lunches → Past** to add someone to your friend list.
 
 The demo provides public and invite-only lunches, local bookings, and a sample invite code (`LL-GARCH7`). Preferences, friends, and bookings stay in the current browser. There are no real accounts, enrolment checks, or reserved seats.
 
-The web demo uses the navy, blue, and white hierarchy of the [TUM Garching campus site](https://www.tum.de/en/about-tum/locations/garching), with separate LunchLink branding. Roboto is distributed under the [SIL Open Font License](public/roboto-OFL.txt). The timetable bars correspond to actual lunch start and end times.
+Photography comes from [Unsplash](https://images.unsplash.com/photo-1528605248644-14dd04022da1), with demo portraits from [Pravatar](https://pravatar.cc/).
 
 ```sh
 npm test
