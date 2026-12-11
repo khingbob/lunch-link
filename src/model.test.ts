@@ -5,13 +5,16 @@ import {
   dateKey,
   DEMO_INVITE_CODE,
   DEMO_USER,
+  getPastLunchMates,
   initialState,
   joinLobby,
   leaveLobby,
+  normalizeLanguages,
   recommendLunches,
   restoreState,
   timeEnd,
   updateLobby,
+  validWindow,
   type NewLobby,
 } from "./model";
 
@@ -145,6 +148,31 @@ describe("recommendations", () => {
     const matches = recommendLunches(lobbies, { languages: ["English"], topics: [] }, DEMO_USER.id);
     expect(matches).toEqual([]);
   });
+  it("uses only today's lunches that fit the whole 45-minute slot", () => {
+    const { lobbies } = initialState();
+    const window = { start: "12:45", end: "13:45" };
+    expect(validWindow(window)).toBe(true);
+    expect(validWindow({ start: "12:45", end: "13:15" })).toBe(false);
+    const future = { ...lobbies[4], id: "tomorrow", date: dateKey(1) };
+    const matches = recommendLunches([...lobbies, future], { languages: [], topics: [] }, DEMO_USER.id, { availability: window });
+    expect(matches.map((match) => match.lobby.id)).toEqual(["lunch-5"]);
+  });
+  it("elevates familiar lunch-mates ahead of earlier times within the same interest tier", () => {
+    const { lobbies } = initialState();
+    const first = { ...lobbies[3], time: "11:00" };
+    const familiar = { ...lobbies[1], time: "12:00" };
+    const past = lobbies.find((lunch) => lunch.id === "demo-past-1")!;
+    const sessions = [first, familiar, past];
+    expect(getPastLunchMates(sessions, DEMO_USER.id).map((person) => person.name)).toEqual(["Sophie", "Daniel"]);
+    const matches = recommendLunches(sessions, { languages: ["English"], topics: [] }, DEMO_USER.id);
+    expect(matches.map((match) => match.lobby.id)).toEqual([familiar.id, first.id]);
+    expect(matches[0].pastLunchMates.map((person) => person.name)).toEqual(["Daniel"]);
+  });
+  it("accepts custom conversation languages and matches without case sensitivity", () => {
+    expect(normalizeLanguages(["English", "english", "Catalan", " catalan ", "%%%"])).toEqual(["English", "Catalan"]);
+    const lobby = { ...initialState().lobbies[0], languages: ["Catalan"] };
+    expect(recommendLunches([lobby], { languages: ["catalan"], topics: [] }, DEMO_USER.id)).toHaveLength(1);
+  });
 });
 
 describe("local persistence", () => {
@@ -161,6 +189,16 @@ describe("local persistence", () => {
     state.preferences = { languages: ["English", "German"], topics: ["Outdoors"] };
     state.saved = ["lunch-3"];
     expect(restoreState(JSON.stringify(state))).toEqual(state);
+  });
+  it("restores past lunch-mate friends and discards yesterday's availability", () => {
+    const state = initialState();
+    state.friends = ["sophie", "never-met", "sophie"];
+    state.availability = { start: "12:00", end: "13:15", date: dateKey(-1) };
+    const restored = restoreState(JSON.stringify(state));
+    expect(restored.friends).toEqual(["sophie"]);
+    expect(restored.availability).toBeNull();
+    state.availability.date = dateKey();
+    expect(restoreState(JSON.stringify(state)).availability).toEqual(state.availability);
   });
   it("refreshes unbooked fictional lunches for a later demo day", () => {
     const state = initialState();

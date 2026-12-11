@@ -11,9 +11,7 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "types": ["vite/client"],
-    "rootDir": "src",
-    "outDir": "dist"
+    "types": ["vite/client"]
   },
   "include": ["src"]
 }
