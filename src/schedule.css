@@ -40,3 +40,7 @@
   .today-availability .weekly-link { margin: 0; justify-content: flex-start; }
   .today-availability .weekly-link + .button { padding-inline: 8px; }
 }
+.join-choices { flex: 1; display: flex; gap: 8px; }
+@media (max-width: 560px) {
+  .join-choices { flex-direction: column; }
+}

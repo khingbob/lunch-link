@@ -1,0 +1,18 @@
+import { expect, it } from "vitest";
+import { initialState } from "./model";
+import { calendarFile } from "./calendar";
+
+it("exports only the requested dates with individual tables, times and escaped titles", () => {
+  const [a, b, c] = initialState().lobbies;
+  const text = calendarFile([{ ...a, title: "Lunch, tea; coffee" }, c]);
+  expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  expect(text).toContain(`UID:${a.id}@lunchlink.local`);
+  expect(text).not.toContain(`UID:${b.id}@lunchlink.local`);
+  expect(text).toContain(`UID:${c.id}@lunchlink.local`);
+  expect(text).toContain("SUMMARY:Lunch\\, tea\\; coffee");
+  expect(text).toContain(`Table ${a.tableNumber}`);
+  expect(text).toContain(`Table ${c.tableNumber}`);
+  expect(text).toContain("T131500");
+  expect(text.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  for (const line of text.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+});

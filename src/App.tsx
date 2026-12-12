@@ -84,6 +84,7 @@ import { LanguageOptions, PreferenceForm } from "./PreferenceForm";
 import { LunchPicks, Meetup, TableSign } from "./LunchPicks";
 import { TableExplorer, TableLocator, TablePicker, type TableChoice } from "./TableMap";
 
+import { calendarFile } from "./calendar";
 import { createSeries, joinSeries, seriesDates, seriesFrom, type Frequency } from "./series";
 import { cadence, FrequencyPicker, HoursEditor, SeriesSummary } from "./ScheduleControls";
 import { hoursFor, type WeeklyHours } from "./schedule";
@@ -814,39 +815,14 @@ export default function App() {
       );
     }
   }
-  function exportCalendar(lobby: Lobby) {
-    const escape = (text: string) =>
-      text
-        .replace(/\\/g, "\\\\")
-        .replace(/\n/g, "\\n")
-        .replace(/,/g, "\\,")
-        .replace(/;/g, "\\;");
-    const stamp = `${lobby.date.replaceAll("-", "")}T${lobby.time.replace(":", "")}00`;
-    const end = `${lobby.date.replaceAll("-", "")}T${timeEnd(lobby.time).replace(":", "")}00`;
-    const text = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//LunchLink//Campus Lunch//EN",
-      "BEGIN:VEVENT",
-      `UID:${lobby.id}@lunchlink.local`,
-      `DTSTAMP:${new Date()
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .replace(/\.\d{3}/, "")}`,
-      `DTSTART;TZID=Europe/Berlin:${stamp}`,
-      `DTEND;TZID=Europe/Berlin:${end}`,
-      `SUMMARY:${escape(lobby.title)}`,
-      `LOCATION:Mensa Garching - 1. OG - Table ${lobby.tableNumber} - Boltzmannstrasse 19`,
-      `DESCRIPTION:${escape(`${lobby.description}\nDemo table ${lobby.tableNumber}. Meet by the main stairs if occupied.`)}`,
-      "END:VEVENT",
-      "END:VCALENDAR",
-    ].join("\r\n");
+  function exportCalendar(lunches: Lobby[]) {
+    const text = calendarFile(lunches);
     const url = URL.createObjectURL(
       new Blob([text], { type: "text/calendar;charset=utf-8" }),
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "lunchlink-lunch.ics";
+    link.download = lunches.length > 1 ? "lunchlink-series.ics" : "lunchlink-lunch.ics";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success("Your calendar invite is ready.");
@@ -1906,13 +1882,12 @@ export default function App() {
                 {!isPast && selected.series && (
                   <>
                     <SeriesSummary lunches={remaining} />
-                    {!isHost && remaining.length > 1 && bookedDates.length < remaining.length && (
+                    {isJoined && !isHost && bookedDates.length < remaining.length && (
                       <button
                         className="button secondary full-width series-join"
-                        disabled={!!conflict || (!isJoined && selected.members.length >= selected.capacity)}
                         onClick={() => join(selected, inviteCode, true)}
                       >
-                        <CalendarDays size={16} /> {isJoined ? `Join remaining dates (${remaining.length - bookedDates.length})` : `Join all ${remaining.length} dates`}
+                        <CalendarDays size={16} /> {`Join remaining dates (${remaining.length - bookedDates.length})`}
                       </button>
                     )}
                   </>
@@ -2062,11 +2037,16 @@ export default function App() {
                     <>
                       <button
                         className="button secondary"
-                        onClick={() => exportCalendar(selected)}
+                        onClick={() => exportCalendar([selected])}
                       >
                         <CalendarPlus size={16} />
                         Add to calendar
                       </button>
+                      {bookedDates.length > 1 && (
+                        <button className="button secondary" onClick={() => exportCalendar(bookedDates)}>
+                          <CalendarPlus size={16} /> Export {bookedDates.length} dates
+                        </button>
+                      )}
                       {isHost && (
                         <button className="button secondary" onClick={() => setModal("edit")}>
                           Edit lunch
@@ -2080,20 +2060,29 @@ export default function App() {
                       </button>
                     </>
                   ) : (
-                    <button
-                      className="button primary full-width"
-                      disabled={conflict || selected.members.length >= selected.capacity}
-                      onClick={() => join(selected, inviteCode)}
-                    >
-                      {conflict ? "Overlaps another lunch" : selected.members.length >= selected.capacity ? (
-                        "This table is full"
-                      ) : (
-                        <>
-                          {remaining.length > 1 ? "Join this date only" : `Join table ${selected.tableNumber}`}
-                          <ArrowRight size={17} />
-                        </>
+                    <div className="join-choices">
+                      {remaining.length > 1 && (
+                        <button className="button secondary full-width"
+                          disabled={conflict || selected.members.length >= selected.capacity}
+                          onClick={() => join(selected, inviteCode, true)}>
+                          <CalendarDays size={16} /> Join all {remaining.length} dates
+                        </button>
                       )}
-                    </button>
+                      <button
+                        className="button primary full-width"
+                        disabled={conflict || selected.members.length >= selected.capacity}
+                        onClick={() => join(selected, inviteCode)}
+                      >
+                        {conflict ? "Overlaps another lunch" : selected.members.length >= selected.capacity ? (
+                          "This table is full"
+                        ) : (
+                          <>
+                            {remaining.length > 1 ? "Join this date only" : `Join table ${selected.tableNumber}`}
+                            <ArrowRight size={17} />
+                          </>
+                        )}
+                      </button>
+                    </div>
                   )}
                   <button
                     className={`icon-button detail-save ${state.saved.includes(selected.id) ? "is-saved" : ""}`}

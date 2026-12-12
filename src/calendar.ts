@@ -1,0 +1,54 @@
+import { tablePlace, timeEnd, type Lobby } from "./model";
+
+// Fold calendar content lines by UTF-8 byte count without splitting characters.
+function fold(line: string) {
+  const encoder = new TextEncoder();
+  let bytes = 0;
+  let result = "";
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > 75) {
+      result += "\r\n ";
+      bytes = 1;
+    }
+    result += char;
+    bytes += size;
+  }
+  return result;
+}
+
+export function calendarFile(lunches: Lobby[]) {
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//LunchLink//Campus Lunch//EN",
+    ...lunches.flatMap(calendarEvent),
+    "END:VCALENDAR",
+    "",
+  ].map(fold).join("\r\n");
+}
+
+function calendarEvent(lobby: Lobby) {
+  const escape = (text: string) =>
+    text
+      .replace(/\\/g, "\\\\")
+      .replace(/\r\n?|\n/g, "\\n")
+      .replace(/,/g, "\\,")
+      .replace(/;/g, "\\;");
+  const stamp = `${lobby.date.replaceAll("-", "")}T${lobby.time.replace(":", "")}00`;
+  const end = `${lobby.date.replaceAll("-", "")}T${timeEnd(lobby.time).replace(":", "")}00`;
+  return [
+    "BEGIN:VEVENT",
+    `UID:${lobby.id}@lunchlink.local`,
+    `DTSTAMP:${new Date()
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d{3}/, "")}`,
+    `DTSTART;TZID=Europe/Berlin:${stamp}`,
+    `DTEND;TZID=Europe/Berlin:${end}`,
+    `SUMMARY:${escape(lobby.title)}`,
+    `LOCATION:Mensa Garching - 1. OG - Table ${lobby.tableNumber} - Boltzmannstrasse 19`,
+    `DESCRIPTION:${escape(`${lobby.description}\nDemo table ${lobby.tableNumber}. ${tablePlace(lobby.tableNumber).directions} Meet by the main stairs if occupied.`)}`,
+    "END:VEVENT",
+  ];
+}
