@@ -570,7 +570,7 @@ export default function App() {
   const [soon, setSoon] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    if (!(modal === "explore")) { setSoon(false); return; }
+    if (modal !== "explore") { setSoon(false); return; }
     if (!soon) return;
     const timer = setInterval(() => setNow(new Date()), 10000);
     return () => clearInterval(timer);
@@ -599,7 +599,7 @@ export default function App() {
   const today = dateKey();
   const availability = lunchHours(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
-  const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast.error(message), modal === "friends");
+  const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast(message), modal === "friends");
   useEffect(() => {
     if (modal === "detail" && !selected) setModal(null);
   }, [modal, selected]);
@@ -1042,7 +1042,7 @@ export default function App() {
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
     roulette: "Meet two people who are free at the same time.",
-    explore: "Choose a mood to put matching groups first.",
+    explore: "Try a different way to find your group.",
     mensa: "Discovery and hosting focus on this campus Mensa. Your existing bookings stay in My lunches.",
     hours: "Drag the ends to fit your break. Lunch takes 45 minutes.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
@@ -1282,7 +1282,7 @@ export default function App() {
               </button>
             </div>
             {(view === "discover" || view === "search") && (
-              <div className="discovery-tools">
+              <div className={"discovery-tools" + (view === "discover" && !choosingDate ? " compact-tools" : "")}>
                 {choosingDate ? (
                   <input aria-label="Lunch date" type="date" min={today} defaultValue={day} autoFocus
                     onChange={event => {
@@ -1309,7 +1309,7 @@ export default function App() {
                   </button>
                 )}
                 {view === "discover" && <button aria-label="Explore lunches" onClick={() => setModal("explore")}>
-                  <Sparkles size={15}/>{mood ?? "Explore"}
+                  <Sparkles size={15}/><span>{mood ?? "Explore"}</span>
                 </button>}
                 {view === "search" && (
                   <button className="back-picks" onClick={passed.length && !booking ? undoPass : () => navigate("discover")}>
@@ -1585,12 +1585,12 @@ export default function App() {
                               })}
                             </div>
                           )}
-                          <div className="member-list">
+                          <div className={isJoined ? "member-list arrival-roster" : "member-list"}>
                             {selected.members.map(member => (
                               <div key={member.id}>
                                 <Avatar member={member}/>
                                 <span>{member.id === state.user?.id ? "You" : member.name}</span>
-                                {isJoined && <small>{rooms.reply?.statuses[member.id] ?? "—"}</small>}
+                                {isJoined && rooms.reply?.statuses[member.id] && <small>{rooms.reply.statuses[member.id]}</small>}
                               </div>
                             ))}
                           </div>
@@ -1974,13 +1974,16 @@ export default function App() {
                   <button className="text-button" key={lunch.id} onClick={() => openDetails(lunch)}>
                     {lunch.time} · {lunch.title}
                   </button>) : <p role="status">No open lunches start here in the next 15 minutes.</p>)}
-                <div className="category-filters" role="group" aria-label="Social mood">
+                <div>
+                  <p className="muted-note">Choose a mood to put matching groups first.</p>
+                  <div className="category-filters" role="group" aria-label="Social mood">
                   {[undefined, ...MOODS].map(value => (
                     <button className={value === mood ? "category-chip selected" : "category-chip"}
                       key={value ?? "any"} aria-pressed={mood === value} onClick={() => {
                         setMood(value); setPassed([]); setModal(null);
                       }}>{value ?? "Any mood"}</button>
                   ))}
+                  </div>
                 </div>
               </div>
             )}

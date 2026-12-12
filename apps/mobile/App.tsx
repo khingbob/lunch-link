@@ -51,7 +51,7 @@ function LunchLink() {
   const [soon, setSoon] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    if (!(exploring)) { setSoon(false); return; }
+    if (!exploring) { setSoon(false); return; }
     if (!soon) return;
     const timer = setInterval(() => setNow(new Date()), 10000);
     return () => clearInterval(timer);

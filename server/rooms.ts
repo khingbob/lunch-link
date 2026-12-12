@@ -233,7 +233,7 @@ export function roomMiddleware(): Connect.NextHandleFunction {
     } catch (error) {
       res.statusCode = 400;
       const message = error instanceof Error && error.constructor === Error ? error.message : "Invalid room request.";
-      res.end(JSON.stringify({ error: message }));
+      res.end(JSON.stringify({ error: message, expired: message.startsWith("Invite unavailable.") }));
     }
   };
 }

@@ -13,6 +13,13 @@ export function canRelease(lunch: Lobby) {
 export const arrivals = ["On my way", "I’m here", "5 min late"];
 export const shared = (lunch: Lobby) => lunch.inviteCode.startsWith("LL-R-");
 
+// A confirmed server reset ends that queue. Keep the booking usable on this device.
+export function detachRoom(state: Demo, code: string): Demo {
+  if (!state.lobbies.some(l => shared(l) && l.inviteCode === code)) return state;
+  return { ...state, lobbies: state.lobbies.map(l => l.inviteCode === code ?
+    { ...l, inviteCode: "LL-" + code.slice(5), waitlist: undefined, reserved: undefined } : l) };
+}
+
 export function mergeRoom(state: Demo, reply: RoomReply): Demo {
   const lunch = {
     ...reply.lunch,
@@ -41,7 +48,8 @@ export type Rooms = ReturnType<ReturnType<typeof makeUseRooms>>;
 export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: string, newId: () => string) {
   return function useRooms(state: Demo, update: React.Dispatch<React.SetStateAction<Demo>>,
     active: Lobby | undefined, notify: (message: string) => void, checkReunions = false) {
-    const [device] = useState(() => state.deviceId || newId());
+    const [localId] = useState(newId);
+    const device = state.deviceId || localId;
     const [replies, setReplies] = useState<Record<string, RoomReply>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const pending = useRef(new Set<string>());
@@ -64,8 +72,13 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...action, client: device }), signal: controller.signal,
         });
-        const data: RoomReply & { error?: string } = await response.json();
+        const data: RoomReply & { error?: string; expired?: boolean } = await response.json();
         if (quiet && revisions.current.get(key) !== revision) return;
+        if (data.expired && action.code && state.lobbies.some(l => l.inviteCode === key)) {
+          update(current => detachRoom(current, key));
+          notify("This shared session ended. Your booking stays local and any waitlist has closed.");
+          return;
+        }
         if (data.error) throw new Error(data.error);
         if (!response.ok || !data.lunch) throw new Error("Demo server unavailable.");
         const code = data.lunch.inviteCode;
@@ -87,6 +100,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
         }
         return data;
       } catch (issue) {
+        if (quiet && revisions.current.get(key) !== revision) return;
         const message = issue instanceof Error && issue.constructor === Error ? issue.message :
           "Can’t reach LunchLink. Check the demo server and Wi-Fi.";
         setErrors(old => old[key] === message ? old : { ...old, [key]: message });
@@ -111,12 +125,12 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
       void refresh();
       return () => { stopped = true; clearTimeout(timer); };
-    }, [watched, state.user?.id]);
+    }, [watched, state.user?.id, device]);
 
     const origin = reply?.origin && isLocalInvite(base) ? reply.origin : base;
     const url = activeCode && reply ? origin + "/?invite=" + activeCode : "";
     async function connect(lunch: Lobby) {
-      return shared(lunch) && !errors[lunch.inviteCode]?.startsWith("Invite unavailable")
+      return shared(lunch)
         ? run({ op: "get", code: lunch.inviteCode }) : run({ op: "open", lunch });
     }
     async function act(lunch: Lobby, action: Action) {

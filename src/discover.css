@@ -259,3 +259,26 @@
 .lunch-chat form { display: flex; gap: 8px; }
 .lunch-chat input { min-width: 0; flex: 1; padding: 10px; font-size: 16px; border: 1px solid #bdd1bf; border-radius: 10px; }
 @media (max-width: 380px) { .booking-nav button { font-size: 13px; } }
+
+/* Keep the main discovery actions on one line on a phone. */
+@media (max-width: 470px) {
+  .discovery-tools.compact-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .compact-tools select { width: 100%; min-width: 0; font-size: 14px; }
+  .compact-tools label, .compact-tools button { padding-inline: 8px; justify-content: center; }
+  .compact-tools [aria-label="Explore lunches"] span { max-width: 70px; }
+  .compact-tools [aria-label="Lunch hours"] svg:last-child { display: none; }
+}
+@media (max-width: 375px) {
+  .compact-tools label svg, .compact-tools [aria-label="Lunch hours"] svg { display: none; }
+}
+.lobby-detail .arrival-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(73px, 1fr)); gap: 12px 5px; }
+.lobby-detail .arrival-roster > div { gap: 4px; font-size: 14px; }
+.lobby-detail .arrival-roster > div > span:last-child { font-size: 14px; color: var(--green-dark); }
+.lobby-detail .arrival-roster small { font-size: 12px; color: var(--green); font-weight: 600; }
+.dialog .explore-options .category-filters, .lobby-detail [aria-label="Share arrival"] {
+  display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0;
+}
+.dialog .explore-options .category-chip, .lobby-detail [aria-label="Share arrival"] .category-chip {
+  font-size: 13px; padding: 8px 11px; min-height: 44px;
+}
+.dialog .explore-options .button { min-height: 46px; font-size: 15px; }

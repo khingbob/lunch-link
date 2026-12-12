@@ -55,3 +55,19 @@ it("restores pending queues and holds seats out of normal recommendations until 
   const joined = mergeRoom(pending, { lunch:{...lunch,members:[...lunch.members,DEMO_USER]}, messages:[],statuses:{} });
   expect(joined.lobbies.find(l => l.id === lunch.id)?.waitlist).toBeUndefined();
 });
+
+import { detachRoom } from "../packages/lunch-core/src/useRooms";
+it("preserves local bookings and clears dead queues when a demo room expires", () => {
+  const demo = restoreDemo(null);
+  const local = demo.lobbies[0];
+  const code = "LL-R-1234567890";
+  const lunch = { ...local, inviteCode: code };
+  const joined = mergeRoom(demo, { lunch: { ...lunch, members: [...lunch.members, DEMO_USER] }, messages: [], statuses: {} });
+  expect(detachRoom(joined, code).lobbies[0].members).toContain(DEMO_USER);
+  const waiting = mergeRoom(demo, { lunch, messages: [], statuses: {}, position: 1, reserved: true });
+  const offline = detachRoom(waiting, code);
+  expect(offline.lobbies[0].waitlist).toBeUndefined();
+  expect(offline.lobbies[0].reserved).toBeUndefined();
+  expect(offline.lobbies[0].inviteCode).not.toMatch(/^LL-R-/);
+  expect(detachRoom(offline, code)).toBe(offline);
+});
