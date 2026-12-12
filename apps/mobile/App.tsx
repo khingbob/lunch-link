@@ -1,3 +1,4 @@
+import { Autopilot, pilotSummary } from "./Autopilot";
 import { Recap } from "./Recap";
 import { Roulette } from "./Roulette";
 import Constants from "expo-constants";
@@ -44,7 +45,7 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"roulette" | "host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
@@ -79,6 +80,7 @@ function LunchLink() {
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && fitsHours(l, hours));
   const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends });
+  const proposals = pilotSummary(state);
   const starting = soon ? lastMinute(matches, now).filter(l => fitsHours(l, state.timetable[l.date] ?? null)) : [];
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
@@ -179,6 +181,12 @@ function LunchLink() {
       />
     </>
   );
+  if (form === "autopilot") return <>
+    <Action label="‹ Back" press={back}/>
+    <Autopilot state={state} onChange={setState} onHost={() => setForm("host")} onAccept={lunch => {
+      setDay(lunch.date); setForm(null); setExploring(false); join(lunch, false);
+    }}/>
+  </>;
   if (form === "roulette") return <Roulette state={state} date={day} hours={hours}
     onCancel={back} onConfirm={lunch => {
       setState({ ...state, lobbies: [lunch, ...lobbies] });
@@ -249,6 +257,7 @@ function LunchLink() {
           <View style={s.stack}>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
+              <Action kind="outline" label={"Autopilot" + (proposals ? " · " + proposals : "")} press={() => setForm("autopilot")}/>
               <Action kind="outline" label={"Blind matching · " + (state.blind ? "On" : "Off")} selected={!!state.blind} press={() => setState({ ...state, blind: !state.blind })}/>
               <Text style={s.note}>Hide names and photos until you join.</Text>
               <Action kind="primary" label="Lunch Roulette" press={() => setForm("roulette")}/>
@@ -340,7 +349,9 @@ function LunchLink() {
             {list(results)}
           </>
         )}
-        {tab === "My lunches" && <><Text style={s.title}>My lunches</Text>{list([...rooms.waiting, ...mine])}</>}
+        {tab === "My lunches" && <><Text style={s.title}>My lunches</Text>
+          {proposals && <Action label={"Autopilot · " + proposals} press={() => setForm("autopilot")}/>}
+          {list([...rooms.waiting, ...mine])}</>}
         {tab === "Profile" && (
           <>
             <Text style={s.title}>{DEMO_USER.name}</Text>

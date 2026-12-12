@@ -1,0 +1,43 @@
+.ll-autopilot,
+.ll-autopilot .pilot-list {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--green-dark);
+  overflow-wrap: anywhere;
+}
+.ll-autopilot .pilot-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ll-autopilot .pilot-row strong {
+  margin-right: auto;
+}
+.ll-autopilot button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+}
+.ll-autopilot section {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--mint);
+}
+.ll-autopilot h3 {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.ll-autopilot section .pilot-row {
+  margin-top: 8px;
+}
+@media (max-width: 390px) {
+  .ll-autopilot .pilot-row strong {
+    width: 100%;
+  }
+}

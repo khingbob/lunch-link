@@ -1,3 +1,4 @@
+import { Autopilot, pilotSummary } from "./Autopilot";
 import { Recap } from "./Recap";
 import { Chat } from "./Chat";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
@@ -90,6 +91,7 @@ type Modal =
   | "profile"
   | "hours"
   | "friends"
+  | "autopilot"
   | "roulette"
   | "explore"
   | "mensa"
@@ -1012,6 +1014,7 @@ export default function App() {
     if (modal === "create" || modal === "edit") toast.dismiss();
     if (modal) popupRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [modal, selected, isJoined, isHost, showingSign, detailView]);
+  const proposals = pilotSummary(state);
   const starting = soon ? lastMinute(matches, now).filter(l => fitsHours(l, state.timetable[l.date] ?? null)) : [];
   const modalTitles: Record<Exclude<Modal, null>, string> = {
     create: "Make room for a new connection.",
@@ -1024,6 +1027,7 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    autopilot: "LunchLink Autopilot",
     roulette: "Lunch Roulette",
     explore: "Explore lunches",
     mensa: "Choose your Mensa",
@@ -1044,6 +1048,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
+    autopilot: "Your weekly plan at " + activeMensa + ".",
     roulette: "Meet two people who are free at the same time.",
     explore: "Try a different way to find your group.",
     mensa: "Discovery and hosting focus on this campus Mensa. Your existing bookings stay in My lunches.",
@@ -1353,6 +1358,7 @@ export default function App() {
               />
             ) : (
               <section className="lobby-board" aria-label="Lunches">
+                {view === "lunches" && proposals && <button className="button secondary" onClick={() => setModal("autopilot")}>Autopilot · {proposals}</button>}
                 {view === "lunches" && (
                   <div
                     className="view-tabs"
@@ -1967,6 +1973,8 @@ export default function App() {
                   toast.success(changes ? "Timetable breaks saved." : "Timetable cleared. Manual hours restored.");
                 } }} />
             )}
+            {modal === "autopilot" && <Autopilot state={state} onChange={setState} onHost={openCreate}
+              onAccept={lunch => { chooseDay(lunch.date); void join(lunch); }}/> }
             {modal === "roulette" && <Roulette state={state} date={day} hours={availability}
               onCancel={() => setModal("explore")} onConfirm={lunch => {
                 setState({ ...state, lobbies: [lunch, ...state.lobbies] });
@@ -1974,6 +1982,9 @@ export default function App() {
               }}/>}
             {modal === "explore" && (
               <div className="explore-options">
+                <button className="button secondary full-width" onClick={() => setModal("autopilot")}>
+                  Autopilot{proposals && " · " + proposals}
+                </button>
                 <label className="blind-choice">
                   <input type="checkbox" checked={!!state.blind} onChange={event => {
                     setFriendsOnly(false);
