@@ -157,7 +157,7 @@ export function PreferenceForm({
         )}
       </section>
       <p className="registration-count" aria-live="polite">
-          {matches.length} {matches.length === 1 ? "lunch matches" : "lunches match"} your choices today
+        {matches.length} {matches.length === 1 ? "lunch matches" : "lunches match"} your choices today
       </p>
       <div className="registration-actions">
         <button

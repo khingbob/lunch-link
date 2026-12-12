@@ -15,7 +15,7 @@ type Props = {
   onPass: () => void;
   onUndo: () => void;
   onSearch: () => void;
-  onOpen: (lunch: Lobby) => void;
+  onOpen: (lunch: Lobby, reveal?: "map" | "people") => void;
   onJoin: (lunch: Lobby) => void;
   onSign: (lunch: Lobby) => void;
   onAdjust: (lunch: Lobby) => void;
@@ -50,7 +50,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
         <div className="feature-photo">
           <img src="/lunch-friends.jpg" alt="" fetchPriority="high" />
           {lunch && (
-            <button type="button" onClick={() => onOpen(lunch)} aria-label="See who's going">
+            <button type="button" onClick={() => onOpen(lunch, "people")} aria-label="See who's going">
               {faces}
               <span>{lunch.members.length} going{!booking && ` · ${seats} ${seats === 1 ? "seat" : "seats"} left`}</span>
             </button>
@@ -73,7 +73,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
                 <h2>{lunch.title}</h2>
                 <div className="feature-facts">
                   <span><Clock3 size={16}/>{lunch.time}–{timeEnd(lunch.time)}</span>
-                  <button onClick={() => onOpen(lunch)}><MapPin size={16}/>Table {lunch.tableNumber}</button>
+                  <button onClick={() => onOpen(lunch, "map")}><MapPin size={16}/>Table {lunch.tableNumber}</button>
                   {lunch.series && <span>{cadence[lunch.series.frequency]}</span>}
                 </div>
                 <p className="feature-description">{lunch.description || lunch.category}</p>

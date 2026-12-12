@@ -60,10 +60,11 @@ describe("lunch time editor", () => {
 
   it("starts with quick choices and shows weekly day selection only on request", () => {
     const render = (weeklyFirst: boolean) => renderToStaticMarkup(createElement(HoursEditor, {
-      hours, date: dateKey(), current: null, onDay() {}, onSave() {}, weeklyFirst,
+      hours, matches: [], date: dateKey(), current: null, onDay() {}, onSave() {}, weeklyFirst,
     }));
     const day = render(false);
     expect(day).toContain("Any time");
+    expect(day).toContain("No matching lunches in this break.");
     expect(day).toContain("12:00–13:00");
     expect(day).not.toContain('aria-label="Monday"');
     const week = render(true);

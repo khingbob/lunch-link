@@ -11,15 +11,15 @@ npm run dev
 
 Open Vite’s **Network** URL in Safari or Chrome on a phone connected to the same Wi-Fi.
 
-Select **Continue as a demo student** to choose conversation languages and interests, then preview your matches. Each step is optional. Change your selections later through **Edit preferences** in your profile.
+Choose **Continue as a demo student**, then select conversation languages and interests or skip setup. **For you** shows one available match at a time, prioritizing shared interests, friends and previous lunch-mates. Tap **Pass** or swipe left. Undo a pass by swiping right. After three passes or the last match, **Search lunches** shows all tables for that break. **Skip to search** goes there immediately.
 
-In **Discover lunches**, select **Set a time** under **Lunch today**, choose **From** and **Finish by**, and select **Match today**. The **Recommended** sort prioritizes shared interests, then saved friends and past lunch-mates. Use **Friends** or **My lunches → Past** to add someone to your friend list.
+- Tap **Any time** to preview a break. Choose **Weekly** to apply one break to several days. Use **Custom time** to set a different start and finish.
+- Try **Tech & ideas** and **English** for the weekly sample. Join one date or the remaining series. **Manage** handles dates, calendar exports, leaving and cancellation.
+- Tap a table number to see its zone and row. **Table map** lets you jump to any of 96 fictional meeting points. The demo cannot reserve physical seats.
+- After joining, use **Invite** to add a past lunch-mate and open the demo inbox. Try Lina at noon. You can also use **Enter invite code** with `LL-GARCH7`.
+- **Create lunch** supports one-time, daily, weekly and fortnightly schedules. Repeating lunches cover four weeks, including weekends for demonstrations.
 
-Swipe the photo banner or use its arrows to compare matches. Open a lunch from the banner or registration preview and take a seat. **Show table sign** displays a recognizable symbol and name to hold up at the Mensa entrance. **Next question** cycles through conversation starters for the lunch topic.
-
-Try **11:00–11:45** to see a nearby opening in a fresh demo. You can accept the suggested time or host within your original window. Choose **Tomorrow** to explore more tables. Creating a lunch uses the day and topic you selected and suggests a free start time.
-
-The demo provides public and invite-only lunches, local bookings, and a sample invite code (`LL-GARCH7`). Preferences, friends, and bookings stay in the current browser. There are no real accounts, enrolment checks, or reserved seats.
+Preferences, friends, invitations and bookings stay in the current browser. No real accounts or enrolment checks are used.
 
 Photography comes from [Unsplash](https://images.unsplash.com/photo-1528605248644-14dd04022da1), with demo portraits from [Pravatar](https://pravatar.cc/).
 

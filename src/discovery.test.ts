@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dateKey, DEMO_USER, initialState, joinLobby, recommendLunches } from "./model";
-import { lunchRound, matchReason } from "./discovery";
+import { lunchRound, matchReason, matchesOn, browseOrder } from "./discovery";
 
 const today = dateKey();
 const user = DEMO_USER.id;
@@ -43,4 +43,20 @@ describe("one lunch at a time", () => {
     expect(lunchRound(available, today, null, []).total).toBe(1);
     expect(lunchRound(available, today, null, []).pick?.lobby.time).toBe("13:00");
   });
+});
+
+it("previews only lunches that fit the whole break", () => {
+  expect(matchesOn(matches, today, { start: "11:30", end: "12:30" })).toHaveLength(0);
+  expect(matchesOn(matches, today, { start: "12:00", end: "13:00" })).toHaveLength(2);
+  expect(matchesOn(matches, dateKey(2), null)).toHaveLength(0);
+});
+
+it("shows new open tables first in search while keeping passed lunches findable", () => {
+  const publicLunches = state.lobbies.filter(l => l.date === today && l.visibility === "public");
+  const passed = matches.slice(0, 3).map(m => m.lobby.id);
+  const results = browseOrder(publicLunches, matches, passed);
+  expect(results[0]).toBe(matches[3].lobby);
+  expect(results.slice(0, 2).every(l => !passed.includes(l.id))).toBe(true);
+  expect(results).toHaveLength(publicLunches.length);
+  expect(publicLunches[0].id).toBe("lunch-1");
 });

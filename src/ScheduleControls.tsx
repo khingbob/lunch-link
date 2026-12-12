@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CalendarDays, Check, Pencil, Repeat2 } from "lucide-react";
 import { DEMO_USER, friendlyDate, LUNCH_TIMES, LUNCH_ENDS, timeEnd, type Lobby, type TimeWindow } from "./model";
 import { applyHours, groupHours, weekdays, type WeeklyHours } from "./schedule";
+import { matchesOn, type Match } from "./discovery";
 import { type Frequency } from "./series";
 import "./schedule.css";
 
@@ -22,11 +23,12 @@ function dayLabel(selected: number[]) {
   return selected.map(day => days[day].slice(0, 3)).join(", ");
 }
 
-export function HoursEditor({ hours, onSave, date, current, onDay, weeklyFirst = false }: {
+export function HoursEditor({ hours, onSave, date, current, onDay, matches, weeklyFirst = false }: {
   hours: WeeklyHours;
   onSave: (hours: WeeklyHours) => void;
   date: string;
   current: TimeWindow | null;
+  matches: Match[];
   onDay: (window: TimeWindow | null) => void;
   weeklyFirst?: boolean;
 }) {
@@ -44,6 +46,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, weeklyFirst =
   const setTime = weekly ? setWeeklyTime : setSingleTime;
   const showCustom = custom || !presets.some(preset => timeLabel(preset) === timeLabel(value));
   const range = value ?? defaultWindow;
+  const count = matchesOn(matches, date, value).length;
   return (
     <form className="hours-editor" onSubmit={(event) => {
       event.preventDefault();
@@ -103,6 +106,12 @@ export function HoursEditor({ hours, onSave, date, current, onDay, weeklyFirst =
             </select>
           </label>
         </div>
+      )}
+      {!weekly && (
+        <p className="hours-preview" role="status">
+          {count === 0 ? "No matching lunches in this break." :
+            `${count} ${count === 1 ? "lunch fits" : "lunches fit"} your preferences and schedule.`}
+        </p>
       )}
       {weekly && groups.length > 0 && (
         <div className="hours-saved">

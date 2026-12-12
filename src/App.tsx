@@ -9,7 +9,6 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Toaster, toast } from "sonner";
 import {
   ArrowDownUp,
-  ArrowLeft,
   ArrowRight,
   Bell,
   Undo2,
@@ -89,7 +88,7 @@ import { FriendInbox, InviteFriends } from "./FriendInvites";
 import { respondInvite, sendInvite, type FriendInvite } from "./invitations";
 
 import { Discover } from "./Discover";
-import { lunchRound, type Match } from "./discovery";
+import { browseOrder, lunchRound, type Match } from "./discovery";
 
 type View = "discover" | "lunches" | "search" | "campus";
 type Modal =
@@ -545,6 +544,8 @@ export default function App() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [weeklyFirst, setWeeklyFirst] = useState(false);
   const [passed, setPassed] = useState<string[]>([]);
+  const [expand, setExpand] = useState<"map" | "people">();
+  const [returnToInvite, setReturnToInvite] = useState(false);
   const [detailView, setDetailView] = useState<"Overview" | "Invite" | "Manage">("Overview");
   const [regularOnly, setRegularOnly] = useState(false);
   const [friendsOnly, setFriendsOnly] = useState(false);
@@ -632,7 +633,8 @@ export default function App() {
     setInitialTable(undefined);
     setModal("create");
   }
-  function openDetails(lobby: Lobby) {
+  function openDetails(lobby: Lobby, reveal?: "map" | "people") {
+    setExpand(reveal);
     setDetailView("Overview");
     setSelectedId(lobby.id);
     setModal("detail");
@@ -697,11 +699,16 @@ export default function App() {
     setModal("hours");
   }
   function saveHours(weeklyHours: WeeklyHours) {
-    setState(current => ({ ...current, weeklyHours, availability: null }));
-    setOtherWindow(null);
+    const changed = (date: string) => {
+      const before = hoursFor(date, state.weeklyHours);
+      const after = hoursFor(date, weeklyHours);
+      return before?.start !== after?.start || before?.end !== after?.end;
+    };
+    setState(current => ({ ...current, weeklyHours, availability: changed(today) ? null : current.availability }));
+    if (otherWindow?.date && changed(otherWindow.date)) setOtherWindow(null);
     setPassed([]);
     setModal(null);
-    toast.success("Weekly hours saved.");
+    toast.success(Object.keys(weeklyHours).length ? "Weekly hours saved." : "Weekly hours cleared.");
   }
   function setBreak(value: TimeWindow | null) {
     const next = value ? { ...value, date: day } :
@@ -717,10 +724,14 @@ export default function App() {
     setRegularOnly(false);
     setFriendsOnly(false);
     setCategory("All lunches");
-    if (view === "search") setBreak(null);
+    if (view === "search") {
+      setSort("default");
+      setBreak(null);
+    }
   }
   function browse() {
     setSort("default");
+    setQuery("");
     setCategory("All lunches");
     setSeatsOnly(false);
     setRegularOnly(false);
@@ -745,9 +756,6 @@ export default function App() {
       const lobbies = joinSeries(state.lobbies, lobby, state.user, regular, code);
       setState({ ...state, lobbies });
       openDetails(lobby);
-      toast.success(regular ? "You’re in for the series!" : "You're at the table!", {
-        description: `${friendlyDate(lobby.date)}, ${lobby.time} · Table ${lobby.tableNumber}, Mensa Garching.`,
-      });
     } catch (issue) {
       toast.error((issue as Error).message);
     }
@@ -867,6 +875,7 @@ export default function App() {
   );
   if (view === "search") {
     if (sort === "recommended") visibleLobbies = matches.map((match) => match.lobby);
+    if (sort === "default") visibleLobbies = browseOrder(visibleLobbies, matches, passed);
     visibleLobbies = visibleLobbies.filter(
       (lobby) =>
         lobby.date === day &&
@@ -1070,6 +1079,7 @@ export default function App() {
           className="nav-item"
           onClick={() => {
             setMobileMenu(false);
+            setReturnToInvite(false);
             setModal("friends");
           }}
         >
@@ -1227,8 +1237,8 @@ export default function App() {
                   </button>
                 )}
                 {view === "search" && (
-                  <button className="back-picks" onClick={passed.length ? undoPass : () => navigate("discover")}>
-                    {passed.length ? <><Undo2 size={15}/> Undo pass</> : <><Sparkles size={15}/> For you</>}
+                  <button className="back-picks" onClick={passed.length && !booking ? undoPass : () => navigate("discover")}>
+                    {passed.length && !booking ? <><Undo2 size={15}/> Undo pass</> : <><Sparkles size={15}/> For you</>}
                   </button>
                 )}
               </div>
@@ -1262,126 +1272,126 @@ export default function App() {
               />
             ) : (
               <section className="lobby-board" aria-label="Lunches">
-                  {view === "lunches" && (
-                    <div
-                      className="view-tabs"
-                      role="group"
-                      aria-label="Lunch plan view"
-                    >
-                      {[
-                        ["all", "All my lunches"],
-                        ["upcoming", "Upcoming"],
-                        ["past", "Past"],
-                        ["hosting", "I'm hosting"],
-                      ].map(([value, label]) => (
-                        <button
-                          key={value}
-                          className={lunchTab === value ? "selected" : ""}
-                          onClick={() => setLunchTab(value)}
-                          aria-pressed={lunchTab === value}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="search-toolbar">
-                    <div className="search-field">
-                      <Search size={17} />
-                      <input
-                        type="search"
-                        aria-label="Search lunches"
-                        placeholder="Search by topic or lunch name"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                      />
-                      {query && (
-                        <button
-                          className="icon-button"
-                          onClick={() => setQuery("")}
-                          aria-label="Clear search"
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
-                    {view === "search" && (
+                {view === "lunches" && (
+                  <div
+                    className="view-tabs"
+                    role="group"
+                    aria-label="Lunch plan view"
+                  >
+                    {[
+                      ["all", "All my lunches"],
+                      ["upcoming", "Upcoming"],
+                      ["past", "Past"],
+                      ["hosting", "I'm hosting"],
+                    ].map(([value, label]) => (
                       <button
-                        className={`filter-button ${filtersOpen || filterCount ? "selected" : ""}`}
-                        onClick={() => setFiltersOpen(!filtersOpen)}
-                        aria-expanded={filtersOpen}
+                        key={value}
+                        className={lunchTab === value ? "selected" : ""}
+                        onClick={() => setLunchTab(value)}
+                        aria-pressed={lunchTab === value}
                       >
-                        <SlidersHorizontal size={16} /> Filters
-                        {filterCount > 0 && <b>{filterCount}</b>}
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="search-toolbar">
+                  <div className="search-field">
+                    <Search size={17} />
+                    <input
+                      type="search"
+                      aria-label="Search lunches"
+                      placeholder="Topic, lunch or host"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                    {query && (
+                      <button
+                        className="icon-button"
+                        onClick={() => setQuery("")}
+                        aria-label="Clear search"
+                      >
+                        <X size={14} />
                       </button>
                     )}
                   </div>
-                  {filtersOpen && view === "search" && (
-                    <div className="browse-filters">
-                      <select aria-label="Topic" value={category}
-                        onChange={event => setCategory(event.target.value as typeof category)}>
-                        <option value="All lunches">All topics</option>
-                        {CATEGORIES.map(topic => <option key={topic}>{topic}</option>)}
-                      </select>
-                      <label><input type="checkbox" checked={seatsOnly}
-                        onChange={event => setSeatsOnly(event.target.checked)} /> Open seats</label>
-                      <label><input type="checkbox" checked={regularOnly}
-                        onChange={event => setRegularOnly(event.target.checked)} /> Regular lunches</label>
-                      <label><input type="checkbox" checked={friendsOnly}
-                        onChange={event => setFriendsOnly(event.target.checked)} /> Friends going</label>
-                      {filterCount > 0 && <button className="text-button" onClick={clearDiscoveryFilters}>Clear filters</button>}
-                    </div>
-                  )}
-                  <div className="results-heading">
-                    <span>
-                      <b>{visibleLobbies.length}</b> {visibleLobbies.length === 1 ? "lunch" : "lunches"}
-                    </span>
-                    {view === "search" && <label className="sort-select">
-                      <ArrowDownUp size={12} />
-                      <select
-                        value={sort}
-                        aria-label="Sort lunches"
-                        onChange={(event) => setSort(event.target.value)}
-                      >
-                        <option value="recommended">Recommended</option>
-                        <option value="default">All tables</option>
-                        <option value="earliest">Earliest first</option>
-                        <option value="seats">Most open seats</option>
-                      </select>
-                      <ChevronDown size={12} />
-                    </label>}
-                  </div>
-                  {visibleLobbies.length > 0 ? (
-                    <div className="lobby-grid">
-                      {visibleLobbies.map((lobby) => (
-                        <LobbyCard
-                          key={lobby.id}
-                          lobby={lobby}
-                          user={state.user}
-                          match={view === "search" ? matchesById.get(lobby.id) : undefined}
-                          onOpen={() => openDetails(lobby)}
-                          conflict={hasOverlap(state.lobbies, lobby, [DEMO_USER.id])}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      icon={view === "lunches" ? CalendarDays : Soup}
-                      title={isFiltered ? "No lunches match these filters" : "No lunches here yet"}
+                  {view === "search" && (
+                    <button
+                      className={`filter-button ${filtersOpen || filterCount ? "selected" : ""}`}
+                      onClick={() => setFiltersOpen(!filtersOpen)}
+                      aria-expanded={filtersOpen}
                     >
-                      {view === "lunches" ? "Try another tab or browse open tables." :
-                        friendsOnly && !friends.length ? "Add past lunch-mates in Friends to see their plans." :
-                        "Try a different day or start a lunch of your own."}
-                      <span className="empty-actions">
-                        {isFiltered && <button className="button secondary" onClick={clearDiscoveryFilters}>Clear filters</button>}
-                        {view === "lunches" ? (
-                          <button className="button primary" onClick={browse}>Search lunches</button>
-                        ) : (
-                          <button className="button primary" onClick={openCreate}>Create lunch</button>
-                        )}
-                      </span>
-                    </EmptyState>
+                      <SlidersHorizontal size={16} /> Filters
+                      {filterCount > 0 && <b>{filterCount}</b>}
+                    </button>
                   )}
+                </div>
+                {filtersOpen && view === "search" && (
+                  <div className="browse-filters">
+                    <select aria-label="Topic" value={category}
+                      onChange={event => setCategory(event.target.value as typeof category)}>
+                      <option value="All lunches">All topics</option>
+                      {CATEGORIES.map(topic => <option key={topic}>{topic}</option>)}
+                    </select>
+                    <label><input type="checkbox" checked={seatsOnly}
+                      onChange={event => setSeatsOnly(event.target.checked)} /> Open seats</label>
+                    <label><input type="checkbox" checked={regularOnly}
+                      onChange={event => setRegularOnly(event.target.checked)} /> Regular lunches</label>
+                    <label><input type="checkbox" checked={friendsOnly}
+                      onChange={event => setFriendsOnly(event.target.checked)} /> Friends going</label>
+                    {filterCount > 0 && <button className="text-button" onClick={clearDiscoveryFilters}>Clear filters</button>}
+                  </div>
+                )}
+                <div className="results-heading">
+                  <span>
+                    <b>{visibleLobbies.length}</b> {visibleLobbies.length === 1 ? "lunch" : "lunches"}
+                  </span>
+                  {view === "search" && <label className="sort-select">
+                    <ArrowDownUp size={12} />
+                    <select
+                      value={sort}
+                      aria-label="Sort lunches"
+                      onChange={(event) => setSort(event.target.value)}
+                    >
+                      <option value="recommended">Recommended</option>
+                      <option value="default">All tables</option>
+                      <option value="earliest">Earliest first</option>
+                      <option value="seats">Most open seats</option>
+                    </select>
+                    <ChevronDown size={12} />
+                  </label>}
+                </div>
+                {visibleLobbies.length > 0 ? (
+                  <div className="lobby-grid">
+                    {visibleLobbies.map((lobby) => (
+                      <LobbyCard
+                        key={lobby.id}
+                        lobby={lobby}
+                        user={state.user}
+                        match={view === "search" ? matchesById.get(lobby.id) : undefined}
+                        onOpen={() => openDetails(lobby)}
+                        conflict={hasOverlap(state.lobbies, lobby, [DEMO_USER.id])}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={view === "lunches" ? CalendarDays : Soup}
+                    title={isFiltered ? "No lunches match these filters" : "No lunches here yet"}
+                  >
+                    {view === "lunches" ? "Try another tab or browse open tables." :
+                      friendsOnly && !friends.length ? "Add past lunch-mates in Friends to see their plans." :
+                      "Try a different day or start a lunch of your own."}
+                    <span className="empty-actions">
+                      {isFiltered && <button className="button secondary" onClick={clearDiscoveryFilters}>Clear filters</button>}
+                      {view === "lunches" ? (
+                        <button className="button primary" onClick={browse}>Search lunches</button>
+                      ) : (
+                        <button className="button primary" onClick={openCreate}>Create lunch</button>
+                      )}
+                    </span>
+                  </EmptyState>
+                )}
               </section>
             )}
           </main>
@@ -1408,9 +1418,12 @@ export default function App() {
               <X size={20} />
             </Dialog.Close>
             <div className={showingSign ? "sr-only" : "dialog-heading"}>
-              <span className="dialog-kicker">
-                {modal === "detail" && selected ? isPast ? "PAST LUNCH" : isJoined ?
-                  "YOU’RE GOING" : selected.category : "LUNCHLINK CAMPUS CLUB"}
+              <span className="dialog-kicker" aria-live="polite">
+                {modal === "detail" && selected ? (
+                  isPast ? "PAST LUNCH" : isJoined ? (
+                    bookedDates.length > 1 ? `YOU’RE GOING · ${bookedDates.length} DATES` : "YOU’RE GOING"
+                  ) : selected.category
+                ) : "LUNCHLINK CAMPUS CLUB"}
               </span>
               <Dialog.Title>{modal ? modalTitles[modal] : ""}</Dialog.Title>
               <Dialog.Description className="dialog-description">
@@ -1445,7 +1458,7 @@ export default function App() {
                 {isJoined && !isPast && (
                   <div className="booking-nav" role="group" aria-label="Lunch details">
                     {(["Overview", "Invite", "Manage"] as const).map(tab => (
-                      <button key={tab} aria-pressed={tab === detailView} onClick={() => setDetailView(tab)}>
+                      <button key={tab} aria-pressed={tab === detailView} onClick={() => { setExpand(undefined); setDetailView(tab); }}>
                         {tab}
                       </button>
                     ))}
@@ -1453,7 +1466,7 @@ export default function App() {
                 )}
                 {(detailView === "Overview" || !isJoined || isPast) && (
                   <>
-                    {!isPast && <TableLocator key={selected.id} lunch={selected} />}
+                    {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
                     {isJoined && !isPast && (
                       <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
                     )}
@@ -1472,7 +1485,7 @@ export default function App() {
                             <small>{selected.members.length} of {selected.capacity} going · {selected.languages.join(", ")}</small>
                           </span>
                         </div>
-                        <details className="group-names">
+                        <details className="group-names" open={expand === "people"}>
                           <summary>Who’s going?</summary>
                           <div className="member-list">
                             {selected.members.map(member => (
@@ -1496,29 +1509,29 @@ export default function App() {
                     {!isJoined && !isPast && (
                       <>
                         {selected.series && <SeriesSummary lunches={remaining}/>}
-                    <div className="join-choices">
-                      {remaining.length > 1 && (
-                        <button className="button secondary full-width"
-                          disabled={conflict || selected.members.length >= selected.capacity}
-                          onClick={() => join(selected, inviteCode, true)}>
-                          <CalendarDays size={16} /> Join all {remaining.length} dates
-                        </button>
-                      )}
-                      <button
-                        className="button primary full-width"
-                        disabled={conflict || selected.members.length >= selected.capacity}
-                        onClick={() => join(selected, inviteCode)}
-                      >
-                        {conflict ? "Overlaps another lunch" : selected.members.length >= selected.capacity ? (
-                          "This table is full"
-                        ) : (
-                          <>
-                            {remaining.length > 1 ? "Join this date only" : `Join table ${selected.tableNumber}`}
-                            <ArrowRight size={17} />
-                          </>
-                        )}
-                      </button>
-                    </div>
+                        <div className="join-choices">
+                          {remaining.length > 1 && (
+                            <button className="button secondary full-width"
+                              disabled={conflict || selected.members.length >= selected.capacity}
+                              onClick={() => join(selected, inviteCode, true)}>
+                              <CalendarDays size={16} /> Join all {remaining.length} dates
+                            </button>
+                          )}
+                          <button
+                            className="button primary full-width"
+                            disabled={conflict || selected.members.length >= selected.capacity}
+                            onClick={() => join(selected, inviteCode)}
+                          >
+                            {conflict ? "Overlaps another lunch" : selected.members.length >= selected.capacity ? (
+                              "This table is full"
+                            ) : (
+                              <>
+                                {remaining.length > 1 ? "Join this date only" : `Join table ${selected.tableNumber}`}
+                                <ArrowRight size={17} />
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </>
                     )}
                   </>
@@ -1526,7 +1539,10 @@ export default function App() {
                 {isJoined && !isPast && detailView === "Invite" && (
                   <>
                     <InviteFriends lunch={selected} friends={friends} lobbies={state.lobbies}
-                      invites={state.invitations} onInvite={inviteFriend} onOpenFriends={() => setModal("friends")} />
+                      invites={state.invitations} onInvite={inviteFriend} onOpenFriends={() => {
+                        setReturnToInvite(true);
+                        setModal("friends");
+                      }} />
                     <div className="invite-box">
                       <label htmlFor="share-code">Invite code</label>
                       <div>
@@ -1541,19 +1557,19 @@ export default function App() {
                 )}
                 {isJoined && !isPast && detailView === "Manage" && (
                   <>
-                {!isPast && selected.series && (
-                  <>
-                    <SeriesSummary lunches={remaining} />
-                    {isJoined && !isHost && bookedDates.length < remaining.length && (
-                      <button
-                        className="button secondary full-width series-join"
-                        onClick={() => join(selected, inviteCode, true)}
-                      >
-                        <CalendarDays size={16} /> {`Join remaining dates (${remaining.length - bookedDates.length})`}
-                      </button>
+                    {selected.series && (
+                      <>
+                        <SeriesSummary lunches={remaining} />
+                        {!isHost && bookedDates.length < remaining.length && (
+                          <button
+                            className="button secondary full-width series-join"
+                            onClick={() => join(selected, inviteCode, true)}
+                          >
+                            <CalendarDays size={16} /> {`Join remaining dates (${remaining.length - bookedDates.length})`}
+                          </button>
+                        )}
+                      </>
                     )}
-                  </>
-                )}
                     <div className="booking-actions">
                       <button
                         className="button secondary"
@@ -1798,9 +1814,17 @@ export default function App() {
                 </p>
               </div>
             )}
-            {modal === "hours" && <HoursEditor hours={state.weeklyHours} onSave={saveHours} date={day} current={availability} onDay={setBreak} weeklyFirst={weeklyFirst} />}
+            {modal === "hours" && (
+              <HoursEditor matches={matches} hours={state.weeklyHours} onSave={saveHours}
+                date={day} current={availability} onDay={setBreak} weeklyFirst={weeklyFirst} />
+            )}
             {modal === "friends" && (
               <div>
+                {returnToInvite && selected && isJoined && !isPast && (
+                  <button className="button secondary full-width" onClick={() => setModal("detail")}>
+                    Back to invitations
+                  </button>
+                )}
                 <FriendInbox friends={friends} lobbies={state.lobbies} invites={state.invitations}
                   onRespond={answerInvite} />
                 <section className="detail-members">

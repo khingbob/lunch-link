@@ -20,8 +20,7 @@ const signs = [
 function signFor(id: string) {
   let hash = 0;
   for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  const sign = signs[hash % signs.length];
-  return sign;
+  return signs[hash % signs.length];
 }
 
 export function TableSign({ lunch, onBack }: { lunch: Lobby; onBack: () => void }) {
@@ -94,7 +93,7 @@ export function Meetup({ lunch, onSign }: { lunch: Lobby; onSign: () => void }) 
     <div className="meetup">
       <button className="meetup-sign" onClick={onSign} aria-label="Show table sign">
         <span style={{ backgroundColor: paper, color: ink }}><Icon size={28} /></span>
-        <span><strong>{name} · Table {lunch.tableNumber}</strong>Show table sign</span>
+        <span><strong>Show table sign</strong>Look for the {name.toLowerCase()} symbol</span>
         <ChevronRight size={18} />
       </button>
       <details className="starter">

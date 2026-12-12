@@ -132,9 +132,9 @@ export function TablePicker({ selected, occupied, onSelect }: {
   );
 }
 
-export function TableLocator({ lunch }: { lunch: Lobby }) {
+export function TableLocator({ lunch, expanded }: { lunch: Lobby; expanded?: boolean }) {
   return (
-    <details className="table-locator">
+    <details className="table-locator" open={expanded}>
       <summary>
         <MapPin size={19} />
         <span>
