@@ -40,6 +40,7 @@ export type TimeWindow = { start: string; end: string; date?: string };
 export type Member = { id: string; name: string; avatar: number };
 export type Lobby = {
   id: string;
+  series?: { id: string; frequency: "daily" | "weekly" | "fortnightly" };
   title: string;
   description: string;
   category: Category;
