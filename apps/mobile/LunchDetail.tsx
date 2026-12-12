@@ -6,7 +6,7 @@ import {
   type Demo, type Lobby,
 } from "@lunchlink/core";
 import { InviteQR } from "./InviteQR";
-import type { Rooms } from "../../packages/lunch-core/src/useRooms";
+import { arrivals, type Rooms } from "../../packages/lunch-core/src/useRooms";
 import { BringFriend } from "./BringFriend";
 import { TableMap } from "./TableMap";
 import { Action, attempt, People, s } from "./ui";
@@ -15,6 +15,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
   rooms: Rooms; lunch: Lobby; code?: string; state: Demo; update: (next: Demo) => void; back: () => void;
   join: (regular: boolean) => void; signing: boolean; toggleSign: () => void;
 }) {
+  const [showArrival, setShowArrival] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
   const joined = attending(lunch);
@@ -68,6 +69,23 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
       {venue.hasTableMap && lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
       {!joined && lunch.newcomers && <Text style={s.note}>Your host welcomes first-timers.</Text>}
+      {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
+      {joined && <View style={s.stack}>
+        <Action label={(showArrival ? "Hide arrivals" : "Arrivals") + (rooms.reply?.statuses.you ? " · " + rooms.reply.statuses.you : "")}
+          press={() => setShowArrival(!showArrival)}/>
+        {showArrival && <>
+          <View style={s.row}>
+            {arrivals.map(status => {
+              const active = rooms.reply?.statuses.you === status;
+              return <Action key={status} label={status} selected={active}
+                press={() => rooms.act(lunch, { op: "arrival", status: active ? "" : status })}/>;
+            })}
+          </View>
+          {lunch.members.map(m => <Text style={s.text} key={m.id}>
+            {m.id === DEMO_USER.id ? "You" : m.name} · {rooms.reply?.statuses[m.id] ?? "—"}
+          </Text>)}
+        </>}
+      </View>}
       <People lunch={lunch}/>
       <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
       {!!lunch.tags?.length && <Text style={s.note}>Interests: {lunch.tags.join(", ")}</Text>}

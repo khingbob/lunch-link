@@ -4,6 +4,7 @@ import type { Lobby } from "./lunch";
 import type { RoomRequest, RoomReply } from "./room";
 import { isLocalInvite } from "./qr";
 
+export const arrivals = ["On my way", "I’m here", "5 min late"];
 export const shared = (lunch: Lobby) => lunch.inviteCode.startsWith("LL-R-");
 
 export function mergeRoom(state: Demo, reply: RoomReply): Demo {
@@ -102,6 +103,10 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       return shared(lunch) && !errors[lunch.inviteCode]?.startsWith("Invite unavailable")
         ? run({ op: "get", code: lunch.inviteCode }) : run({ op: "open", lunch });
     }
+    async function act(lunch: Lobby, action: Action) {
+      const room = shared(lunch) ? lunch : (await connect(lunch))?.lunch;
+      if (room) return run({ ...action, code: room.inviteCode });
+    }
     async function book(next: Demo) {
       // Existing local booking rules validate the entire selection before requesting shared seats.
       for (const lunch of next.lobbies.filter(shared)) {
@@ -122,6 +127,6 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
       return true;
     }
-    return { run, reply, url, connect, book, depart, error: errors[activeCode] };
+    return { run, act, reply, url, connect, book, depart, error: errors[activeCode] };
   };
 }

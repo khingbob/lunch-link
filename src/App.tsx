@@ -1,5 +1,5 @@
 import { InviteQR } from "./InviteQR";
-import { makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
+import { arrivals, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
 import { Roulette } from "./Roulette";
 import {
   useEffect,
@@ -1544,6 +1544,7 @@ export default function App() {
                     {isJoined && !isPast && (
                       <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
                     )}
+                    {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
                     {isPast && isJoined ? (
                       <section className="detail-members">
                         <h3>Keep in touch</h3>
@@ -1560,12 +1561,22 @@ export default function App() {
                           </span>
                         </div>
                         <details className="group-names" open={expand === "people"}>
-                          <summary>Who’s going?</summary>
+                          <summary>{isJoined ? "Arrivals" + (rooms.reply?.statuses.you ? " · " + rooms.reply.statuses.you : "") : "Who’s going?"}</summary>
+                          {isJoined && (
+                            <div className="category-filters" role="group" aria-label="Share arrival">
+                              {arrivals.map(status => {
+                                const active = rooms.reply?.statuses.you === status;
+                                return <button key={status} aria-pressed={active} className={"category-chip" + (active ? " selected" : "")}
+                                  onClick={() => rooms.act(selected, { op: "arrival", status: active ? "" : status })}>{status}</button>;
+                              })}
+                            </div>
+                          )}
                           <div className="member-list">
                             {selected.members.map(member => (
                               <div key={member.id}>
                                 <Avatar member={member}/>
                                 <span>{member.id === state.user?.id ? "You" : member.name}</span>
+                                {isJoined && <small>{rooms.reply?.statuses[member.id] ?? "—"}</small>}
                               </div>
                             ))}
                           </div>

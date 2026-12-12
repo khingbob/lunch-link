@@ -11,6 +11,7 @@ type Room = {
   lunch: Lobby;
   guests: Map<string, Member>;
   cancelled: boolean;
+  statuses: Map<string, string>;
 };
 
 function member(value: Member): Member {
@@ -36,7 +37,7 @@ function openRoom(input: Lobby, code: string, client: string): Room {
     location, tableNumber, meetingSpot, visibility } = input;
   const lunch = createLobby({ title, description, category, languages, tags, mood, newcomers,
     capacity, date, time, location, tableNumber, meetingSpot, visibility }, host);
-  const room: Room = { lunch, guests: new Map(), cancelled: false };
+  const room: Room = { lunch, guests: new Map(), cancelled: false, statuses: new Map() };
   lunch.id = input.id;
   lunch.inviteCode = code;
   lunch.members = members.map(m => m.id === DEMO_USER.id ? addGuest(room, client) : m);
@@ -80,20 +81,34 @@ export function createRooms() {
         break;
       }
       case "leave":
-        if (guest) room.lunch = leaveLobby(lunch, guest.id);
+        if (guest) {
+          room.lunch = leaveLobby(lunch, guest.id);
+          room.statuses.delete(guest.id);
+        }
+        break;
+      case "arrival":
+        if (!joined || !guest) throw new Error("Join this lunch to share your arrival.");
+        if (input.status === "") room.statuses.delete(guest.id);
+        else if (input.status && ["I’m here", "On my way", "5 min late"].includes(input.status)) {
+          room.statuses.set(guest.id, input.status);
+        } else throw new Error("Choose an arrival status.");
         break;
       case "cancel":
         if (lunch.host.id !== guest?.id) throw new Error("Only the host can cancel lunch.");
         room.cancelled = true;
+        room.statuses.clear();
         break;
       default:
         throw new Error("Unknown room action.");
     }
 
     const local = (m: Member) => m.id === guest?.id ? DEMO_USER : m;
+    const attending = !room.cancelled && room.lunch.members.some(m => m.id === guest?.id);
+    const statuses = attending ? Object.fromEntries([...room.statuses].map(([id, status]) =>
+      [id === guest?.id ? DEMO_USER.id : id, status])) : {};
     return {
       lunch: { ...room.lunch, host: local(room.lunch.host), members: room.lunch.members.map(local) },
-      cancelled: room.cancelled, statuses: {}, messages: [],
+      cancelled: room.cancelled, statuses, messages: [],
     };
   };
 }

@@ -56,3 +56,20 @@ it("creates rooms for unjoined guests without conferring membership or host righ
   expect(() => request({ op: "get", code: "missing", client: host })).toThrow(/invite/i);
   expect(() => room({ ...lunch, members: [] })).toThrow();
 });
+
+it("shows live arrivals only to attendees, translating local IDs and clearing on departure", () => {
+  const { request, code } = room();
+  const post = (status: string) => request({ op: "arrival", code, client: other, status });
+  expect(() => post("I’m here")).toThrow(/join/i);
+  request({ op: "join", code, client: other });
+  expect(() => post("unknown")).toThrow(/status/i);
+  expect(post("On my way").statuses).toEqual({ you: "On my way" });
+  post("5 min late");
+  const remote = request({ op: "get", code, client: host });
+  expect(remote.statuses).toEqual({ [remote.lunch.members[1].id]: "5 min late" });
+  expect(request({ op: "get", code, client: "outside" }).statuses).toEqual({});
+  expect(post("").statuses).toEqual({});
+  post("I’m here");
+  request({ op: "leave", code, client: other });
+  expect(request({ op: "get", code, client: host }).statuses).toEqual({});
+});
