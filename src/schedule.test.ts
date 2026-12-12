@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { dateKey, DEMO_USER, restoreDemo, suggestedStart } from "./model";
-import { hoursFor } from "./schedule";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HoursEditor } from "./ScheduleControls";
+import { applyHours, groupHours, hoursFor } from "./schedule";
 import { seriesFrom, joinSeries } from "./series";
 
 describe("saved lunch hours", () => {
@@ -34,4 +37,38 @@ it("offers a weekly demo lunch and retains exactly the dates chosen on reload", 
     expect(seriesFrom(restored.lobbies, first).filter(l => l.members.some(m => m.id === DEMO_USER.id)))
       .toHaveLength(regular ? 4 : 1);
   }
+});
+
+describe("lunch time editor", () => {
+  const noon = { start: "12:00", end: "13:00" };
+  const late = { start: "12:45", end: "13:30" };
+  const hours = { 1: noon, 2: late, 3: { ...noon }, 0: late };
+
+  it("groups matching breaks in Monday-first order", () => {
+    expect(groupHours(hours)).toEqual([
+      { days: [1, 3], window: noon },
+      { days: [2, 0], window: late },
+    ]);
+  });
+
+  it("changes just the selected days and keeps the original week intact", () => {
+    expect(applyHours(hours, [2, 5], { ...noon, date: dateKey() }))
+      .toEqual({ 1: noon, 2: noon, 3: noon, 5: noon, 0: late });
+    expect(applyHours(hours, [1, 3], null)).toEqual({ 2: late, 0: late });
+    expect(hours).toEqual({ 1: noon, 2: late, 3: noon, 0: late });
+  });
+
+  it("starts with quick choices and shows weekly day selection only on request", () => {
+    const render = (weeklyFirst: boolean) => renderToStaticMarkup(createElement(HoursEditor, {
+      hours, date: dateKey(), current: null, onDay() {}, onSave() {}, weeklyFirst,
+    }));
+    const day = render(false);
+    expect(day).toContain("Any time");
+    expect(day).toContain("12:00–13:00");
+    expect(day).not.toContain('aria-label="Monday"');
+    const week = render(true);
+    expect(week).toContain('aria-label="Monday"');
+    expect(week).toContain("Mon, Wed");
+    expect(week).toContain("Tue, Sun");
+  });
 });
