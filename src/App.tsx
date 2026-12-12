@@ -1454,7 +1454,7 @@ export default function App() {
                       <div className="meeting-spot">
                         <MapPin size={20} aria-hidden="true"/>
                         <div>
-                          <strong>Meet at {lunchMeeting(selected).name} · 1. OG</strong>
+                          <strong>Meet by the {lunchMeeting(selected).name.toLowerCase()} · 1. OG</strong>
                           <p>{lunchMeeting(selected).directions}</p>
                         </div>
                       </div>

@@ -112,7 +112,7 @@ function LunchLink() {
         style={({ pressed }) => [s.item, pressed && s.pressed]}>
         <Text style={s.kicker}>{friendlyDate(lunch.date)} · {lunch.time} {lunch.series && " · " + lunch.series.frequency}</Text>
         <Text style={s.h2}>{lunch.title}</Text>
-        <Text style={s.note}>{attending(lunch) ? "Meet at " + lunchMeeting(lunch).name + " · 1. OG" :
+        <Text style={s.note}>{attending(lunch) ? "Meet by the " + lunchMeeting(lunch).name.toLowerCase() + " · 1. OG" :
           lunch.languages.join(", ") + " · " + (lunch.capacity - lunch.members.length) + (lunch.capacity - lunch.members.length === 1 ? " seat left" : " seats left")}</Text>
       </Pressable>
     ));
@@ -193,7 +193,7 @@ function LunchLink() {
             <View style={s.stack}>
               <Text style={s.kicker}>{booking ? "You’re going" : `Pick ${passed.length + 1} of ${total}`} · {feature.time}–{timeEnd(feature.time)}</Text>
               <Text style={s.title} accessibilityRole="header">{feature.title}</Text>
-              <Text style={s.text}>{booking ? "Meet at " + lunchMeeting(booking).name + " · 1. OG" : feature.description || feature.category}</Text>
+              <Text style={s.text}>{booking ? "Meet by the " + lunchMeeting(booking).name.toLowerCase() + " · 1. OG" : feature.description || feature.category}</Text>
               <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick)}</Text>
             </View>
             <People lunch={feature}/>

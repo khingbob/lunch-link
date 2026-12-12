@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import {
   ArrowRight, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, ExternalLink,
-  MapPin, Plus,
+  MapPin, Map as MapIcon, Plus,
 } from "lucide-react";
 import {
   dateKey, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, occupiedTables,
@@ -146,10 +146,10 @@ export function TableLocator({ lunch, expanded }: { lunch: Lobby; expanded?: boo
   return (
     <details className="table-locator" open={expanded}>
       <summary>
-        <MapPin size={19} />
+        <MapIcon size={19} />
         <span>
           <strong>Table {lunch.tableNumber}</strong>
-          <small>{tableZone(lunch.tableNumber)} · 1. OG</small>
+          <small>{tableZone(lunch.tableNumber)} · Row {tablePlace(lunch.tableNumber).row}</small>
         </span>
         <span className="locator-action">Map <ChevronDown size={16} /></span>
       </summary>

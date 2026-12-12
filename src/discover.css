@@ -248,3 +248,5 @@
   .feature-facts { font-size: 12px; }
   .lobby-detail .join-choices .button { padding-inline: 8px; }
 }
+
+.feature-description.booked-meeting { display: block; }

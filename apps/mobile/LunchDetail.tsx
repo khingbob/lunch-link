@@ -56,7 +56,7 @@ export function LunchDetail({ lunch, state, update, back, join, signing, toggleS
       <Text accessibilityRole="header" style={s.title}>{lunch.title}</Text>
       <Text style={s.text}>{time} · {lunch.location}</Text>
       <View style={s.stack}>
-        <Text style={s.h2}>Meet at {spot.name} · 1. OG</Text>
+        <Text style={s.h2}>Meet by the {spot.name.toLowerCase()} · 1. OG</Text>
         <Text style={s.text}>{spot.directions}</Text>
       </View>
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}

@@ -288,7 +288,7 @@ export function initialState(): AppState {
       const inviteCode = `LL-GARCH${index + 1}`;
       return {
         id: `lunch-${index + 1}`,
-        meetingSpot: MEETING_SPOTS[index % MEETING_SPOTS.length].name,
+        meetingSpot: index === 1 ? "Courtyard" : index === 4 ? "Windows" : "Main stairs",
         tableNumber: SAMPLE_TABLES[index],
         title, description, category, languages, time, capacity,
         date: dateKey(),
