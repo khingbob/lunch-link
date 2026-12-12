@@ -26,7 +26,8 @@ export function lunchRound(matches: Match[], date: string, window: TimeWindow | 
 
 export function matchReason(match: Match) {
   const reasons = [];
-  if (match.topicMatch) reasons.push(`You picked ${match.lobby.category}`);
+  if (match.sharedInterests.length) reasons.push(`Matches ${match.sharedInterests.slice(0, 2).join(" & ")}`);
+  else if (match.topicMatch) reasons.push(`You picked ${match.lobby.category}`);
   const friend = match.friendsAtTable[0];
   const familiar = match.pastLunchMates[0];
   if (friend) reasons.push(`Your friend ${friend.name} is going`);

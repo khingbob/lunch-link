@@ -1,8 +1,9 @@
 import {
   createSeries, assertNoOverlap, assertTableFree, tablePlace, TABLE_NUMBERS, TABLE_ZONES,
   occupiedTables, createLobby, dateKey, DEMO_INVITE_CODE, DEMO_USER, getPastLunchMates,
-  initialState, joinLobby, leaveLobby, normalizeLanguages, nearestOpening, recommendLunches,
-  restoreState, restoreDemo, suggestedStart, timeEnd, updateLobby, validWindow,
+  initialState, joinLobby, leaveLobby, normalizeLanguages, normalizeInterests, nearestOpening,
+  recommendLunches, restoreState, restoreDemo, suggestedStart, timeEnd, updateLobby, validWindow,
+  MENSAS, DEFAULT_MENSA, userMensa, meetingSpotsFor, INTEREST_CATALOG,
   type NewLobby,
 } from "./model";
 import { describe, expect, it } from "vitest";
@@ -108,8 +109,12 @@ describe("Mensa tables", () => {
     const upgraded = restoreDemo(JSON.stringify({ ...state, lobbies: old }));
     expect(upgraded.lobbies[0].members).toContainEqual(DEMO_USER);
     for (const lunch of upgraded.lobbies) {
-      expect(lunch.tableNumber).toBeGreaterThanOrEqual(1);
-      expect(lunch.tableNumber).toBeLessThanOrEqual(96);
+      if (lunch.location === DEFAULT_MENSA) {
+        expect(lunch.tableNumber).toBeGreaterThanOrEqual(1);
+        expect(lunch.tableNumber).toBeLessThanOrEqual(96);
+      } else {
+        expect(lunch.tableNumber).toBeUndefined();
+      }
       expect(() => assertTableFree(upgraded.lobbies, lunch)).not.toThrow();
     }
     expect(restoreDemo(JSON.stringify(upgraded))).toEqual(upgraded);
@@ -351,5 +356,118 @@ describe("meeting landmarks", () => {
     const moved = updateLobby(series[0], { ...input, meetingSpot: "Windows", tableNumber: undefined }, DEMO_USER);
     expect(moved.meetingSpot).toBe("Windows");
     expect(moved.tableNumber).toBeUndefined();
+  });
+});
+
+describe("campus Mensa scoping and migration", () => {
+  it("defaults older preferences and lobbies without a Mensa to Mensa Garching", () => {
+    expect(DEFAULT_MENSA).toBe("Mensa Garching");
+    expect(userMensa(null)).toBe("Mensa Garching");
+    expect(userMensa({ languages: ["English"], topics: ["Outdoors"] })).toBe("Mensa Garching");
+
+    const legacy = initialState();
+    legacy.lobbies = legacy.lobbies.filter((l) => l.location === "Mensa Garching");
+    legacy.lobbies[0] = joinLobby(legacy.lobbies[0], DEMO_USER);
+    const stripped = {
+      ...legacy,
+      preferences: { languages: ["English"], topics: ["Tech & ideas"] },
+      lobbies: legacy.lobbies.map(({ location: _loc, tags: _tags, ...rest }) => rest),
+    };
+    const restored = restoreDemo(JSON.stringify(stripped));
+    expect(userMensa(restored.preferences)).toBe("Mensa Garching");
+    expect(restored.lobbies.find((l) => l.id === "lunch-1")?.members).toContainEqual(DEMO_USER);
+    expect(restored.lobbies.find((l) => l.id === "lunch-1")?.location).toBe("Mensa Garching");
+    expect(restored.lobbies.some((l) => l.location === "Mensa Arcisstraße")).toBe(true);
+  });
+
+  it("scopes discovery and hosting to the selected Mensa while keeping table conflicts venue-local", () => {
+    const arcis = MENSAS.find((m) => m.name === "Mensa Arcisstraße")!;
+    expect(meetingSpotsFor(arcis.name).length).toBeGreaterThan(0);
+
+    const hosted = createLobby({
+      ...input,
+      location: arcis.name,
+      meetingSpot: meetingSpotsFor(arcis.name)[1].name,
+      tableNumber: undefined,
+      tags: ["Startups & entrepreneurship"],
+    }, DEMO_USER);
+    expect(hosted.location).toBe("Mensa Arcisstraße");
+    expect(hosted.meetingSpot).toBe(meetingSpotsFor(arcis.name)[1].name);
+
+    const garchingMatches = recommendLunches(
+      [hosted, ...initialState().lobbies],
+      { languages: ["English"], topics: [], mensa: "Mensa Garching" },
+      "other-user",
+    );
+    expect(garchingMatches.every((m) => m.lobby.location === "Mensa Garching")).toBe(true);
+
+    const arcisMatches = recommendLunches(
+      [hosted, ...initialState().lobbies],
+      { languages: ["English"], topics: [], mensa: "Mensa Arcisstraße" },
+      "other-user",
+    );
+    expect(arcisMatches.length).toBeGreaterThan(0);
+    expect(arcisMatches.every((m) => m.lobby.location === "Mensa Arcisstraße")).toBe(true);
+    expect(arcisMatches.some((m) => m.lobby.id === hosted.id)).toBe(true);
+  });
+});
+
+describe("searchable interests and ranking", () => {
+  it("normalizes custom interests and ships an expanded curated catalog", () => {
+    expect(INTEREST_CATALOG.length).toBeGreaterThanOrEqual(24);
+    expect(normalizeInterests(["Hiking & Alps", "hiking & alps", "Formula Student", "  formula student ", "???"])).toEqual([
+      "Hiking & Alps",
+      "Formula Student",
+    ]);
+  });
+
+  it("ranks exact interest matches above broad topic matches and orders by shared interest count", () => {
+    const base = initialState().lobbies[0];
+    const twoHits: typeof base = {
+      ...base,
+      id: "two-hits",
+      time: "13:00",
+      category: "Tech & ideas",
+      tags: ["AI & machine learning", "Robotics & hardware"],
+    };
+    const oneHit: typeof base = {
+      ...base,
+      id: "one-hit",
+      time: "12:00",
+      category: "Tech & ideas",
+      tags: ["AI & machine learning"],
+    };
+    const categoryOnly: typeof base = {
+      ...base,
+      id: "cat-only",
+      time: "11:15",
+      category: "Tech & ideas",
+      title: "General coding chat",
+      description: "Chat about coursework.",
+      tags: ["Student clubs"],
+    };
+    const unrelated: typeof base = {
+      ...base,
+      id: "unrelated",
+      time: "11:00",
+      category: "Gaming",
+      title: "Chess at noon",
+      description: "Bring a board.",
+      tags: ["Chess & strategy"],
+    };
+
+    const ranked = recommendLunches(
+      [unrelated, categoryOnly, oneHit, twoHits],
+      {
+        languages: ["English"],
+        topics: [],
+        interests: ["AI & machine learning", "Robotics & hardware"],
+      },
+      DEMO_USER.id,
+    );
+    expect(ranked.map((m) => m.lobby.id)).toEqual(["two-hits", "one-hit", "cat-only", "unrelated"]);
+    expect(ranked[0].sharedInterests).toEqual(["AI & machine learning", "Robotics & hardware"]);
+    expect(ranked[2].topicMatch).toBe(true);
+    expect(ranked[2].sharedInterests).toEqual([]);
   });
 });

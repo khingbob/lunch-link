@@ -1,36 +1,75 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, MapPin } from "lucide-react";
 import {
   CATEGORIES,
+  DEFAULT_MENSA,
+  INTEREST_CATALOG,
   LANGUAGES,
+  MENSAS,
   dateKey,
+  mensaInfo,
+  normalizeInterests,
   normalizeLanguages,
   recommendLunches,
+  userMensa,
   type Category,
   type Lobby,
+  type Mensa,
   type Preferences,
   type TimeWindow,
 } from "./model";
 
-export function LanguageOptions({ selected, onChange }: {
+type ChipOption = { label: string; searchText?: string };
+
+function SearchableChips({
+  selected,
+  catalog,
+  initialCount,
+  searchLabel,
+  groupLabel,
+  emptyHint,
+  showAllLabel,
+  showFewerLabel,
+  normalize,
+  onChange,
+}: {
   selected: string[];
-  onChange: (languages: string[]) => void;
+  catalog: readonly ChipOption[];
+  initialCount: number;
+  searchLabel: string;
+  groupLabel: string;
+  emptyHint: string;
+  showAllLabel: string;
+  showFewerLabel: string;
+  normalize: (input: unknown) => string[];
+  onChange: (values: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
   const term = query.trim().toLowerCase();
-  const languages = [...new Set([...LANGUAGES, ...selected])];
+  const catalogNames = catalog.map((item) => item.label);
+  const allItems: ChipOption[] = [
+    ...catalog,
+    ...selected
+      .filter((item) => !catalogNames.some((name) => name.toLowerCase() === item.toLowerCase()))
+      .map((label) => ({ label })),
+  ];
   const suggestions = term
-    ? languages.filter((name) => name.toLowerCase().includes(term))
-    : languages.filter((name, index) => expanded || index < 7 || selected.includes(name));
-  const own = normalizeLanguages([query])[0];
-  const options = suggestions.length ? suggestions : own ? [own] : [];
+    ? allItems.filter((item) =>
+        item.label.toLowerCase().includes(term) ||
+        (item.searchText?.toLowerCase().includes(term) ?? false),
+      )
+    : allItems.filter((item, index) =>
+        expanded || index < initialCount || selected.some((s) => s.toLowerCase() === item.label.toLowerCase()),
+      );
+  const custom = normalize([query])[0];
+  const options = suggestions.length ? suggestions.map((item) => item.label) : custom ? [custom] : [];
 
   function choose(name: string) {
     const chosen = selected.some((item) => item.toLowerCase() === name.toLowerCase());
     onChange(chosen
       ? selected.filter((item) => item.toLowerCase() !== name.toLowerCase())
-      : normalizeLanguages([...selected, name]));
+      : normalize([...selected, name]));
     setQuery("");
   }
 
@@ -38,9 +77,9 @@ export function LanguageOptions({ selected, onChange }: {
     <div className="preference-options">
       <input
         type="search"
-        aria-label="Search or add a language"
-        placeholder="Search or add a language"
-        maxLength={40}
+        aria-label={searchLabel}
+        placeholder={searchLabel}
+        maxLength={45}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
@@ -50,9 +89,9 @@ export function LanguageOptions({ selected, onChange }: {
           }
         }}
       />
-      <div className="category-filters" role="group" aria-label="Languages">
+      <div className="category-filters" role="group" aria-label={groupLabel}>
         {options.map((name) => {
-          const picked = selected.includes(name);
+          const picked = selected.some((item) => item.toLowerCase() === name.toLowerCase());
           return (
             <button
               key={name}
@@ -68,7 +107,7 @@ export function LanguageOptions({ selected, onChange }: {
           );
         })}
       </div>
-      {term && options.length === 0 && <p className="muted-note">Enter a language name.</p>}
+      {term && options.length === 0 && <p className="muted-note">{emptyHint}</p>}
       {!term && (
         <button
           type="button"
@@ -76,17 +115,96 @@ export function LanguageOptions({ selected, onChange }: {
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "Show fewer languages" : "Show all languages"}
+          {expanded ? showFewerLabel : showAllLabel}
         </button>
       )}
     </div>
   );
 }
 
+export function LanguageOptions({ selected, onChange }: {
+  selected: string[];
+  onChange: (languages: string[]) => void;
+}) {
+  return (
+    <SearchableChips
+      selected={selected}
+      catalog={LANGUAGES.map((label) => ({ label }))}
+      initialCount={7}
+      searchLabel="Search or add a language"
+      groupLabel="Languages"
+      emptyHint="Enter a language name."
+      showAllLabel="Show all languages"
+      showFewerLabel="Show fewer languages"
+      normalize={normalizeLanguages}
+      onChange={onChange}
+    />
+  );
+}
+
+const INTEREST_OPTIONS: ChipOption[] = INTEREST_CATALOG.map((item) => ({
+  label: item.name,
+  searchText: item.category,
+}));
+
+export function InterestOptions({ selected, onChange }: {
+  selected: string[];
+  onChange: (interests: string[]) => void;
+}) {
+  return (
+    <SearchableChips
+      selected={selected}
+      catalog={INTEREST_OPTIONS}
+      initialCount={10}
+      searchLabel="Search or add an interest"
+      groupLabel="Lunch interests"
+      emptyHint="Enter an interest name."
+      showAllLabel="Show all interests"
+      showFewerLabel="Show fewer interests"
+      normalize={normalizeInterests}
+      onChange={onChange}
+    />
+  );
+}
+
 const STEPS = [
+  { label: "Mensa", title: "Which Mensa do you eat at?" },
   { label: "Languages", title: "What languages do you speak?" },
   { label: "Interests", title: "What do you like talking about?" },
 ] as const;
+
+export function MensaSelector({
+  selected,
+  onSelect,
+}: {
+  selected: Mensa;
+  onSelect: (mensa: Mensa) => void;
+}) {
+  return (
+    <div className="mensa-grid" role="group" aria-label="Campus Mensa">
+      {MENSAS.map((venue) => {
+        const active = venue.name === selected;
+        return (
+          <button
+            key={venue.name}
+            type="button"
+            className={active ? "mensa-option selected" : "mensa-option"}
+            aria-pressed={active}
+            onClick={() => onSelect(venue.name)}
+          >
+            <div className="mensa-option-head">
+              <MapPin size={16} aria-hidden="true" />
+              <strong>{venue.name}</strong>
+              {active && <Check size={16} aria-hidden="true" />}
+            </div>
+            <span>{venue.campus} · {venue.address}</span>
+            <small>{venue.hasTableMap ? "Meeting spots & 96-table demo map" : `Meeting spots (${venue.floor})`}</small>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function PreferenceForm({
   preferences, lobbies, userId, friends, availability, onSave, onBack,
@@ -100,12 +218,21 @@ export function PreferenceForm({
   onBack: () => void;
 }) {
   const [step, setStep] = useState(0);
+  const [mensa, setMensa] = useState<Mensa>(preferences ? userMensa(preferences) : DEFAULT_MENSA);
   const [languages, setLanguages] = useState<string[]>(preferences?.languages ?? []);
-  const [topics, setTopics] = useState<Category[]>(preferences?.topics ?? []);
+  const [interests, setInterests] = useState<string[]>(() =>
+    preferences?.interests?.length ? preferences.interests : (preferences?.topics ?? []),
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   const today = dateKey();
-  const matches = recommendLunches(lobbies, { languages, topics }, userId, { today, availability, friends })
-    .filter(({ lobby }) => lobby.date === today);
+  const topics = interests.filter((item): item is Category => CATEGORIES.includes(item as Category));
+  const matches = recommendLunches(
+    lobbies,
+    { languages, topics, interests, mensa },
+    userId,
+    { today, availability, friends },
+  ).filter(({ lobby }) => lobby.date === today);
+  const venue = mensaInfo(mensa);
 
   useEffect(() => {
     heading.current?.focus();
@@ -129,35 +256,25 @@ export function PreferenceForm({
         <h1 id="registration-heading" ref={heading} tabIndex={-1}>{STEPS[step].title}</h1>
         {step === 0 && (
           <>
-            <p>Pick any languages you’re comfortable chatting in. You can skip this.</p>
-            <LanguageOptions selected={languages} onChange={setLanguages} />
+            <p>Discovery and hosting will focus on this Mensa. You can switch any time.</p>
+            <MensaSelector selected={mensa} onSelect={setMensa} />
           </>
         )}
         {step === 1 && (
           <>
-            <p>Choose any interests. Lunches about those topics will appear higher in your results.</p>
-            <div className="category-filters" role="group" aria-label="Lunch interests">
-              {CATEGORIES.map((topic) => {
-                const picked = topics.includes(topic);
-                return (
-                  <button
-                    key={topic}
-                    type="button"
-                    className={picked ? "category-chip selected" : "category-chip"}
-                    aria-pressed={picked}
-                    onClick={() => setTopics(picked ? topics.filter((item) => item !== topic) : [...topics, topic])}
-                  >
-                    {picked && <Check size={14} aria-hidden="true" />}
-                    {topic}
-                  </button>
-                );
-              })}
-            </div>
+            <p>Pick any languages you’re comfortable chatting in. You can skip this.</p>
+            <LanguageOptions selected={languages} onChange={setLanguages} />
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <p>Search or add your interests. Matching lunches rank higher in your results.</p>
+            <InterestOptions selected={interests} onChange={setInterests} />
           </>
         )}
       </section>
       <p className="registration-count" aria-live="polite">
-        {matches.length} {matches.length === 1 ? "lunch matches" : "lunches match"} your choices today
+        {matches.length} {matches.length === 1 ? "lunch matches" : "lunches match"} your choices at {venue.shortName} today
       </p>
       <div className="registration-actions">
         <button
@@ -170,9 +287,11 @@ export function PreferenceForm({
         <button
           type="button"
           className="button primary"
-          onClick={() => step === 1 ? onSave({ languages, topics }) : setStep(step + 1)}
+          onClick={() => step === STEPS.length - 1
+            ? onSave({ mensa, languages, topics, interests })
+            : setStep(step + 1)}
         >
-          {step === 0 ? "Continue" : preferences ? "Save preferences" : "Find my lunch"}
+          {step < STEPS.length - 1 ? "Continue" : preferences ? "Save preferences" : "Find my lunch"}
           <ArrowRight size={16} aria-hidden="true" />
         </button>
       </div>
@@ -181,7 +300,7 @@ export function PreferenceForm({
           <button
             type="button"
             className="text-button"
-            onClick={() => onSave({ languages: [], topics: [] })}
+            onClick={() => onSave({ mensa, languages: [], topics: [], interests: [] })}
           >
             Skip setup
           </button>

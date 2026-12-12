@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { ArrowRight, Check, Clock3, Globe2, MapPin, ScanFace, Search, Sparkles, Undo2, X } from "lucide-react";
 import {
-  lunchMeeting, timeEnd, type Lobby, matchReason, type Match,
+  lunchMeeting, mensaInfo, timeEnd, type Lobby, matchReason, type Match,
 } from "./model";
 import { cadence } from "./ScheduleControls";
 import "./discover.css";
@@ -82,7 +82,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
                   {lunch.series && <span>{cadence[lunch.series.frequency]}</span>}
                 </div>
                 {booking ? (
-                  <p className="feature-description booked-meeting"><strong>Meet by the {lunchMeeting(lunch).name.toLowerCase()} · 1. OG</strong><br/>{lunchMeeting(lunch).directions}</p>
+                  <p className="feature-description booked-meeting"><strong>Meet by the {lunchMeeting(lunch).name.toLowerCase()} · {mensaInfo(lunch.location).floor}</strong><br/>{lunchMeeting(lunch).directions}</p>
                 ) : <p className="feature-description">{lunch.description || lunch.category}</p>}
                 {browsing && <p className="feature-reason"><Sparkles size={16}/>{matchReason(browsing)}</p>}
                 {booking && <p className="feature-reason"><Globe2 size={16}/>{lunch.languages.join(", ")}</p>}

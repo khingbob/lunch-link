@@ -8,6 +8,11 @@ it("keeps private lunches out of search and opens the right invite by code", () 
   expect(findByCode(lobbies, "ll-past1")).toBeUndefined();
   expect(searchLunches(lobbies, dateKey(), { start: "12:15", end: "13:00" }, "HiNdI")
     .map(lunch => lunch.id)).toEqual(["lunch-2"]);
+  expect(searchLunches(lobbies, dateKey(), null, "robotics", "Mensa Garching")).toEqual([]);
+  expect(searchLunches(lobbies, dateKey(), null, "startups", "Mensa Garching")
+    .map(lunch => lunch.id)).toEqual(["lunch-2"]);
+  expect(searchLunches(lobbies, dateKey(), null, "", "Mensa Arcisstraße")
+    .every(lunch => lunch.location === "Mensa Arcisstraße")).toBe(true);
 });
 
 it("leaves later dates and clears their invites without dropping earlier bookings", () => {

@@ -4,8 +4,8 @@ import {
   MapPin, Map as MapIcon, Plus,
 } from "lucide-react";
 import {
-  dateKey, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, occupiedTables,
-  TABLE_NUMBERS, TABLE_ZONES, tablePlace, tableZone, timeEnd, type Lobby,
+  dateKey, DEFAULT_MENSA, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, occupiedTables,
+  TABLE_NUMBERS, TABLE_ZONES, tablePlace, tableZone, timeEnd, type Lobby, type Mensa,
 } from "./model";
 import "./table-map.css";
 
@@ -163,23 +163,32 @@ export function TableLocator({ lunch, expanded }: { lunch: Lobby; expanded?: boo
 
 export type TableChoice = { date: string; time: string; tableNumber: number };
 
-export function TableExplorer({ lobbies, initialDay, onOpen, onCreate }: {
+export function TableExplorer({ lobbies, initialDay, activeMensa = DEFAULT_MENSA, onOpen, onCreate, onSwitchMensa }: {
   lobbies: Lobby[];
   initialDay: string;
+  activeMensa?: Mensa;
   onOpen: (lunch: Lobby) => void;
   onCreate: (choice: TableChoice) => void;
+  onSwitchMensa?: (mensa: Mensa) => void;
 }) {
   const [date, setDate] = useState(initialDay);
   const [time, setTime] = useState("");
   const [selection, setSelection] = useState<number>();
   const visible = lobbies.filter((lunch): lunch is MappedLunch =>
+    lunch.location === DEFAULT_MENSA &&
     lunch.tableNumber !== undefined && lunch.date >= dateKey() &&
     (lunch.visibility === "public" || lunch.members.some(({ id }) => id === DEMO_USER.id)));
   const groups = visible.filter((lunch) =>
     lunch.date === date && (!time || lunch.time === time),
   ).sort((a, b) => a.time.localeCompare(b.time));
   const mine = groups.find((lunch) => lunch.members.some(({ id }) => id === DEMO_USER.id));
-  const blocked = time ? occupiedTables(lobbies.filter(lunch => !groups.some(group => group.id === lunch.id)), { date, time }) : new Set<number>();
+  const blocked = time
+    ? occupiedTables(lobbies.filter(lunch => !groups.some(group => group.id === lunch.id)), {
+        date,
+        time,
+        location: DEFAULT_MENSA,
+      })
+    : new Set<number>();
   const selected = selection ?? mine?.tableNumber ?? groups[0]?.tableNumber ?? TABLE_NUMBERS.find(n => !blocked.has(n)) ?? 1;
   const open = [...new Set(groups.filter(lunch =>
     lunch.members.length < lunch.capacity && !lunch.members.some(m => m.id === DEMO_USER.id) &&
@@ -188,12 +197,24 @@ export function TableExplorer({ lobbies, initialDay, onOpen, onCreate }: {
   const nextOpen = open.length ? open[(open.indexOf(selected) + 1) % open.length] : undefined;
   const here = groups.filter((lunch) => lunch.tableNumber === selected);
   const free = LUNCH_TIMES.filter((start) => (!time || time === start) &&
-    !occupiedTables(lobbies, { date, time: start }).has(selected) &&
+    !occupiedTables(lobbies, { date, time: start, location: DEFAULT_MENSA }).has(selected) &&
     !hasOverlap(lobbies, { date, time: start }, [DEMO_USER.id]));
   const start = free.includes("12:00") ? "12:00" : free[0];
   const days = [...new Set([dateKey(), dateKey(1), dateKey(2), initialDay, date, ...visible.map(lunch => lunch.date)])].sort();
   return (
     <section className="table-explorer">
+      {activeMensa !== DEFAULT_MENSA && (
+        <div className="form-venue" style={{ gridColumn: "1 / -1", justifyContent: "space-between", flexWrap: "wrap" }}>
+          <span>
+            Showing Mensa Garching’s demo table map. {activeMensa} uses meeting landmarks instead of table numbers.
+          </span>
+          {onSwitchMensa && (
+            <button type="button" className="text-button" onClick={() => onSwitchMensa(DEFAULT_MENSA)}>
+              Switch to Mensa Garching
+            </button>
+          )}
+        </div>
+      )}
       <div>
         <div className="floor-controls">
           <label>

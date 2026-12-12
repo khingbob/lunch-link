@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dateKey, DEMO_USER, restoreDemo, suggestedStart, applyHours, groupHours, hoursFor,
-  seriesFrom, joinSeries,
+  seriesFrom, joinSeries, recommendLunches, BREAK_MARKS, adjustBreakWindow, stepBreakBound,
 } from "./model";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -72,5 +72,25 @@ describe("lunch time editor", () => {
     expect(week).toContain('aria-label="Monday"');
     expect(week).toContain("Mon, Wed");
     expect(week).toContain("Tue, Sun");
+  });
+
+  it("clamps break bounds to valid 45+ minute windows and preserves break when toggling repeat", () => {
+    expect(BREAK_MARKS[0]).toBe("11:00");
+    expect(BREAK_MARKS.at(-1)).toBe("14:00");
+    expect(adjustBreakWindow({ start: "12:00", end: "13:00" }, 8, 9, 0)).toEqual({ start: "13:00", end: "13:45" });
+    expect(adjustBreakWindow({ start: "12:00", end: "13:00" }, 4, 5, 1)).toEqual({ start: "11:30", end: "12:15" });
+    expect(stepBreakBound({ start: "11:00", end: "11:45" }, "start", -1)).toEqual({ start: "11:00", end: "11:45" });
+    expect(stepBreakBound({ start: "12:00", end: "12:45" }, "end", 1)).toEqual({ start: "12:00", end: "13:00" });
+
+    const { lobbies } = restoreDemo(null);
+    const matches = recommendLunches(lobbies, { languages: [], topics: [] }, DEMO_USER.id);
+    const markup = renderToStaticMarkup(createElement(HoursEditor, {
+      hours, matches, date: dateKey(), current: { start: "12:15", end: "13:00" }, onDay() {}, onSave() {},
+    }));
+    expect(markup).toContain('aria-label="Free from"');
+    expect(markup).toContain('aria-label="Finish by"');
+    expect(markup).toContain('aria-valuetext="12:15"');
+    expect(markup).toContain('aria-valuetext="13:00"');
+    expect(markup).toContain("1 lunch fits your preferences and schedule.");
   });
 });

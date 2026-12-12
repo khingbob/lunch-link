@@ -38,6 +38,15 @@ describe("one lunch at a time", () => {
     expect(matchReason(first)).toContain("Tech & ideas");
     expect(matchReason({ ...first, friendsAtTable: [], pastLunchMates: [], topicMatch: false })).toContain("Hindi");
   });
+  it("explains specific matched interests ahead of broad topics", () => {
+    const ranked = recommendLunches(state.lobbies, {
+      languages: ["English"],
+      topics: [],
+      interests: ["AI & machine learning"],
+    }, user);
+    expect(ranked[0].lobby.id).toBe("lunch-2");
+    expect(matchReason(ranked[0])).toContain("AI & machine learning");
+  });
   it("keeps unavailable, private, booked and overlapping lunches out of the round", () => {
     const lobbies = [...state.lobbies];
     lobbies[0] = joinLobby(lobbies[0], DEMO_USER);

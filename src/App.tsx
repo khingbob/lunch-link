@@ -49,16 +49,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  CATEGORIES, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, MEETING_SPOTS, lunchMeeting,
-  meetingPoint, type MeetingSpot, STORAGE_KEY, assertNoOverlap, assertTableFree, dateKey,
-  fitsWindow, friendlyDate, getPastLunchMates, hasOverlap, leaveLobby, nearestOpening,
-  occupiedTables, recommendLunches, restoreDemo, suggestedStart, timeEnd, updateLobby,
-  type Category, type Lobby, type Member, type NewLobby, type Preferences, type TimeWindow,
-  createSeries, joinSeries, seriesDates, seriesFrom, type Frequency, hoursFor,
-  type WeeklyHours, respondInvite, sendInvite, type FriendInvite, browseOrder, lunchRound,
-  type Match,
+  CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
+  assertNoOverlap, assertTableFree, dateKey, fitsWindow, friendlyDate, getPastLunchMates,
+  hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
+  suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
+  type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries, seriesDates,
+  seriesFrom, type Frequency, hoursFor, type WeeklyHours, respondInvite, sendInvite,
+  type FriendInvite, browseOrder, lunchRound, type Match,
 } from "./model";
-import { LanguageOptions, PreferenceForm } from "./PreferenceForm";
+import { InterestOptions, LanguageOptions, MensaSelector, PreferenceForm } from "./PreferenceForm";
 import { Meetup, TableSign } from "./LunchPicks";
 import { TableExplorer, TableLocator, TablePicker, type TableChoice } from "./TableMap";
 
@@ -81,6 +81,7 @@ type Modal =
   | "profile"
   | "hours"
   | "friends"
+  | "mensa"
   | "cancel"
   | "leave"
   | "report"
@@ -219,7 +220,7 @@ function LobbyCard({
       </div>
       <div className="card-location">
         <MapPin size={14} />
-        <span>{joined ? meetingPoint(lobby) : lobby.location}</span>
+        <span>{joined ? `${lobby.location} · ${meetingPoint(lobby)}` : lobby.location}</span>
         {lobby.visibility === "private" && (
           <span className="private-tag">
             <LockKeyhole size={11} /> Invite only
@@ -296,6 +297,7 @@ function FriendRows({ members, friends, onToggle }: {
 function LunchForm({
   lunch,
   lobbies,
+  location = DEFAULT_MENSA,
   initialDate = dateKey(),
   initialTable,
   initialTopic,
@@ -306,6 +308,7 @@ function LunchForm({
 }: {
   lunch?: Lobby;
   lobbies: Lobby[];
+  location?: Mensa;
   initialDate?: string;
   initialTable?: TableChoice;
   initialTopic?: Category;
@@ -314,29 +317,35 @@ function LunchForm({
   defaultLanguage?: string;
   onSubmit: (input: NewLobby, frequency: Frequency) => void;
 }) {
+  const venue = mensaInfo(lunch?.location ?? location);
+  const spots = meetingSpotsFor(venue.name);
   const [capacity, setCapacity] = useState(lunch?.capacity ?? 6);
   const [visibility, setVisibility] = useState(lunch?.visibility ?? "public");
   const [error, setError] = useState("");
   const [languages, setLanguages] = useState(lunch?.languages ?? [defaultLanguage ?? "English"]);
+  const [tags, setTags] = useState<string[]>(lunch?.tags ?? []);
   const [date, setDate] = useState(lunch?.date ?? initialTable?.date ?? initialDate);
   const [frequency, setFrequency] = useState<Frequency>("once");
   const dates = seriesDates(date, frequency);
   const windowFor = (day: string) => availability?.date === day ? availability : hoursFor(day, weeklyHours);
   const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "");
-  const [meetingSpot, setMeetingSpot] = useState<MeetingSpot>(lunchMeeting(lunch ?? {}).name);
-  const [tableNumber, setTableNumber] = useState(lunch?.tableNumber ?? initialTable?.tableNumber);
+  const [meetingSpot, setMeetingSpot] = useState<MeetingSpot>(lunchMeeting({ meetingSpot: lunch?.meetingSpot, location: venue.name }).name);
+  const [tableNumber, setTableNumber] = useState(venue.hasTableMap ? (lunch?.tableNumber ?? initialTable?.tableNumber) : undefined);
   const occupied = new Set(dates.flatMap(day =>
-    [...occupiedTables(lobbies, { date: day, time: start, id: lunch?.id })],
+    [...occupiedTables(lobbies, { date: day, time: start, id: lunch?.id, location: venue.name })],
   ));
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     try {
       const input: NewLobby = {
-        tableNumber, meetingSpot,
+        location: venue.name,
+        tableNumber: venue.hasTableMap ? tableNumber : undefined,
+        meetingSpot,
         title: String(data.get("title")),
         description: String(data.get("description")),
         category: data.get("category") as Category,
+        tags,
         languages,
         date: String(data.get("date")),
         time: String(data.get("time")),
@@ -350,6 +359,10 @@ function LunchForm({
   }
   return (
     <form className="lobby-form" onSubmit={submit}>
+      <div className="form-venue">
+        <MapPin size={15} aria-hidden="true" />
+        <span>Hosting at <strong>{venue.name}</strong> · {venue.address}</span>
+      </div>
       <label>
         Give your lunch a name{" "}
         <input
@@ -380,6 +393,10 @@ function LunchForm({
           ))}
         </select>
       </label>
+      <details className="lunch-languages">
+        <summary>Interests &amp; tags{tags.length ? ` · ${tags.join(", ")}` : ""}</summary>
+        <InterestOptions selected={tags} onChange={setTags} />
+      </details>
       <details className="lunch-languages">
         <summary>Conversation languages{languages.length ? ` · ${languages.join(", ")}` : ""}</summary>
         <LanguageOptions selected={languages} onChange={setLanguages} />
@@ -419,11 +436,11 @@ function LunchForm({
       }} dates={dates} />}
       {lunch?.series && <p className="muted-note">Changes apply to this date only.</p>}
       <label>
-        Meeting place · 1. OG
+        Meeting place · {venue.floor}
         <select name="meetingSpot" value={meetingSpot} onChange={event => setMeetingSpot(event.target.value as MeetingSpot)}>
-          {MEETING_SPOTS.map(spot => <option key={spot.name}>{spot.name}</option>)}
+          {spots.map(spot => <option key={spot.name}>{spot.name}</option>)}
         </select>
-        <small className="meeting-hint">{lunchMeeting({ meetingSpot }).directions}</small>
+        <small className="meeting-hint">{lunchMeeting({ meetingSpot, location: venue.name }).directions}</small>
       </label>
       <div className="capacity-row">
         <div>
@@ -485,10 +502,12 @@ function LunchForm({
           </label>
         </div>
       </fieldset>
-      <TablePicker selected={tableNumber} occupied={occupied} onSelect={number => {
-        setTableNumber(number);
-        setError("");
-      }} />
+      {venue.hasTableMap && (
+        <TablePicker selected={tableNumber} occupied={occupied} onSelect={number => {
+          setTableNumber(number);
+          setError("");
+        }} />
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -498,7 +517,7 @@ function LunchForm({
         <span>
           <Heart size={14} /> A little courage goes a long way.
         </span>
-        <button className="button primary" type="submit" disabled={tableNumber !== undefined && occupied.has(tableNumber)}>
+        <button className="button primary" type="submit" disabled={venue.hasTableMap && tableNumber !== undefined && occupied.has(tableNumber)}>
           {lunch ? <Check size={17} /> : <Plus size={17} />}
           {lunch ? "Save changes" : "Create lunch"}
         </button>
@@ -545,6 +564,8 @@ export default function App() {
   const [reportText, setReportText] = useState("");
   const storageWarning = useRef(false);
   const popupRef = useRef<HTMLDivElement>(null);
+  const activeMensa = userMensa(state.preferences);
+  const venue = mensaInfo(activeMensa);
   const today = dateKey();
   const [otherWindow, setOtherWindow] = useState<TimeWindow | null>(null);
   const customWindow = day === today ? state.availability : otherWindow;
@@ -688,11 +709,28 @@ export default function App() {
       const after = hoursFor(date, weeklyHours);
       return before?.start !== after?.start || before?.end !== after?.end;
     };
-    setState(current => ({ ...current, weeklyHours, availability: changed(today) ? null : current.availability }));
+    const todayWeekday = new Date(today + "T12:00:00").getDay();
+    const clearTodayOverride = Boolean(weeklyHours[todayWeekday]) || changed(today);
+    setState(current => ({
+      ...current,
+      weeklyHours,
+      availability: clearTodayOverride ? null : current.availability,
+    }));
     if (otherWindow?.date && changed(otherWindow.date)) setOtherWindow(null);
     setPassed([]);
     setModal(null);
     toast.success(Object.keys(weeklyHours).length ? "Weekly hours saved." : "Weekly hours cleared.");
+  }
+  function switchMensa(mensa: Mensa) {
+    setState((current) => ({
+      ...current,
+      preferences: current.preferences
+        ? { ...current.preferences, mensa }
+        : { languages: [], topics: [], interests: [], mensa },
+    }));
+    setPassed([]);
+    setModal(null);
+    toast.success(`Switched to ${mensa}.`);
   }
   function setBreak(value: TimeWindow | null) {
     const next = value ? { ...value, date: day } :
@@ -861,6 +899,7 @@ export default function App() {
     if (sort === "default") visibleLobbies = browseOrder(visibleLobbies, matches, passed);
     visibleLobbies = visibleLobbies.filter(
       (lobby) =>
+        lobby.location === activeMensa &&
         lobby.date === day &&
         (category === "All lunches" || lobby.category === category) &&
         (!availability || fitsWindow(lobby, availability)) &&
@@ -879,7 +918,7 @@ export default function App() {
     );
   const search = query.trim().toLowerCase();
   function matchesSearch(lobby: Lobby) {
-    return `${lobby.title} ${lobby.description} ${lobby.category} ${lobby.host.name}`
+    return `${lobby.title} ${lobby.description} ${lobby.category} ${lobby.host.name} ${lobby.location} ${(lobby.tags ?? []).join(" ")}`
       .toLowerCase()
       .includes(search);
   }
@@ -898,7 +937,11 @@ export default function App() {
         (first.capacity - first.members.length),
     );
   const round = lunchRound(matches, day, availability, passed);
-  const booking = upcoming.find(lobby => lobby.date === day && (!availability || fitsWindow(lobby, availability)));
+  const booking = upcoming.find(lobby =>
+    lobby.location === activeMensa &&
+    lobby.date === day &&
+    (!availability || fitsWindow(lobby, availability)),
+  );
   const featured = booking ?? round.pick?.lobby;
   const alternative = availability && !featured ?
     nearestOpening(matches.map(({ lobby }) => lobby).filter(lobby => !passed.includes(lobby.id)), availability) : undefined;
@@ -906,7 +949,7 @@ export default function App() {
     discover: booking ? "Your lunch" : "Picked for you",
     search: "Search lunches",
     lunches: "My lunches",
-    campus: "Mensa Garching",
+    campus: "Table map",
   };
   const filterCount = [regularOnly, friendsOnly, seatsOnly, category !== "All lunches"].filter(Boolean).length;
   const isJoined = selected?.members.some(
@@ -940,24 +983,26 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    mensa: "Choose your Mensa",
     hours: "When are you free?",
     cancel: "Cancel this lunch?",
     leave: "Leave this lunch?",
     report: "Keep our tables welcoming.",
   };
   const modalDescriptions: Record<Exclude<Modal, null>, string> = {
-    create: "Pick a topic, time, and number of seats.",
+    create: `Pick a topic, time, and seats at ${venue.name}.`,
     edit: "Changes appear immediately in this browser.",
     detail: selected
-      ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · Mensa Garching`
+      ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · ${selected.location}`
       : "Details for this lunch.",
     sign: "Show this sign to help your group find you.",
     invite: "Enter the code your host shared with you.",
-    pilot: "Small-group lunches at Mensa Garching.",
+    pilot: `Small-group lunches at ${venue.name}.`,
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
-    hours: "Choose a break for one day or repeat it each week.",
+    mensa: "Discovery and hosting focus on this campus Mensa. Your existing bookings stay in My lunches.",
+    hours: "Adjust today’s break or repeat it on chosen weekdays.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
     cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
     leave: "Your seat will become available again.",
@@ -1000,7 +1045,7 @@ export default function App() {
           </div>
           <h1>Find someone to have lunch with.</h1>
           <p>
-            Discover a small, welcoming lunch group at Mensa Garching, or
+            Discover a small, welcoming lunch group at your TUM Mensa, or
             invite others to your own table.
           </p>
           <button
@@ -1035,7 +1080,7 @@ export default function App() {
       </button>
       <div className="sidebar-campus">
         <span className="campus-dot" />
-        TUM Garching<span className="pilot-mini">DEMO</span>
+        {venue.campus}<span className="pilot-mini">DEMO</span>
       </div>
       <nav className="main-nav">
         <span className="nav-caption">A PLACE AT THE TABLE</span>
@@ -1155,16 +1200,17 @@ export default function App() {
               >
                 <Menu size={23} />
               </button>
-              <span className="topbar-label">Mensa Garching · Demo</span>
+              <span className="topbar-label">{venue.name} · Demo</span>
               <button className="mobile-brand" onClick={() => navigate("discover")}>lunchlink.</button>
             </div>
             <div className="topbar-actions">
               <button
                 className="campus-switch"
-                onClick={() => setModal("pilot")}
+                aria-label={`Active Mensa: ${venue.name}. Switch Mensa`}
+                onClick={() => setModal("mensa")}
               >
                 <MapPin size={15} />
-                <span>Garching campus</span>
+                <span>{venue.shortName}</span>
                 <ChevronDown size={13} />
               </button>
               <span className="topbar-divider" />
@@ -1248,7 +1294,9 @@ export default function App() {
               <TableExplorer
                 lobbies={state.lobbies}
                 initialDay={day}
+                activeMensa={activeMensa}
                 onOpen={openDetails}
+                onSwitchMensa={switchMensa}
                 onCreate={(choice) => {
                   setInitialTable(choice);
                   setModal("create");
@@ -1420,6 +1468,7 @@ export default function App() {
             {modal === "create" && (
               <LunchForm
                 lobbies={state.lobbies}
+                location={initialTable ? DEFAULT_MENSA : activeMensa}
                 initialTable={initialTable}
                 initialDate={view === "discover" || view === "search" ? day : today}
                 initialTopic={view === "search" && category !== "All lunches" ? category : state.preferences?.topics[0]}
@@ -1454,7 +1503,7 @@ export default function App() {
                       <div className="meeting-spot">
                         <MapPin size={20} aria-hidden="true"/>
                         <div>
-                          <strong>Meet by the {lunchMeeting(selected).name.toLowerCase()} · 1. OG</strong>
+                          <strong>Meet by the {lunchMeeting(selected).name.toLowerCase()} · {mensaInfo(selected.location).floor}</strong>
                           <p>{lunchMeeting(selected).directions}</p>
                         </div>
                       </div>
@@ -1492,10 +1541,14 @@ export default function App() {
                       </>
                     )}
                     {!isJoined && selected.description && <p className="lunch-note">{selected.description}</p>}
+                    {!isJoined && !!selected.tags?.length && (
+                      <p className="muted-note">Interests: {selected.tags.join(", ")}</p>
+                    )}
                     {isJoined && !isPast && (
                       <details className="group-names">
                         <summary>About this lunch</summary>
                         <p className="lunch-note">{selected.category} · {selected.visibility === "private" ? "Invite only" : "Open table"}</p>
+                        {!!selected.tags?.length && <p className="lunch-note">Interests: {selected.tags.join(", ")}</p>}
                         {selected.description && <p className="lunch-note">{selected.description}</p>}
                       </details>
                     )}
@@ -1650,14 +1703,13 @@ export default function App() {
                 <p>A new city can feel big. A lunch table doesn't have to.</p>
                 <p>
                   LunchLink brings TUM students together for small, welcoming
-                  lunch groups, starting right here at Mensa Garching.
+                  lunch groups, starting right here at {venue.name}.
                 </p>
                 <div className="about-rules">
                   <span>
                     <MapPin size={19} />
                     <span>
-                      <strong>One campus, one meeting spot</strong>Mensa
-                      Garching, Boltzmannstra&szlig;e 19
+                      <strong>Campus meeting spot</strong>{venue.name}, {venue.address}
                     </span>
                   </span>
                   <span>
@@ -1811,6 +1863,9 @@ export default function App() {
               <HoursEditor matches={matches} hours={state.weeklyHours} onSave={saveHours}
                 date={day} current={availability} onDay={setBreak} weeklyFirst={weeklyFirst} />
             )}
+            {modal === "mensa" && (
+              <MensaSelector selected={activeMensa} onSelect={switchMensa} />
+            )}
             {modal === "friends" && (
               <div>
                 {returnToInvite && selected && isJoined && !isPast && (
@@ -1838,7 +1893,7 @@ export default function App() {
               <div className="profile-content">
                 <Avatar member={state.user ?? DEMO_USER} />
                 <h3>Alex Morgan</h3>
-                <p>Informatics &middot; TUM Garching</p>
+                <p>Informatics &middot; {venue.name}</p>
                 <span className="badge">
                   <GraduationCap size={14} />
                   Demo student account

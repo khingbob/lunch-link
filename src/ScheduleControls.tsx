@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Slider } from "@base-ui/react/slider";
 import { CalendarDays, Check, Pencil, Repeat2 } from "lucide-react";
 import {
-  DEMO_USER, friendlyDate, meetingPoint, LUNCH_TIMES, LUNCH_ENDS, timeEnd, type Lobby,
+  DEMO_USER, friendlyDate, meetingPoint, type Lobby,
   type TimeWindow, applyHours, groupHours, weekdays, type WeeklyHours, matchesOn, type Match,
-  type Frequency,
+  type Frequency, BREAK_MARKS, MIN_BREAK_STEPS, breakSlot, adjustBreakWindow,
 } from "./model";
 import "./schedule.css";
 
@@ -13,6 +14,7 @@ export const cadence = { once: "One time", daily: "Daily", weekly: "Weekly", for
 
 const workweek = weekdays.slice(0, 5);
 const presets = [null, { start: "11:30", end: "12:30" }, defaultWindow, { start: "12:30", end: "13:30" }];
+const FULL_DAY_WINDOW = { start: BREAK_MARKS[0], end: BREAK_MARKS[BREAK_MARKS.length - 1] };
 
 function timeLabel(value: TimeWindow | null) {
   return value ? `${value.start}–${value.end}` : "Any time";
@@ -22,6 +24,12 @@ function dayLabel(selected: number[]) {
   if (selected.length === 7) return "Every day";
   if (selected.join() === workweek.join()) return "Mon–Fri";
   return selected.map(day => days[day].slice(0, 3)).join(", ");
+}
+
+function normalizeSelectedWindow(value: TimeWindow | null): TimeWindow | null {
+  if (!value) return null;
+  if (value.start === FULL_DAY_WINDOW.start && value.end === FULL_DAY_WINDOW.end) return null;
+  return { start: value.start, end: value.end };
 }
 
 export function HoursEditor({ hours, onSave, date, current, onDay, matches, weeklyFirst = false }: {
@@ -35,19 +43,19 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
 }) {
   const groups = groupHours(hours);
   const weekday = new Date(date + "T12:00:00").getDay();
-  const initial = groups.find(group => group.days.includes(weekday)) ?? groups[0];
+  const initialGroup = groups.find(group => group.days.includes(weekday)) ?? groups[0];
   const [weekly, setWeekly] = useState(weeklyFirst);
-  const [selected, setSelected] = useState(initial?.days ?? workweek);
-  const [weeklyTime, setWeeklyTime] = useState<TimeWindow | null | undefined>(initial?.window);
-  const [singleTime, setSingleTime] = useState(
-    current?.start === "11:00" && current.end === "14:00" ? null : current,
-  );
-  const [custom, setCustom] = useState(false);
-  const value = weekly ? (weeklyTime === undefined ? singleTime ?? defaultWindow : weeklyTime) : singleTime;
-  const setTime = weekly ? setWeeklyTime : setSingleTime;
-  const showCustom = custom || !presets.some(preset => timeLabel(preset) === timeLabel(value));
-  const range = value ?? defaultWindow;
+  const [selected, setSelected] = useState<number[]>(initialGroup?.days ?? [weekday]);
+  const [value, setValue] = useState<TimeWindow | null>(() => {
+    const normalizedCurrent = normalizeSelectedWindow(current);
+    if (weeklyFirst) return initialGroup?.window ?? normalizedCurrent ?? defaultWindow;
+    return normalizedCurrent;
+  });
+
+  const startSlot = value ? Math.max(0, breakSlot(value.start)) : 0;
+  const endSlot = value ? Math.max(MIN_BREAK_STEPS, breakSlot(value.end)) : BREAK_MARKS.length - 1;
   const count = matchesOn(matches, date, value).length;
+
   return (
     <form className="hours-editor" onSubmit={(event) => {
       event.preventDefault();
@@ -57,63 +65,106 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
       <div className="hours-mode" role="group" aria-label="Repeat">
         {[false, true].map(repeat => (
           <button type="button" key={String(repeat)} aria-pressed={weekly === repeat}
-            onClick={() => { setWeekly(repeat); setCustom(false); }}>
-            {repeat ? "Weekly" : friendlyDate(date)}
+            onClick={() => setWeekly(repeat)}>
+            {repeat ? "Repeat on weekdays" : `Only ${friendlyDate(date).toLowerCase()}`}
           </button>
         ))}
       </div>
+
+      <div className="hours-presets" role="group" aria-label="Lunch break">
+        {presets.map(preset => (
+          <button type="button" key={timeLabel(preset)}
+            aria-pressed={timeLabel(value) === timeLabel(preset)}
+            onClick={() => setValue(preset)}>
+            {timeLabel(preset)}
+          </button>
+        ))}
+      </div>
+
+      <div className="hours-range">
+        <div className="hours-range-header">
+          <span>Adjust break window</span>
+          <strong>{value ? `${value.start} – ${value.end}` : "Any time (11:00–14:00)"}</strong>
+        </div>
+        <Slider.Root
+          className="break-slider"
+          min={0}
+          max={BREAK_MARKS.length - 1}
+          step={1}
+          minStepsBetweenValues={MIN_BREAK_STEPS}
+          thumbCollisionBehavior="push"
+          value={[startSlot, endSlot]}
+          onValueChange={(next, details) => {
+            const thumb = details.activeThumbIndex === 0 || details.activeThumbIndex === 1
+              ? details.activeThumbIndex
+              : undefined;
+            const adjusted = adjustBreakWindow(
+              value ?? FULL_DAY_WINDOW,
+              next[0],
+              next[1],
+              thumb,
+            );
+            setValue(normalizeSelectedWindow(adjusted));
+          }}
+        >
+          <Slider.Control className="break-slider-control">
+            <Slider.Track className="break-slider-track">
+              <Slider.Indicator className="break-slider-indicator" />
+              <Slider.Thumb
+                index={0}
+                className="break-slider-thumb"
+                getAriaLabel={() => "Free from"}
+                getAriaValueText={(_, val) => BREAK_MARKS[val] ?? "11:00"}
+              />
+              <Slider.Thumb
+                index={1}
+                className="break-slider-thumb"
+                getAriaLabel={() => "Finish by"}
+                getAriaValueText={(_, val) => BREAK_MARKS[val] ?? "14:00"}
+              />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>
+        <div className="break-slider-ticks" aria-hidden="true">
+          <span>11:00</span>
+          <span>12:00</span>
+          <span>13:00</span>
+          <span>14:00</span>
+        </div>
+      </div>
+
       {weekly && (
-        <div>
+        <div className="hours-repeat-box">
           <div className="hours-caption">
-            <strong>Apply to</strong>
-            <button type="button" className="text-button" onClick={() => setSelected(workweek)}>Weekdays</button>
+            <strong>Repeat on</strong>
+            <div className="hours-shortcuts">
+              <button type="button" className="text-button" onClick={() => setSelected([weekday])}>
+                {days[weekday].slice(0, 3)}
+              </button>
+              <button type="button" className="text-button" onClick={() => setSelected(workweek)}>
+                Mon–Fri
+              </button>
+            </div>
           </div>
           <div className="hours-days" role="group" aria-label="Days of the week">
             {weekdays.map(day => (
               <button type="button" key={day} aria-label={days[day]} aria-pressed={selected.includes(day)}
-                onClick={() => setSelected(selected.includes(day) ? selected.filter(d => d !== day) : [...selected, day])}>
+                onClick={() => setSelected(selected.includes(day)
+                  ? selected.filter(d => d !== day)
+                  : [...selected, day])}>
                 {days[day].slice(0, 2)}
               </button>
             ))}
           </div>
         </div>
       )}
-      <div className="hours-presets" role="group" aria-label="Lunch break">
-        {presets.map(preset => (
-          <button type="button" key={timeLabel(preset)}
-            aria-pressed={!showCustom && timeLabel(value) === timeLabel(preset)}
-            onClick={() => { setCustom(false); setTime(preset); }}>
-            {timeLabel(preset)}
-          </button>
-        ))}
-        <button type="button" aria-pressed={showCustom} onClick={() => {
-          setCustom(true);
-          setTime(range);
-        }}>Custom time</button>
-      </div>
-      {showCustom && (
-        <div className="hours-custom">
-          <label>From
-            <select value={range.start} onChange={(event) => {
-              const start = event.target.value;
-              setTime({ start, end: range.end < timeEnd(start) ? timeEnd(start) : range.end });
-            }}>
-              {LUNCH_TIMES.map(time => <option key={time}>{time}</option>)}
-            </select>
-          </label>
-          <label>Finish by
-            <select value={range.end} onChange={event => setTime({ ...range, end: event.target.value })}>
-              {LUNCH_ENDS.filter(end => end >= timeEnd(range.start)).map(time => <option key={time}>{time}</option>)}
-            </select>
-          </label>
-        </div>
-      )}
-      {!weekly && (
-        <p className="hours-preview" role="status">
-          {count === 0 ? "No matching lunches in this break." :
-            `${count} ${count === 1 ? "lunch fits" : "lunches fit"} your preferences and schedule.`}
-        </p>
-      )}
+
+      <p className="hours-preview" role="status">
+        {count === 0 ? "No matching lunches in this break." :
+          `${count} ${count === 1 ? "lunch fits" : "lunches fit"} your preferences and schedule.`}
+        {weekly && selected.length > 0 && ` Repeats ${dayLabel(selected)}.`}
+      </p>
+
       {weekly && groups.length > 0 && (
         <div className="hours-saved">
           <div className="hours-caption">
@@ -121,10 +172,9 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
             <button type="button" className="text-button" onClick={() => onSave({})}>Clear week</button>
           </div>
           {groups.map(group => (
-            <button key={timeLabel(group.window)} type="button" className="hours-group" onClick={() => {
+            <button key={`${group.days.join("-")}-${timeLabel(group.window)}`} type="button" className="hours-group" onClick={() => {
               setSelected(group.days);
-              setWeeklyTime(group.window);
-              setCustom(false);
+              setValue(group.window);
             }}>
               <span>{dayLabel(group.days)}</span>
               {timeLabel(group.window)} <Pencil size={14} />
@@ -133,7 +183,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
         </div>
       )}
       <button className="button primary full-width" type="submit" disabled={weekly && !selected.length}>
-        <Check size={16}/> {weekly ? "Save weekly hours" : "Show lunches"}
+        <Check size={16}/> {weekly ? `Save for ${dayLabel(selected) || "weekdays"}` : "Show lunches"}
       </button>
     </form>
   );

@@ -29,3 +29,14 @@ it("puts the selected meeting place before the optional table in the calendar", 
   expect(text).toContain("nearest corner of the courtyard");
   expect(text).not.toContain("Meet by the main stairs");
 });
+
+it("exports the selected Mensa address and meeting spot for non-Garching lunches", () => {
+  const text = calendarFile([{
+    ...initialState().lobbies[0],
+    location: "Mensa Arcisstraße",
+    meetingSpot: "Foyer stairs",
+    tableNumber: undefined,
+  }]).replace(/\r\n /g, "");
+  expect(text).toContain("LOCATION:Mensa Arcisstraße - Foyer - Foyer stairs - Arcisstraße 17");
+  expect(text).not.toContain("Boltzmannstrasse 19");
+});

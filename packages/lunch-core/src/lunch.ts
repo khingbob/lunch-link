@@ -10,6 +10,105 @@ export const CATEGORIES = [
   "Books & film",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
+
+export const INTEREST_CATALOG = [
+  { name: "AI & machine learning", category: "Tech & ideas" },
+  { name: "Side projects", category: "Tech & ideas" },
+  { name: "Startups & entrepreneurship", category: "Tech & ideas" },
+  { name: "Robotics & hardware", category: "Tech & ideas" },
+  { name: "Science & research", category: "Tech & ideas" },
+  { name: "Study spots & tips", category: "Campus life" },
+  { name: "New at TUM", category: "Campus life" },
+  { name: "Student clubs", category: "Campus life" },
+  { name: "Internships & careers", category: "Campus life" },
+  { name: "Hiking & Alps", category: "Outdoors" },
+  { name: "Cycling", category: "Outdoors" },
+  { name: "Picnics & parks", category: "Outdoors" },
+  { name: "Day trips", category: "Outdoors" },
+  { name: "Bouldering & climbing", category: "Sports" },
+  { name: "Running", category: "Sports" },
+  { name: "Football & team sports", category: "Sports" },
+  { name: "Gym & fitness", category: "Sports" },
+  { name: "Swimming", category: "Sports" },
+  { name: "Cooking & baking", category: "Food & culture" },
+  { name: "Coffee & cafés", category: "Food & culture" },
+  { name: "Travel & culture", category: "Food & culture" },
+  { name: "Munich hidden gems", category: "Food & culture" },
+  { name: "Board games", category: "Gaming" },
+  { name: "Co-op & PC games", category: "Gaming" },
+  { name: "Chess & strategy", category: "Gaming" },
+  { name: "Tabletop RPGs", category: "Gaming" },
+  { name: "Live music & concerts", category: "Arts & music" },
+  { name: "Playlists & indie", category: "Arts & music" },
+  { name: "Photography", category: "Arts & music" },
+  { name: "Design & sketching", category: "Arts & music" },
+  { name: "Book club", category: "Books & film" },
+  { name: "Cinema & indie film", category: "Books & film" },
+  { name: "Sci-fi & fantasy", category: "Books & film" },
+  { name: "Podcasts & documentaries", category: "Books & film" },
+  { name: "Casual coffee chat", category: "Just chatting" },
+  { name: "Making new friends", category: "Just chatting" },
+] as const satisfies readonly { name: string; category: Category }[];
+export const INTERESTS = INTEREST_CATALOG.map((item) => item.name);
+
+export const MENSAS = [
+  {
+    name: "Mensa Garching",
+    campus: "TUM Garching",
+    shortName: "Garching",
+    address: "Boltzmannstraße 19",
+    floor: "1. OG",
+    hasTableMap: true,
+    meetingSpots: [
+      { name: "Main stairs", directions: "Wait at the top of the main stairs, on the side facing the food counters." },
+      { name: "Courtyard", directions: "From the stairs, turn left. Wait at the nearest corner of the courtyard." },
+      { name: "Windows", directions: "From the stairs, turn right. Wait by the first window beside the yellow dividers." },
+    ],
+  },
+  {
+    name: "Mensa Arcisstraße",
+    campus: "TUM Stammgelände",
+    shortName: "Arcisstraße",
+    address: "Arcisstraße 17",
+    floor: "Foyer",
+    hasTableMap: false,
+    meetingSpots: [
+      { name: "Main entrance", directions: "Wait just inside the main entrance doors by the daily menu board." },
+      { name: "Foyer stairs", directions: "Wait at the foot of the main stairs leading up to the dining hall." },
+      { name: "Courtyard benches", directions: "Wait outside by the courtyard benches next to the entrance." },
+    ],
+  },
+  {
+    name: "Mensa Weihenstephan",
+    campus: "TUM Weihenstephan",
+    shortName: "Weihenstephan",
+    address: "Maximus-von-Imhof-Forum 5",
+    floor: "Ground floor",
+    hasTableMap: false,
+    meetingSpots: [
+      { name: "Main entrance", directions: "Wait just inside the glass entrance across from the tray return." },
+      { name: "Terrace steps", directions: "Wait by the steps leading out to the south terrace." },
+      { name: "Coffee bar", directions: "Wait beside the coffee counter near the west windows." },
+    ],
+  },
+  {
+    name: "Mensa Martinsried",
+    campus: "Campus Martinsried",
+    shortName: "Martinsried",
+    address: "Großhaderner Straße 6",
+    floor: "Ground floor",
+    hasTableMap: false,
+    meetingSpots: [
+      { name: "Main entrance", directions: "Wait in the foyer by the daily menu display." },
+      { name: "South windows", directions: "Wait by the sunlit windows at the far end of the hall." },
+      { name: "Patio door", directions: "Wait just inside the glass door leading out to the patio." },
+    ],
+  },
+] as const;
+export type MensaInfo = (typeof MENSAS)[number];
+export type Mensa = MensaInfo["name"];
+export const DEFAULT_MENSA: Mensa = "Mensa Garching";
+
 export const LANGUAGES = [
   "English",
   "German",
@@ -35,7 +134,12 @@ export const LANGUAGES = [
   "Vietnamese",
 ] as const;
 export type Language = string;
-export type Preferences = { languages: Language[]; topics: Category[] };
+export type Preferences = {
+  languages: Language[];
+  topics: Category[];
+  interests?: string[];
+  mensa?: Mensa;
+};
 export type TimeWindow = { start: string; end: string; date?: string };
 export type Member = { id: string; name: string; avatar: number };
 export type Lobby = {
@@ -44,11 +148,12 @@ export type Lobby = {
   title: string;
   description: string;
   category: Category;
+  tags?: string[];
   languages: Language[];
   capacity: number;
   date: string;
   time: string;
-  location: "Mensa Garching";
+  location: Mensa;
   meetingSpot?: MeetingSpot;
   tableNumber?: number;
   visibility: "public" | "private";
@@ -61,6 +166,7 @@ export type NewLobby = Pick<
   | "title"
   | "description"
   | "category"
+  | "tags"
   | "languages"
   | "capacity"
   | "date"
@@ -68,7 +174,7 @@ export type NewLobby = Pick<
   | "meetingSpot"
   | "tableNumber"
   | "visibility"
->;
+> & { location?: Mensa };
 export type AppState = {
   lobbies: Lobby[];
   user: Member | null;
@@ -106,18 +212,27 @@ export function tablePlace(number: number) {
   return { zone, row, seat, directions };
 }
 
-export const MEETING_SPOTS = [
-  { name: "Main stairs", directions: "Wait at the top of the main stairs, on the side facing the food counters." },
-  { name: "Courtyard", directions: "From the stairs, turn left. Wait at the nearest corner of the courtyard." },
-  { name: "Windows", directions: "From the stairs, turn right. Wait by the first window beside the yellow dividers." },
-] as const;
-export type MeetingSpot = typeof MEETING_SPOTS[number]["name"];
+export const MEETING_SPOTS = MENSAS[0].meetingSpots;
+export type MeetingSpot = MensaInfo["meetingSpots"][number]["name"];
 
-export function lunchMeeting(lunch: Pick<Lobby, "meetingSpot">) {
-  return MEETING_SPOTS.find(spot => spot.name === lunch.meetingSpot) ?? MEETING_SPOTS[0];
+export function mensaInfo(name?: string): MensaInfo {
+  return MENSAS.find((item) => item.name === name) ?? MENSAS[0];
 }
 
-export function meetingPoint(lunch: Pick<Lobby, "meetingSpot" | "tableNumber">) {
+export function userMensa(preferences?: Partial<Pick<Preferences, "mensa" | "languages" | "topics" | "interests">> | null): Mensa {
+  return mensaInfo(preferences?.mensa).name;
+}
+
+export function meetingSpotsFor(mensa: Mensa = DEFAULT_MENSA) {
+  return mensaInfo(mensa).meetingSpots;
+}
+
+export function lunchMeeting(lunch: Pick<Lobby, "meetingSpot"> & Partial<Pick<Lobby, "location">>) {
+  const spots = meetingSpotsFor(mensaInfo(lunch.location).name);
+  return spots.find(spot => spot.name === lunch.meetingSpot) ?? spots[0];
+}
+
+export function meetingPoint(lunch: Pick<Lobby, "meetingSpot" | "tableNumber"> & Partial<Pick<Lobby, "location">>) {
   const { name } = lunchMeeting(lunch);
   return lunch.tableNumber === undefined ? name : `${name} · Table ${lunch.tableNumber}`;
 }
@@ -126,7 +241,7 @@ export function tableZone(number: number): string {
   return tablePlace(number).zone.name;
 }
 
-type Slot = Pick<Lobby, "date" | "time"> & { id?: string };
+type Slot = Pick<Lobby, "date" | "time"> & Partial<Pick<Lobby, "id" | "location">>;
 
 function overlaps(lobby: Lobby, slot: Slot) {
   return lobby.id !== slot.id && lobby.date === slot.date &&
@@ -134,9 +249,12 @@ function overlaps(lobby: Lobby, slot: Slot) {
 }
 
 export function occupiedTables(lobbies: Lobby[], slot: Slot) {
+  const venue = mensaInfo(slot.location).name;
   const taken = new Set<number>();
   for (const lunch of lobbies) {
-    if (lunch.tableNumber !== undefined && overlaps(lunch, slot)) taken.add(lunch.tableNumber);
+    if (mensaInfo(lunch.location).name === venue && lunch.tableNumber !== undefined && overlaps(lunch, slot)) {
+      taken.add(lunch.tableNumber);
+    }
   }
   return taken;
 }
@@ -151,8 +269,10 @@ export function assertTableFree(lobbies: Lobby[], lunch: Lobby) {
 export function assignDemoTables(lobbies: Lobby[]): Lobby[] {
   const assigned: Lobby[] = [];
   for (const lunch of lobbies) {
-    if (lunch.tableNumber === undefined) {
-      assigned.push(lunch);
+    if (!mensaInfo(lunch.location).hasTableMap || lunch.tableNumber === undefined) {
+      assigned.push(lunch.tableNumber !== undefined && !mensaInfo(lunch.location).hasTableMap
+        ? { ...lunch, tableNumber: undefined }
+        : lunch);
       continue;
     }
     const taken = occupiedTables(assigned, lunch);
@@ -214,7 +334,7 @@ export function initialState(): AppState {
     { id: "maya", name: "Maya", avatar: 49 },
     { id: "leo", name: "Leo", avatar: 14 },
   ];
-  const seeds: [string, string, Category, Language[], string, number, number][] = [
+  const seeds: [string, string, Category, Language[], string, number, number, string[]][] = [
     [
       "New here? Let's do lunch.",
       "New city, new semester, new faces. Come as you are, grab something good, and let's make campus feel a little more like home.",
@@ -223,6 +343,7 @@ export function initialState(): AppState {
       "12:00",
       4,
       6,
+      ["Making new friends", "Casual coffee chat"],
     ],
     [
       "Big ideas, small talk",
@@ -232,6 +353,7 @@ export function initialState(): AppState {
       "12:15",
       3,
       5,
+      ["AI & machine learning", "Side projects", "Startups & entrepreneurship"],
     ],
     [
       "What's good around campus?",
@@ -241,6 +363,7 @@ export function initialState(): AppState {
       "12:30",
       3,
       6,
+      ["Study spots & tips", "New at TUM"],
     ],
     [
       "Trails, tales & weekend plans",
@@ -250,6 +373,7 @@ export function initialState(): AppState {
       "12:30",
       2,
       5,
+      ["Hiking & Alps", "Day trips"],
     ],
     [
       "A little taste of everywhere",
@@ -259,6 +383,7 @@ export function initialState(): AppState {
       "13:00",
       5,
       6,
+      ["Cooking & baking", "Munich hidden gems", "Travel & culture"],
     ],
     [
       "One more game?",
@@ -268,6 +393,7 @@ export function initialState(): AppState {
       "13:15",
       6,
       6,
+      ["Board games", "Co-op & PC games"],
     ],
     [
       "Lunch after the campus tour",
@@ -277,10 +403,11 @@ export function initialState(): AppState {
       "11:15",
       2,
       6,
+      ["New at TUM", "Student clubs"],
     ],
   ];
   const lobbies = seeds.map(
-    ([title, description, category, languages, time, count, capacity], index): Lobby => {
+    ([title, description, category, languages, time, count, capacity, tags], index): Lobby => {
       const members = Array.from(
         { length: count },
         (_, position) => people[(index + position) % people.length],
@@ -290,7 +417,7 @@ export function initialState(): AppState {
         id: `lunch-${index + 1}`,
         meetingSpot: index === 1 ? "Courtyard" : index === 4 ? "Windows" : "Main stairs",
         tableNumber: SAMPLE_TABLES[index],
-        title, description, category, languages, time, capacity,
+        title, description, category, tags, languages, time, capacity,
         date: dateKey(),
         location: "Mensa Garching",
         visibility: inviteCode === DEMO_INVITE_CODE ? "private" : "public",
@@ -309,6 +436,91 @@ export function initialState(): AppState {
     date: dateKey(-1),
     members: [people[0], people[1], DEMO_USER],
   });
+  const venueSeeds: [string, Mensa, MeetingSpot, string, string, Category, string[], Language[], string, number, number][] = [
+    [
+      "arcis-1", "Mensa Arcisstraße", "Foyer stairs",
+      "Coffee & thesis ideas",
+      "Chat about research topics, side projects, or where to grab espresso near Stammgelände.",
+      "Tech & ideas", ["AI & machine learning", "Side projects", "Coffee & cafés"],
+      ["English", "German"], "12:00", 3, 6,
+    ],
+    [
+      "arcis-2", "Mensa Arcisstraße", "Courtyard benches",
+      "Architecture & Munich walks",
+      "Swap favourite city walks, galleries, and photography spots around Königsplatz.",
+      "Arts & music", ["Design & sketching", "Photography", "Munich hidden gems"],
+      ["German", "English"], "12:30", 2, 5,
+    ],
+    [
+      "arcis-3", "Mensa Arcisstraße", "Main entrance",
+      "Board games & lunch break",
+      "Easy midday break to talk strategy games, co-op nights, and weekend tournaments.",
+      "Gaming", ["Board games", "Chess & strategy"],
+      ["English", "Spanish"], "13:00", 4, 6,
+    ],
+    [
+      "weihen-1", "Mensa Weihenstephan", "Terrace steps",
+      "Trails & bikes around Freising",
+      "Swap cycling loops, Isar trails, and weekend trips into the Alps.",
+      "Outdoors", ["Hiking & Alps", "Cycling", "Day trips"],
+      ["German", "English"], "12:00", 2, 6,
+    ],
+    [
+      "weihen-2", "Mensa Weihenstephan", "Coffee bar",
+      "Lab life & baking swap",
+      "Relaxed table for anyone studying life sciences, brewing, or favourite homemade recipes.",
+      "Food & culture", ["Cooking & baking", "Science & research", "Coffee & cafés"],
+      ["English", "Italian"], "12:30", 3, 5,
+    ],
+    [
+      "weihen-3", "Mensa Weihenstephan", "Main entrance",
+      "Study spots & campus clubs",
+      "Meet fellow students in Freising and share quiet library corners.",
+      "Campus life", ["Study spots & tips", "Student clubs", "Making new friends"],
+      ["English", "German"], "11:30", 2, 6,
+    ],
+    [
+      "martins-1", "Mensa Martinsried", "Main entrance",
+      "Bioinformatics & side projects",
+      "Informal lunch for curious minds working with data, code, and lab tools.",
+      "Tech & ideas", ["AI & machine learning", "Science & research", "Side projects"],
+      ["English"], "12:00", 3, 6,
+    ],
+    [
+      "martins-2", "Mensa Martinsried", "Patio door",
+      "Bouldering after the lab",
+      "Looking for climbing or running partners in Munich? Pull up a chair.",
+      "Sports", ["Bouldering & climbing", "Running", "Gym & fitness"],
+      ["German", "English"], "12:15", 2, 5,
+    ],
+    [
+      "martins-3", "Mensa Martinsried", "South windows",
+      "Books, podcasts & coffee",
+      "Share a great podcast episode, documentary, or sci-fi novel over lunch.",
+      "Books & film", ["Book club", "Podcasts & documentaries", "Sci-fi & fantasy"],
+      ["English", "French"], "13:00", 3, 6,
+    ],
+  ];
+  for (const [index, [id, location, meetingSpot, title, description, category, tags, languages, time, count, capacity]] of venueSeeds.entries()) {
+    const members = Array.from({ length: count }, (_, pos) => people[(index + pos) % people.length]);
+    lobbies.push({
+      id,
+      location,
+      meetingSpot,
+      title,
+      description,
+      category,
+      tags,
+      languages,
+      time,
+      capacity,
+      date: dateKey(),
+      visibility: "public",
+      inviteCode: `LL-${id.toUpperCase()}`,
+      host: members[0],
+      members,
+    });
+  }
   return {
     user: null,
     preferences: null,
@@ -350,6 +562,8 @@ export function leaveLobby(lobby: Lobby, userId: string): Lobby {
 }
 
 function validateLunch(input: NewLobby): NewLobby {
+  const venue = input.location === undefined ? mensaInfo(DEFAULT_MENSA) : MENSAS.find((item) => item.name === input.location);
+  if (!venue) throw new Error("Choose a campus Mensa.");
   if (input.tableNumber !== undefined && !TABLE_NUMBERS.includes(input.tableNumber)) throw new Error("Choose a numbered table on the map.");
   if (input.title.trim().length < 5 || input.title.trim().length > 70)
     throw new Error("Give your lunch a title between 5 and 70 characters.");
@@ -357,6 +571,7 @@ function validateLunch(input: NewLobby): NewLobby {
     throw new Error("Choose a topic for your lunch.");
   const languages = normalizeLanguages(input.languages);
   if (!languages.length) throw new Error("Choose at least one conversation language.");
+  const tags = normalizeInterests(input.tags);
   if (
     !Number.isInteger(input.capacity) ||
     input.capacity < 2 ||
@@ -375,8 +590,10 @@ function validateLunch(input: NewLobby): NewLobby {
     );
   return {
     ...input,
-    meetingSpot: lunchMeeting(input).name,
-    tableNumber: input.tableNumber,
+    location: venue.name,
+    meetingSpot: lunchMeeting({ meetingSpot: input.meetingSpot, location: venue.name }).name,
+    tableNumber: venue.hasTableMap ? input.tableNumber : undefined,
+    ...(tags.length ? { tags } : { tags: undefined }),
     languages,
     title: input.title.trim(),
     description: input.description.trim().slice(0, 500),
@@ -415,6 +632,50 @@ export function getPastLunchMates(lobbies: Lobby[], userId: string, today = date
   return [...mates.values()];
 }
 
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+}
+
+function interestParts(interest: string): string[] {
+  const parts = interest
+    .split(/\s*(?:&|,|\/)\s*/u)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 2 && !["and", "the", "for"].includes(part.toLowerCase()));
+  return [...new Set([interest.trim(), ...parts])];
+}
+
+function containsWholeTerm(haystack: string, term: string) {
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(term)}(?![\\p{L}\\p{N}])`, "iu");
+  return pattern.test(haystack);
+}
+
+export function interestMatchesLobby(interest: string, lobby: Pick<Lobby, "category" | "title" | "description" | "tags">) {
+  const key = interest.trim().toLowerCase();
+  if (!key) return false;
+  if (lobby.category.toLowerCase() === key) return true;
+  const tags = lobby.tags ?? [];
+  if (tags.some((tag) => tag.toLowerCase() === key)) return true;
+  const corpus = [lobby.title, lobby.description, ...tags].join(" ");
+  return interestParts(interest).some((part) => containsWholeTerm(corpus, part));
+}
+
+export function normalizeInterests(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  const unique = new Map<string, string>();
+  for (const value of input) {
+    if (typeof value !== "string") continue;
+    const interest = value.trim().replace(/\s+/gu, " ");
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} &.,’'()+-]{0,44}$/u.test(interest)) continue;
+    const key = interest.toLowerCase();
+    if (!unique.has(key)) {
+      const catalogHit = INTERESTS.find((item) => item.toLowerCase() === key) ??
+        CATEGORIES.find((item) => item.toLowerCase() === key);
+      unique.set(key, catalogHit ?? interest);
+    }
+  }
+  return [...unique.values()];
+}
+
 export function recommendLunches(
   lobbies: Lobby[],
   preferences: Preferences,
@@ -425,12 +686,22 @@ export function recommendLunches(
     friends?: readonly string[];
   } = {},
 ) {
+  const mensa = userMensa(preferences);
   const preferredLanguages = new Set(preferences.languages.map((language) => language.toLowerCase()));
+  const selectedInterests = preferences.interests ?? [];
+  const relatedCategories = new Set<Category>(preferences.topics);
+  for (const item of selectedInterests) {
+    const match = INTEREST_CATALOG.find((entry) => entry.name.toLowerCase() === item.toLowerCase());
+    if (match) relatedCategories.add(match.category);
+    const exactCat = CATEGORIES.find((cat) => cat.toLowerCase() === item.toLowerCase());
+    if (exactCat) relatedCategories.add(exactCat);
+  }
   const pastMateIds = new Set(getPastLunchMates(lobbies, userId, today).map((member) => member.id));
   const friendIds = new Set(friends.filter((id) => pastMateIds.has(id)));
   const todayWindow = availability ? { ...availability, date: today } : null;
   return lobbies
     .filter((lobby) =>
+      mensaInfo(lobby.location).name === mensa &&
       lobby.visibility === "public" &&
       lobby.date >= today &&
       (!todayWindow || fitsWindow(lobby, todayWindow)) &&
@@ -441,12 +712,14 @@ export function recommendLunches(
     .map((lobby) => ({
       lobby,
       sharedLanguages: lobby.languages.filter((language) => preferredLanguages.has(language.toLowerCase())),
-      topicMatch: preferences.topics.includes(lobby.category),
+      sharedInterests: selectedInterests.filter((interest) => interestMatchesLobby(interest, lobby)),
+      topicMatch: relatedCategories.has(lobby.category),
       pastLunchMates: lobby.members.filter((member) => pastMateIds.has(member.id)),
       friendsAtTable: lobby.members.filter((member) => friendIds.has(member.id)),
     }))
     .filter((match) => !preferredLanguages.size || match.sharedLanguages.length > 0)
     .sort((first, second) =>
+      second.sharedInterests.length - first.sharedInterests.length ||
       Number(second.topicMatch) - Number(first.topicMatch) ||
       second.friendsAtTable.length - first.friendsAtTable.length ||
       second.pastLunchMates.length - first.pastLunchMates.length ||
@@ -468,12 +741,13 @@ export function normalizeLanguages(input: unknown): Language[] {
 }
 
 export function createLobby(input: NewLobby, host: Member, generateHex = randomHex): Lobby {
+  const valid = validateLunch(input);
   return {
-    ...validateLunch(input),
+    ...valid,
+    location: valid.location ?? DEFAULT_MENSA,
     id: generateHex(16),
     host,
     members: [host],
-    location: "Mensa Garching",
     inviteCode: `LL-${generateHex(4).toUpperCase()}`,
   };
 }
@@ -485,10 +759,10 @@ function randomHex(length: number) {
 
 export function updateLobby(lobby: Lobby, input: NewLobby, host: Member): Lobby {
   if (lobby.host.id !== host.id) throw new Error("Only the host can edit this lunch.");
-  const updated = validateLunch(input);
+  const updated = validateLunch({ ...input, location: input.location ?? lobby.location });
   if (updated.capacity < lobby.members.length)
     throw new Error("Keep enough seats for everyone who has already joined.");
-  return { ...lobby, ...updated };
+  return { ...lobby, ...updated, location: updated.location ?? lobby.location };
 }
 
 function selectedOptions<Option extends string>(input: unknown, options: readonly Option[]): Option[] {
@@ -504,10 +778,11 @@ export function restoreState(raw: string | null): AppState {
       preferences?: Partial<Preferences>;
       availability?: TimeWindow;
       friends?: string[];
-      lobbies: (Omit<Lobby, "category" | "languages"> & {
+      lobbies: (Omit<Lobby, "category" | "languages" | "location"> & {
         category: Category | "Languages";
         languages?: Language[];
         language?: string;
+        location?: string;
       })[];
     };
     if (
@@ -554,11 +829,14 @@ export function restoreState(raw: string | null): AppState {
     const campusLunch = fixtures[2];
     const lobbies = state.lobbies
       .filter((lobby) => LUNCH_TIMES.includes(lobby.time))
-      .map(({ language, languages, category, ...lobby }): Lobby => {
+      .map(({ language, languages, category, tags, location: rawLocation, ...lobby }): Lobby => {
         const fixture = fixtures.find((item) => item.id === lobby.id);
-        lobby.meetingSpot = lunchMeeting(lobby).name;
-        if (lobby.tableNumber === undefined || !TABLE_NUMBERS.includes(lobby.tableNumber)) {
-          lobby.tableNumber = fixture?.tableNumber;
+        const location = MENSAS.find((item) => item.name === rawLocation)?.name ?? fixture?.location ?? DEFAULT_MENSA;
+        const venue = mensaInfo(location);
+        const meetingSpot = lunchMeeting({ meetingSpot: lobby.meetingSpot, location }).name;
+        let tableNumber = venue.hasTableMap ? lobby.tableNumber : undefined;
+        if (venue.hasTableMap && (tableNumber === undefined || !TABLE_NUMBERS.includes(tableNumber))) {
+          tableNumber = fixture?.tableNumber;
         }
         const date = fixture && fixture.id !== PAST_SAMPLE_ID && !lobby.series && lobby.date < fixture.date &&
           !lobby.members.some((member) => member.id === DEMO_USER.id)
@@ -567,10 +845,18 @@ export function restoreState(raw: string | null): AppState {
         const conversation = normalizeLanguages(
           languages ?? (typeof language === "string" ? language.split(/\s*(?:&|,|\/)\s*/) : fixture?.languages),
         );
-        if (category !== "Languages") return { ...lobby, date, category, languages: conversation };
+        const normalizedTags = Array.isArray(tags) ? normalizeInterests(tags) : undefined;
+        const baseLobby = {
+          ...lobby,
+          location,
+          meetingSpot,
+          tableNumber,
+          ...(normalizedTags !== undefined ? { tags: normalizedTags } : {}),
+        };
+        if (category !== "Languages") return { ...baseLobby, date, category, languages: conversation };
         if (lobby.id === campusLunch.id) {
           return {
-            ...lobby,
+            ...baseLobby,
             date,
             title: campusLunch.title,
             description: campusLunch.description,
@@ -578,7 +864,7 @@ export function restoreState(raw: string | null): AppState {
             languages: campusLunch.languages,
           };
         }
-        return { ...lobby, date, category: "Just chatting", languages: conversation };
+        return { ...baseLobby, date, category: "Just chatting", languages: conversation };
       });
     const saved = state.saved.filter((id) => lobbies.some((lobby) => lobby.id === id));
     for (const fixture of fixtures.filter((item) => item.inviteCode === DEMO_INVITE_CODE || item.id === PAST_SAMPLE_ID)) {
@@ -586,10 +872,19 @@ export function restoreState(raw: string | null): AppState {
     }
     const languages = normalizeLanguages(state.preferences?.languages);
     const topics = selectedOptions(state.preferences?.topics, CATEGORIES);
+    const interests = Array.isArray(state.preferences?.interests) ? normalizeInterests(state.preferences.interests) : undefined;
+    const mensa = MENSAS.find((item) => item.name === state.preferences?.mensa)?.name;
     const availability = state.availability?.date === dateKey() && validWindow(state.availability)
       ? state.availability : null;
     const friends = selectedOptions(state.friends, getPastLunchMates(lobbies, DEMO_USER.id).map((member) => member.id));
-    const preferences = state.preferences ? { languages, topics } : null;
+    const preferences: Preferences | null = state.preferences
+      ? {
+          languages,
+          topics,
+          ...(interests !== undefined ? { interests } : {}),
+          ...(mensa !== undefined ? { mensa } : {}),
+        }
+      : null;
     return { ...state, lobbies: assignDemoTables(lobbies), saved, preferences, availability, friends };
   } catch {
     return initialState();

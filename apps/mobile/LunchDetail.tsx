@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import {
   attending, DEMO_USER, depart, friendlyDate, getPastLunchMates, hasOverlap, inviteBlock,
-  lunchMeeting, respondInvite, sendInvite, seriesFrom, signFor, timeEnd, type Demo, type Lobby,
+  lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
+  type Demo, type Lobby,
 } from "@lunchlink/core";
 import { TableMap } from "./TableMap";
 import { Action, attempt, People, s } from "./ui";
@@ -18,6 +19,7 @@ export function LunchDetail({ lunch, state, update, back, join, signing, toggleS
   const dates = seriesFrom(state.lobbies, lunch);
   const booked = dates.filter(attending).length;
   const spot = lunchMeeting(lunch);
+  const venue = mensaInfo(lunch.location);
   const sign = signFor(lunch.id);
   const time = `${friendlyDate(lunch.date)} · ${lunch.time}–${timeEnd(lunch.time)}`;
   const friends = getPastLunchMates(state.lobbies, DEMO_USER.id).filter(m => state.friends.includes(m.id));
@@ -38,7 +40,7 @@ export function LunchDetail({ lunch, state, update, back, join, signing, toggleS
 
   if (signing && joined) return (
     <ScrollView contentContainerStyle={[s.sign, { backgroundColor: sign.paper }]}>
-      <Text style={[s.kicker, { color: sign.ink }]}>LunchLink · Mensa Garching · 1. OG</Text>
+      <Text style={[s.kicker, { color: sign.ink }]}>LunchLink · {venue.name} · {venue.floor}</Text>
       <Text style={s.glyph} accessibilityLabel={sign.name}>{sign.glyph}</Text>
       <Text style={[s.signText, { color: sign.ink }]}>{spot.name}</Text>
       <Text style={[s.h2, { color: sign.ink }]}>{time}</Text>
@@ -56,13 +58,14 @@ export function LunchDetail({ lunch, state, update, back, join, signing, toggleS
       <Text accessibilityRole="header" style={s.title}>{lunch.title}</Text>
       <Text style={s.text}>{time} · {lunch.location}</Text>
       <View style={s.stack}>
-        <Text style={s.h2}>Meet by the {spot.name.toLowerCase()} · 1. OG</Text>
+        <Text style={s.h2}>Meet by the {spot.name.toLowerCase()} · {venue.floor}</Text>
         <Text style={s.text}>{spot.directions}</Text>
       </View>
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
-      {lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
+      {venue.hasTableMap && lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
       <People lunch={lunch}/>
       <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
+      {!!lunch.tags?.length && <Text style={s.note}>Interests: {lunch.tags.join(", ")}</Text>}
       {!joined && !!lunch.description && <Text style={s.text}>{lunch.description}</Text>}
       {dates.length > 1 && (
         <View style={s.stack}>

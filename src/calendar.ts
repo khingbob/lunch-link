@@ -1,4 +1,4 @@
-import { lunchMeeting, meetingPoint, tablePlace, timeEnd, type Lobby } from "./model";
+import { lunchMeeting, meetingPoint, mensaInfo, tablePlace, timeEnd, type Lobby } from "./model";
 
 // Fold calendar content lines by UTF-8 byte count without splitting characters.
 function fold(line: string) {
@@ -35,6 +35,7 @@ function calendarEvent(lobby: Lobby) {
       .replace(/\r\n?|\n/g, "\\n")
       .replace(/,/g, "\\,")
       .replace(/;/g, "\\;");
+  const venue = mensaInfo(lobby.location);
   const directions = lunchDirections(lobby);
   const stamp = `${lobby.date.replaceAll("-", "")}T${lobby.time.replace(":", "")}00`;
   const end = `${lobby.date.replaceAll("-", "")}T${timeEnd(lobby.time).replace(":", "")}00`;
@@ -48,7 +49,7 @@ function calendarEvent(lobby: Lobby) {
     `DTSTART;TZID=Europe/Berlin:${stamp}`,
     `DTEND;TZID=Europe/Berlin:${end}`,
     `SUMMARY:${escape(lobby.title)}`,
-    `LOCATION:Mensa Garching - 1. OG - ${meetingPoint(lobby)} - Boltzmannstrasse 19`,
+    `LOCATION:${escape(`${venue.name} - ${venue.floor} - ${meetingPoint(lobby)} - ${venue.address}`)}`,
     `DESCRIPTION:${escape(`${lobby.description}\n${directions}`)}`,
     "END:VEVENT",
   ];

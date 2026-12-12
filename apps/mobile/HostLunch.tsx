@@ -4,8 +4,9 @@ import {
   StyleSheet, Text, TextInput, View,
 } from "react-native";
 import {
-  CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, LANGUAGES, LUNCH_TIMES,
-  lunchMeeting, MEETING_SPOTS, occupiedTables, TABLE_NUMBERS, tableZone, timeEnd, type Lobby, type NewLobby,
+  CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, INTERESTS, LANGUAGES, LUNCH_TIMES,
+  lunchMeeting, meetingSpotsFor, mensaInfo, occupiedTables, TABLE_NUMBERS, tableZone, timeEnd,
+  type Lobby, type Mensa, type NewLobby,
 } from "@lunchlink/core";
 
 const repeats = { once: "One time", daily: "Daily", weekly: "Weekly", fortnightly: "Every two weeks" };
@@ -15,6 +16,7 @@ type Props = {
   date: string;
   start: string;
   language: string;
+  location: Mensa;
   lobbies: Lobby[];
   onCancel: () => void;
   onSubmit: (input: NewLobby, frequency: Frequency) => void;
@@ -38,21 +40,24 @@ function Chip({ label, selected, onPress }: {
   );
 }
 
-export function HostLunch({ date, start, language, lobbies, onCancel, onSubmit }: Props) {
+export function HostLunch({ date, start, language, location, lobbies, onCancel, onSubmit }: Props) {
+  const venue = mensaInfo(location);
+  const spots = meetingSpotsFor(venue.name);
   const [draft, setDraft] = useState<NewLobby>({
-    title: "", description: "", category: CATEGORIES[0], languages: [language || "English"],
+    title: "", description: "", category: CATEGORIES[0], tags: [], languages: [language || "English"],
     date, time: LUNCH_TIMES.includes(start) ? start : "12:00", capacity: 6, visibility: "public",
+    location: venue.name, meetingSpot: spots[0].name,
   });
   const [frequency, setFrequency] = useState<Frequency>("once");
   const [expanded, setExpanded] = useState("");
   const [showTable, setShowTable] = useState(false);
   const [number, setNumber] = useState("");
   const [error, setError] = useState("");
-  const tableNumber = number.length ? Number(number) : undefined;
+  const tableNumber = venue.hasTableMap && number.length ? Number(number) : undefined;
   const dates = [...new Set([dateKey(), dateKey(1), dateKey(2), date])];
   const tableIssue = tableNumber === undefined ? "" :
     !TABLE_NUMBERS.includes(tableNumber) ? `Choose a number from 1 to ${TABLE_NUMBERS.length}.` :
-    occupiedTables(lobbies, draft).has(tableNumber) ? "This table is in use. Change or remove it." : "";
+    occupiedTables(lobbies, { ...draft, location: venue.name }).has(tableNumber) ? "This table is in use. Change or remove it." : "";
   const conflict = hasOverlap(lobbies, draft, [DEMO_USER.id]);
   const issue = tableIssue || (conflict ? "You already have lunch then. Choose another time." : error);
 
@@ -109,6 +114,7 @@ export function HostLunch({ date, start, language, lobbies, onCancel, onSubmit }
             <Text style={s.action}>Cancel</Text>
           </Pressable>
         </View>
+        <Text style={s.note}>{venue.name} · {venue.address}</Text>
 
         <Text style={s.label}>Lunch name</Text>
         <TextInput accessibilityLabel="Lunch name" placeholder="Coffee after the lecture"
@@ -119,13 +125,45 @@ export function HostLunch({ date, start, language, lobbies, onCancel, onSubmit }
           onChangeText={description => change({ description })} style={[s.input, s.description]} />
 
         {picker("Topic", draft.category, CATEGORIES, category => change({ category }))}
+        <View style={s.field}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Interests"
+            accessibilityState={{ expanded: expanded === "Interests" }}
+            onPress={() => { Keyboard.dismiss(); setExpanded(expanded === "Interests" ? "" : "Interests"); }}
+            style={s.row}
+          >
+            <Text style={s.label}>Interests (optional)</Text>
+            <Text style={s.value}>
+              {draft.tags?.length ? draft.tags.join(", ") : "None"} {expanded === "Interests" ? "−" : "+"}
+            </Text>
+          </Pressable>
+          {expanded === "Interests" && (
+            <View style={s.options}>
+              {INTERESTS.slice(0, 16).map(tag => {
+                const picked = draft.tags?.includes(tag) ?? false;
+                return (
+                  <Chip
+                    key={tag}
+                    label={tag}
+                    selected={picked}
+                    onPress={() => change({
+                      tags: picked ? (draft.tags ?? []).filter(t => t !== tag) : [...(draft.tags ?? []), tag],
+                    })}
+                  />
+                );
+              })}
+            </View>
+          )}
+        </View>
         {picker("Language", draft.languages[0], [...new Set([draft.languages[0], ...LANGUAGES])],
           value => change({ languages: [value] }))}
         {picker("Day", draft.date, dates, value => change({ date: value }), friendlyDate)}
         {picker("Time", draft.time, LUNCH_TIMES, time => change({ time }), time => `${time}–${timeEnd(time)}`)}
-        {picker("Meet at", lunchMeeting(draft).name, MEETING_SPOTS.map(spot => spot.name),
+        {picker("Meet at", lunchMeeting({ meetingSpot: draft.meetingSpot, location: venue.name }).name,
+          spots.map(spot => spot.name),
           meetingSpot => change({ meetingSpot }))}
-        <Text style={s.note}>Mensa Garching · 1. OG · {lunchMeeting(draft).directions}</Text>
+        <Text style={s.note}>{venue.name} · {venue.floor} · {lunchMeeting({ meetingSpot: draft.meetingSpot, location: venue.name }).directions}</Text>
         {picker("Repeat", frequency, Object.keys(repeats) as Frequency[], value => {
           setFrequency(value);
           setError("");
@@ -162,24 +200,26 @@ export function HostLunch({ date, start, language, lobbies, onCancel, onSubmit }
             onPress={() => change({ visibility: "private" })} />
         </View>
 
-        <View style={s.meeting}>
-          {!!tableNumber && !tableIssue && <Text style={s.label}>Table {tableNumber} · {tableZone(tableNumber)}</Text>}
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showTable }}
-            accessibilityLabel={showTable ? "Remove table" : "Add a table"}
-            style={s.link} onPress={() => {
-              setShowTable(!showTable);
-              setNumber("");
-              setError("");
-            }}>
-            <Text style={s.action}>{showTable ? "Remove table" : "Add a table (optional)"}</Text>
-          </Pressable>
-          {showTable && (
-            <TextInput accessibilityLabel="Table number" keyboardType="number-pad"
-              placeholder={`Demo table 1–${TABLE_NUMBERS.length}`} placeholderTextColor="#68796f"
-              value={number} maxLength={2} style={s.input}
-              onChangeText={value => { setNumber(value.replace(/\D/g, "")); setError(""); }} />
-          )}
-        </View>
+        {venue.hasTableMap && (
+          <View style={s.meeting}>
+            {!!tableNumber && !tableIssue && <Text style={s.label}>Table {tableNumber} · {tableZone(tableNumber)}</Text>}
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: showTable }}
+              accessibilityLabel={showTable ? "Remove table" : "Add a table"}
+              style={s.link} onPress={() => {
+                setShowTable(!showTable);
+                setNumber("");
+                setError("");
+              }}>
+              <Text style={s.action}>{showTable ? "Remove table" : "Add a table (optional)"}</Text>
+            </Pressable>
+            {showTable && (
+              <TextInput accessibilityLabel="Table number" keyboardType="number-pad"
+                placeholder={`Demo table 1–${TABLE_NUMBERS.length}`} placeholderTextColor="#68796f"
+                value={number} maxLength={2} style={s.input}
+                onChangeText={value => { setNumber(value.replace(/\D/g, "")); setError(""); }} />
+            )}
+          </View>
+        )}
         {!!issue && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{issue}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="Create lunch"
           disabled={!!tableIssue || conflict} onPress={submit}

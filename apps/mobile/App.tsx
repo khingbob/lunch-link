@@ -3,10 +3,12 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  applyHours, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
-  getPastLunchMates, hoursFor, joinSeries, lunchMeeting, lunchRound, matchReason, recommendLunches,
-  searchLunches, suggestedStart, timeEnd, type Lobby, type TimeWindow,
+  attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  getPastLunchMates, hoursFor, joinSeries, lunchMeeting, lunchRound, matchReason,
+  mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
+  type Lobby, type TimeWindow, type WeeklyHours,
 } from "@lunchlink/core";
+import { BreakPicker } from "./BreakPicker";
 import { HostLunch } from "./HostLunch";
 import { Preferences } from "./Preferences";
 import { LunchDetail } from "./LunchDetail";
@@ -15,11 +17,6 @@ import { useDemo } from "./useDemo";
 
 const tabs = ["For you", "Search", "My lunches", "Profile"] as const;
 type Tab = typeof tabs[number];
-const breaks = [
-  { start: "11:00", end: "12:00" }, { start: "11:45", end: "12:45" },
-  { start: "12:00", end: "13:00" }, { start: "12:30", end: "13:30" },
-  { start: "13:00", end: "14:00" },
-];
 const generateHex = (bytes: number) => uuid.v4().replace(/-/g, "").slice(0, bytes * 2);
 const windowLabel = (hours: TimeWindow | null) => hours ? hours.start + "–" + hours.end : "Any time";
 
@@ -46,17 +43,18 @@ function LunchLink() {
   const [query, setQuery] = useState("");
   const [code, setCode] = useState("");
   const [editingTime, setEditingTime] = useState(false);
-  const [repeat, setRepeat] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, TimeWindow | null>>({});
+  const activeMensa = userMensa(preferences);
+  const venue = mensaInfo(activeMensa);
   const hours = day in overrides ? overrides[day] : hoursFor(day, weeklyHours);
   const selected = lobbies.find(l => l.id === selectedId);
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const booking = mine.find(l => l.date === day);
+  const booking = mine.find(l => l.location === activeMensa && l.date === day);
   const matches = recommendLunches(lobbies, preferences ?? { languages: [], topics: [] }, DEMO_USER.id, { friends });
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
-  const results = browseOrder(searchLunches(lobbies, day, hours, query), matches, passed);
+  const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa), matches, passed);
   const mates = getPastLunchMates(lobbies, DEMO_USER.id);
 
   function back() {
@@ -91,12 +89,19 @@ function LunchLink() {
       open(lunch);
     });
   }
-  function setBreak(value: TimeWindow | null) {
-    if (repeat) {
-      const weekday = new Date(day + "T12:00:00").getDay();
-      setState({ ...state, weeklyHours: applyHours(weeklyHours, [weekday], value) });
-    }
+  function applyDayBreak(value: TimeWindow | null) {
     setOverrides({ ...overrides, [day]: value });
+    setEditingTime(false);
+    setPassed([]);
+  }
+  function saveWeeklyBreaks(nextWeekly: WeeklyHours, selectedDays: number[]) {
+    const nextOverrides = { ...overrides };
+    for (const key of Object.keys(nextOverrides)) {
+      const weekday = new Date(key + "T12:00:00").getDay();
+      if (selectedDays.includes(weekday)) delete nextOverrides[key];
+    }
+    setState({ ...state, weeklyHours: nextWeekly });
+    setOverrides(nextOverrides);
     setEditingTime(false);
     setPassed([]);
   }
@@ -106,14 +111,15 @@ function LunchLink() {
   }
   function list(items: Lobby[]) {
     return items.length === 0 ? <Text style={s.text}>{tab === "Search"
-      ? "No lunches found. Try another day, time or search."
+      ? `No lunches found at ${venue.shortName}. Try another day, time or search.`
       : "Your next lunch will appear here."}</Text> : items.map(lunch => (
       <Pressable key={lunch.id} accessibilityRole="button" onPress={() => open(lunch)}
         style={({ pressed }) => [s.item, pressed && s.pressed]}>
         <Text style={s.kicker}>{friendlyDate(lunch.date)} · {lunch.time} {lunch.series && " · " + lunch.series.frequency}</Text>
         <Text style={s.h2}>{lunch.title}</Text>
-        <Text style={s.note}>{attending(lunch) ? "Meet by the " + lunchMeeting(lunch).name.toLowerCase() + " · 1. OG" :
-          lunch.languages.join(", ") + " · " + (lunch.capacity - lunch.members.length) + (lunch.capacity - lunch.members.length === 1 ? " seat left" : " seats left")}</Text>
+        <Text style={s.note}>{attending(lunch)
+          ? `${lunch.location} · Meet by the ${lunchMeeting(lunch).name.toLowerCase()} · ${mensaInfo(lunch.location).floor}`
+          : `${lunch.languages.join(", ")} · ${lunch.capacity - lunch.members.length}${lunch.capacity - lunch.members.length === 1 ? " seat left" : " seats left"}`}</Text>
       </Pressable>
     ));
   }
@@ -128,16 +134,26 @@ function LunchLink() {
     </View>
   );
   if (!preferences || form === "preferences") return (
-    <>{header}<Preferences initial={preferences ?? undefined} onCancel={back} onSave={value => {
-      setState({ ...state, user: DEMO_USER, preferences: value });
-      setForm(null);
-      setPassed([]);
-      setTab("For you");
-    }}/></>
+    <>
+      {header}
+      <Preferences
+        initial={preferences ?? undefined}
+        lobbies={lobbies}
+        userId={DEMO_USER.id}
+        friends={friends}
+        onCancel={back}
+        onSave={value => {
+          setState({ ...state, user: DEMO_USER, preferences: value });
+          setForm(null);
+          setPassed([]);
+          setTab("For you");
+        }}
+      />
+    </>
   );
   if (form === "host") return (
     <HostLunch date={day} start={suggestedStart(lobbies, day, hours) ?? "12:00"}
-      language={preferences.languages[0] ?? "English"} lobbies={lobbies} onCancel={back}
+      language={preferences.languages[0] ?? "English"} location={activeMensa} lobbies={lobbies} onCancel={back}
       onSubmit={(input, frequency) => {
         const created = createSeries(lobbies, input, DEMO_USER, frequency, generateHex);
         setState({ ...state, lobbies: [...created, ...lobbies] });
@@ -149,6 +165,8 @@ function LunchLink() {
       }}/>
   );
 
+  const chosenInterests = preferences.interests?.length ? preferences.interests : preferences.topics;
+
   return (
     <>
       {header}
@@ -157,11 +175,8 @@ function LunchLink() {
         {(tab === "For you" || tab === "Search") && (
           <>
             <View style={s.row}>
-              <Text style={s.h2}>{tab === "Search" ? "Search lunches" : "Mensa Garching"}</Text>
-              <Action label={windowLabel(hours) + "  ▾"} press={() => {
-                setRepeat(!!hoursFor(day, weeklyHours));
-                setEditingTime(!editingTime);
-              }}/>
+              <Text style={s.h2}>{tab === "Search" ? `Search · ${venue.shortName}` : venue.name}</Text>
+              <Action label={windowLabel(hours) + "  ▾"} press={() => setEditingTime(!editingTime)}/>
             </View>
             <View style={s.row}>
               {[0, 1, 2].map(n => dateKey(n)).map(date => (
@@ -170,20 +185,15 @@ function LunchLink() {
               ))}
             </View>
             {editingTime && (
-              <View style={s.stack}>
-                <Text style={s.h2}>When are you free?</Text>
-                <View style={s.inline}>
-                  <Action label="Just this day" selected={!repeat} press={() => setRepeat(false)}/>
-                  <Action label={"Every " + new Date(day + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long" })}
-                    selected={repeat} press={() => setRepeat(true)}/>
-                </View>
-                <View style={s.row}>
-                  {[null, ...breaks].map(value => (
-                    <Action key={windowLabel(value)} label={windowLabel(value)} kind="outline"
-                      selected={windowLabel(hours) === windowLabel(value)} press={() => setBreak(value)}/>
-                  ))}
-                </View>
-              </View>
+              <BreakPicker
+                day={day}
+                current={hours}
+                weeklyHours={weeklyHours}
+                matches={matches}
+                onApplyDay={applyDayBreak}
+                onSaveWeekly={saveWeeklyBreaks}
+                onClose={() => setEditingTime(false)}
+              />
             )}
           </>
         )}
@@ -193,7 +203,7 @@ function LunchLink() {
             <View style={s.stack}>
               <Text style={s.kicker}>{booking ? "You’re going" : `Pick ${passed.length + 1} of ${total}`} · {feature.time}–{timeEnd(feature.time)}</Text>
               <Text style={s.title} accessibilityRole="header">{feature.title}</Text>
-              <Text style={s.text}>{booking ? "Meet by the " + lunchMeeting(booking).name.toLowerCase() + " · 1. OG" : feature.description || feature.category}</Text>
+              <Text style={s.text}>{booking ? `Meet by the ${lunchMeeting(booking).name.toLowerCase()} · ${mensaInfo(booking.location).floor}` : feature.description || feature.category}</Text>
               <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick)}</Text>
             </View>
             <People lunch={feature}/>
@@ -220,7 +230,7 @@ function LunchLink() {
         ) : (
           <>
             <Text style={s.title}>No match this time</Text>
-            <Text style={s.text}>Try a different lunch break or browse all groups.</Text>
+            <Text style={s.text}>Try a different lunch break or browse all groups at {venue.name}.</Text>
             <Action kind="primary" label="Browse all" press={() => {
               setOverrides({ ...overrides, [day]: null });
               setQuery("");
@@ -230,7 +240,7 @@ function LunchLink() {
         ))}
         {tab === "Search" && (
           <>
-            <TextInput style={s.input} accessibilityLabel="Search lunches" placeholder="Topic, name or language"
+            <TextInput style={s.input} accessibilityLabel="Search lunches" placeholder="Topic, interest, name or language"
               placeholderTextColor="#65796b" value={query} onChangeText={setQuery}/>
             {!!passed.length && <Action label="Undo pass" press={undo}/>}
             <View style={s.inline}>
@@ -249,8 +259,9 @@ function LunchLink() {
         {tab === "Profile" && (
           <>
             <Text style={s.title}>{DEMO_USER.name}</Text>
-            <Text style={s.text}>{preferences.languages.join(", ") || "All languages"} · {preferences.topics.join(", ") || "All topics"}</Text>
-            <Action kind="outline" label="Edit preferences" press={() => setForm("preferences")}/>
+            <Text style={s.text}>{venue.name}</Text>
+            <Text style={s.note}>{preferences.languages.join(", ") || "All languages"} · {chosenInterests.join(", ") || "All interests"}</Text>
+            <Action kind="outline" label="Edit Mensa & preferences" press={() => setForm("preferences")}/>
             <Text style={s.h2}>Past lunch mates</Text>
             {mates.map(mate => {
               const friend = friends.includes(mate.id);
