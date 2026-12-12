@@ -6,11 +6,12 @@ import {
   createLobby, DEMO_USER, joinLobby, leaveLobby, updateLobby, type Lobby, type Member, type NewLobby,
 } from "../packages/lunch-core/src/lunch";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
-import type { RoomRequest, RoomReply } from "../packages/lunch-core/src/room";
+import type { GuestRequest, GuestReply, RoomRequest, RoomReply } from "../packages/lunch-core/src/room";
 
 type Room = {
   lunch: Lobby;
   guests: Map<string, Member>;
+  links: Map<string, { client?: string; member?: Member }>;
   cancelled: boolean;
   statuses: Map<string, string>;
   messages: RoomReply["messages"];
@@ -47,7 +48,7 @@ function openRoom(input: Lobby, code: string, client: string): Room {
   if (!host || new Set(members.map(m => m.id)).size !== members.length) throw new Error("Invalid lunch roster.");
   const lunch = createLobby(details(input), host);
   const room: Room = {
-    lunch, guests: new Map(), cancelled: false, statuses: new Map(),
+    lunch, guests: new Map(), links: new Map(), cancelled: false, statuses: new Map(),
     messages: [], endsAt: lunchEnd(lunch), queue: [], picks: new Map(),
   };
   lunch.id = input.id;
@@ -57,20 +58,69 @@ function openRoom(input: Lobby, code: string, client: string): Room {
   return room;
 }
 
-function seats(room: Room, client: string) {
+function seats(room: Room, client?: string) {
   const free = room.lunch.capacity - room.lunch.members.length;
-  const position = room.queue.indexOf(client) + 1;
+  const position = client ? room.queue.indexOf(client) + 1 : 0;
   const offered = position > 0 && position <= free;
   const available = Math.max(0, free - room.queue.length) + Number(offered);
   return { position: position || undefined, offered, reserved: free > 0 && !available, available };
 }
 
+// A Plus One link never reserves a seat or inherits a regular device’s waitlist offer.
+function checkGuestSeat(room: Room) {
+  if (room.lunch.members.length >= room.lunch.capacity) throw new Error("This table is full.");
+  if (!seats(room).available) throw new Error("Seats are reserved for the waitlist.");
+}
+
+function guestRequest(rooms: Map<string, Room>, input: GuestRequest, at: number): GuestReply {
+  const { token, client, op } = input;
+  const room = [...rooms.values()].find(room => room.links.has(token));
+  if (!room) throw new Error("Invite unavailable. Ask for a new link.");
+  if (room.cancelled) throw new Error("This lunch was cancelled.");
+  if (at >= room.endsAt) throw new Error("This lunch has ended.");
+  const link = room.links.get(token)!;
+  const { title, date, time, location, meetingSpot, tableNumber } = room.lunch;
+  const lunch = { title, date, time, location };
+  if (link.client && (link.client !== client || (!link.member && op === "guestJoin"))) {
+    throw new Error("This link has already been used.");
+  }
+  if (op === "guestLeave") {
+    if (!link.client) throw new Error("Join before leaving this lunch.");
+    if (link.member) room.lunch = leaveLobby(room.lunch, link.member.id);
+    delete link.member;
+  } else if (op === "guestJoin" && !link.client) {
+    const name = typeof input.name === "string" ? input.name.trim() : "";
+    if (!name || name.length > 40) throw new Error("Enter a name of up to 40 characters.");
+    if ([...room.links.values()].some(other => other.client === client && other.member)) {
+      throw new Error("You already joined this lunch. Open your original link.");
+    }
+    checkGuestSeat(room);
+    const member = { id: "guest-" + randomBytes(10).toString("hex"), name, avatar: DEMO_USER.avatar };
+    room.lunch = joinLobby(room.lunch, member, room.lunch.inviteCode);
+    link.client = client;
+    link.member = member;
+  }
+  if (link.member) {
+    return { status: "joined", name: link.member.name, lunch: { ...lunch, meetingSpot, tableNumber } };
+  }
+  if (link.client) return { status: "left", lunch };
+  const { reserved, available } = seats(room);
+  return { status: available ? "available" : reserved ? "reserved" : "full", lunch };
+}
+
 // One in-memory store per demo server. Device identifiers never appear in the public roster.
 export function createRooms(now = Date.now) {
   const rooms = new Map<string, Room>();
-  return function request(input: RoomRequest): RoomReply {
+  function request(input: RoomRequest): RoomReply;
+  function request(input: GuestRequest): GuestReply;
+  function request(input: RoomRequest | GuestRequest): RoomReply | GuestReply {
     const { client, op } = input;
     if (typeof client !== "string" || !client.trim()) throw new Error("Choose a demo profile.");
+    if ("token" in input) {
+      if (op !== "guestPreview" && op !== "guestJoin" && op !== "guestLeave") throw new Error("Unknown guest action.");
+      return guestRequest(rooms, input, now());
+    }
+    let guestToken: string | undefined;
     let code = input.code?.trim().toUpperCase() ?? "";
     if (op === "open" && input.lunch) {
       do { code = "LL-R-" + randomBytes(5).toString("hex").toUpperCase(); } while (rooms.has(code));
@@ -91,6 +141,13 @@ export function createRooms(now = Date.now) {
     switch (op) {
       case "open":
       case "get":
+        break;
+      case "guestLink":
+        if (!joined) throw new Error("Join this lunch before inviting a guest.");
+        if (chatEnded) throw new Error("This lunch has ended.");
+        checkGuestSeat(room);
+        guestToken = randomBytes(18).toString("hex");
+        room.links.set(guestToken, {});
         break;
       case "edit": {
         if (!guest || !input.lunch || input.lunch.id !== lunch.id) throw new Error("Only the host can edit this lunch.");
@@ -195,12 +252,13 @@ export function createRooms(now = Date.now) {
     const mutual = picks.filter(id => guest && room.picks.get(id)?.has(guest.id));
     const { position, offered, reserved } = seats(room, client);
     return {
-      position, offered, reserved, picks, mutual,
+      position, offered, reserved, picks, mutual, guestToken,
       lunch: { ...room.lunch, host: local(room.lunch.host), members: room.lunch.members.map(local) },
       cancelled: room.cancelled, statuses, chatEnded: chatEnded || room.cancelled,
       messages: attending ? room.messages.map(m => m.name === guest?.name ? { ...m, name: "You" } : m) : [],
     };
-  };
+  }
+  return request;
 }
 
 function lanOrigin(port?: number) {
@@ -229,7 +287,7 @@ export function roomMiddleware(): Connect.NextHandleFunction {
         chunks.push(chunk);
       }
       const reply = request(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-      res.end(JSON.stringify({ ...reply, origin: lanOrigin(req.socket.localPort) }));
+      res.end(JSON.stringify("status" in reply ? reply : { ...reply, origin: lanOrigin(req.socket.localPort) }));
     } catch (error) {
       res.statusCode = 400;
       const message = error instanceof Error && error.constructor === Error ? error.message : "Invalid room request.";

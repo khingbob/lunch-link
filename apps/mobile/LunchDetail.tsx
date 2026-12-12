@@ -7,7 +7,7 @@ import {
 } from "@lunchlink/core";
 import { LunchDNA } from "./LunchDNA";
 import { Chat } from "./Chat";
-import { InviteQR } from "./InviteQR";
+import { InviteQR, PlusOne } from "./InviteQR";
 import { arrivals, canRelease, type Rooms } from "../../packages/lunch-core/src/useRooms";
 import { BringFriend } from "./BringFriend";
 import { TableMap } from "./TableMap";
@@ -137,6 +137,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
           <Action kind="outline" label={inviting ? "Hide invitations" : "Invite friends"} press={() => setInviting(!inviting)}/>
           {inviting && (
             <View style={s.stack}>
+              <PlusOne key={lunch.id} lunch={lunch} rooms={rooms}/>
               {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
                 <Action label={rooms.error ? "Reconnect QR invite" : "Create QR invite"} kind="outline" press={() => rooms.connect(lunch)}/>}
               <Text selectable style={s.h2}>Invite code · {lunch.inviteCode}</Text>

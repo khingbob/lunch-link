@@ -53,3 +53,23 @@ function InviteLink({ url }: { url: string }) {
     </div>
   );
 }
+
+import type { Lobby } from "./model";
+import type { Rooms } from "../packages/lunch-core/src/useRooms";
+import { lunchEnd } from "../packages/lunch-core/src/chat";
+
+export function PlusOne({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (lunch.members.length >= lunch.capacity || lunch.reserved || Date.now() >= lunchEnd(lunch)) return null;
+  return <details className="group-names plus-one">
+    <summary>Plus One · Invite without signup</summary>
+    <p className="lunch-note">One guest can use this link. Their seat is taken only when they join.</p>
+    {link ? <InviteLink key={link} url={link}/> :
+      <button className="button secondary full-width" disabled={busy} onClick={async () => {
+        setBusy(true);
+        try { setLink(await rooms.guestLink(lunch) ?? ""); }
+        finally { setBusy(false); }
+      }}>{busy ? "Creating…" : "Create guest link"}</button>}
+  </details>;
+}

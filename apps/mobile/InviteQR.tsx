@@ -41,3 +41,25 @@ export function InviteQR({ url }: { url: string }) {
     </View>
   );
 }
+
+import type { Lobby } from "@lunchlink/core";
+import type { Rooms } from "../../packages/lunch-core/src/useRooms";
+import { lunchEnd } from "../../packages/lunch-core/src/chat";
+
+export function PlusOne({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
+  const [link, setLink] = useState("");
+  if (lunch.members.length >= lunch.capacity || lunch.reserved || Date.now() >= lunchEnd(lunch)) return null;
+  return <View style={s.stack}>
+    <Action label="Plus One · Invite without signup" kind="outline" press={async () => {
+      const url = link || await rooms.guestLink(lunch);
+      if (!url) return;
+      setLink(url);
+      try { await Share.share({ message: url }); }
+      catch { Alert.alert("Press and hold the guest link to copy it."); }
+    }}/>
+    {!!link && <>
+      <Text style={s.note}>One guest can use this link. Their seat is taken only when they join.</Text>
+      <Text selectable style={s.text}>{link}</Text>
+    </>}
+  </View>;
+}

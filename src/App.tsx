@@ -5,7 +5,7 @@ import { LunchDNA } from "./LunchDNA";
 import { Recap } from "./Recap";
 import { Chat } from "./Chat";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
-import { InviteQR } from "./InviteQR";
+import { InviteQR, PlusOne } from "./InviteQR";
 import { arrivals, canRelease, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
 import { Roulette } from "./Roulette";
 import {
@@ -1693,6 +1693,7 @@ export default function App() {
                         setReturnToInvite(true);
                         setModal("friends");
                       }} />
+                    <PlusOne key={selected.id} lunch={selected} rooms={rooms}/>
                     {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
                       <button className="button secondary full-width" onClick={() => rooms.connect(selected)}>
                         {rooms.error ? "Reconnect QR invite" : "Create QR invite"}

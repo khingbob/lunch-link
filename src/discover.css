@@ -285,3 +285,5 @@
 .dialog .blind-choice { display:flex; align-items:center; gap:12px; font-size:15px; color:var(--green-dark); cursor:pointer; }
 .blind-choice input { height:20px; width:20px; accent-color:var(--green); }
 .blind-choice small { display:block; font-size:13px; font-weight:400; margin-top:3px; }
+
+.plus-one[open] ~ section, .plus-one[open] ~ .invite-box, .plus-one[open] + button { display: none; }

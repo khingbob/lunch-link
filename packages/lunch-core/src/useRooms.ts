@@ -137,6 +137,12 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       const room = shared(lunch) ? lunch : (await connect(lunch))?.lunch;
       if (room) return run({ ...action, code: room.inviteCode });
     }
+    async function guestLink(lunch: Lobby) {
+      const result = await act(lunch, { op: "guestLink" });
+      if (!result?.guestToken) return;
+      const host = isLocalInvite(base) && result.origin ? result.origin : base;
+      return host + "/?guest=" + result.guestToken;
+    }
     async function book(next: Demo) {
       // Existing local booking rules validate the entire selection before requesting shared seats.
       for (const lunch of next.lobbies.filter(shared)) {
@@ -165,6 +171,6 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
       return true;
     }
-    return { replies, offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
+    return { guestLink, replies, offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
   };
 }
