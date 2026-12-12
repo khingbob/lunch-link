@@ -3,8 +3,9 @@ import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import type { Connect } from "vite";
 import {
-  createLobby, DEMO_USER, joinLobby, leaveLobby, timeEnd, type Lobby, type Member,
+  createLobby, DEMO_USER, joinLobby, leaveLobby, type Lobby, type Member,
 } from "../packages/lunch-core/src/lunch";
+import { lunchEnd } from "../packages/lunch-core/src/chat";
 import type { RoomRequest, RoomReply } from "../packages/lunch-core/src/room";
 
 type Room = {
@@ -26,14 +27,6 @@ function addGuest(room: Room, client: string) {
   const guest = { id: "guest-" + randomBytes(10).toString("hex"), name: "Alex " + (room.guests.size + 1), avatar: DEMO_USER.avatar };
   room.guests.set(client, guest);
   return guest;
-}
-
-// All Mensa slots are at midday, safely outside the DST transition hour.
-const munichHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" });
-function lunchEnd(lunch: Lobby) {
-  const utcNoon = Date.parse(lunch.date + "T12:00Z");
-  const offset = Number(munichHour.format(utcNoon)) - 12;
-  return Date.parse(lunch.date + "T" + timeEnd(lunch.time) + "Z") - offset * 3_600_000;
 }
 
 function openRoom(input: Lobby, code: string, client: string): Room {
