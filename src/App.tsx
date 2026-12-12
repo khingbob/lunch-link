@@ -1,3 +1,4 @@
+import { Recap } from "./Recap";
 import { Chat } from "./Chat";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
 import { InviteQR } from "./InviteQR";
@@ -2044,6 +2045,7 @@ export default function App() {
                     Tables hosted
                   </span>
                 </div>
+                <Recap state={state}/>
                 <p className="muted-note">
                   This profile is a demo. Enrollment is not verified. Shared lunches sync through the demo server. Preferences and feedback stay on this device.
                 </p>

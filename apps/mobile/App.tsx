@@ -1,3 +1,4 @@
+import { Recap } from "./Recap";
 import { Roulette } from "./Roulette";
 import Constants from "expo-constants";
 import { makeUseRooms, shared } from "../../packages/lunch-core/src/useRooms";
@@ -346,6 +347,7 @@ function LunchLink() {
             <Action kind="outline" label="Edit Mensa & preferences" press={() => setForm("preferences")}/>
             <Action kind="outline" label={again ? "Hide private choices" : "Lunch again?"} press={() => setAgain(!again)}/>
             {again && <LunchAgain rooms={rooms} state={state} onChange={setState}/>}
+            <Recap state={state}/>
             <Text style={s.h2}>Past lunch mates</Text>
             {mates.map(mate => {
               const friend = friends.includes(mate.id);
