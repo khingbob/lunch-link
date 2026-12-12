@@ -1,3 +1,6 @@
+import { invitationLunch, type FriendInvite } from "./invitations";
+import { seriesDates } from "./series";
+import { restoreHours, type WeeklyHours } from "./schedule";
 import {
   assignDemoTables, dateKey, DEMO_USER, fitsWindow, hasOverlap, initialState, LUNCH_ENDS, LUNCH_TIMES, restoreState,
   type Category, type Lobby, type TimeWindow,
@@ -29,7 +32,7 @@ const futureTables: { title: string; category: Category; description: string }[]
 ];
 
 export function restoreDemo(raw: string | null) {
-  const state = restoreState(raw);
+  const state = restoreState(raw) as ReturnType<typeof restoreState> & { weeklyHours?: WeeklyHours; invitations?: FriendInvite[] };
   const today = dateKey();
   // Keep dated examples while they are relevant, including saved and attended lunches.
   state.lobbies = state.lobbies.filter((lobby) =>
@@ -54,7 +57,26 @@ export function restoreDemo(raw: string | null) {
       });
     }
   }
-  return { ...state, lobbies: assignDemoTables(state.lobbies) };
+  const previous = state.lobbies.find(({ id }) => id === "demo-past-1");
+  if (previous && previous.members.length < previous.capacity && !previous.members.some(m => m.id === "lina")) {
+    previous.members.push({ id: "lina", name: "Lina", avatar: 0 });
+    previous.description = "A previous fictional lunch with Sophie, Daniel and Lina.";
+  }
+  const invitations = Array.isArray(state.invitations) ? state.invitations.filter(invite =>
+    invite && ["pending", "accepted", "declined"].includes(invite.status) &&
+    state.friends.includes(invite.friendId) && invitationLunch(state.lobbies, invite.lunchId)
+  ) : [];
+  const sample = state.lobbies.find(({ id }) => id === "lunch-2");
+  if (sample && !sample.series && sample.date >= today) {
+    sample.series = { id: sample.id, frequency: "weekly" };
+    for (const date of seriesDates(sample.date, "weekly").slice(1)) {
+      state.lobbies.push({
+        ...sample, date, id: `weekly-${date}`, inviteCode: `LL-WEEK-${date}`,
+        members: fixtures[1].members,
+      });
+    }
+  }
+  return { ...state, invitations, weeklyHours: restoreHours(state.weeklyHours), lobbies: assignDemoTables(state.lobbies) };
 }
 
 export function suggestedStart(lobbies: Lobby[], date: string, availability: TimeWindow | null) {

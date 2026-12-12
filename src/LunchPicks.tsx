@@ -88,7 +88,7 @@ export function LunchPicks({ plans, matches, alternative, onAdjust, onOpen, onSi
           </>
         ) : alternative ? (
           <>
-            <p className="pick-label">Closest opening · Today</p>
+            <p className="pick-label">Closest opening · {friendlyDate(alternative.date)}</p>
             <h2>{alternative.title}</h2>
             <p className="pick-reason">Outside your current break. Change your time to see this lunch.</p>
             <button className="button" onClick={() => onAdjust(alternative)}>

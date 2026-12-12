@@ -29,7 +29,8 @@ export function InviteFriends({ lunch, friends, lobbies, invites, onInvite, onOp
           const status = invite ? labels[invite.status] : inviteBlock(lobbies, lunch, friend);
           return (
             <li key={friend.id}>
-              <img src={`/avatar-${friend.avatar}.jpg`} alt="" className="avatar small" />
+              {friend.avatar ? <img src={`/avatar-${friend.avatar}.jpg`} alt="" className="avatar small" /> :
+                <span className="avatar avatar-fallback small">{friend.name[0]}</span>}
               {friend.name}
               {status ? <span role="status">{status}</span> : (
                 <button type="button" className="button secondary" onClick={() => onInvite(friend.id)}

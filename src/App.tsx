@@ -59,13 +59,11 @@ import {
   STORAGE_KEY,
   assertNoOverlap,
   assertTableFree,
-  createLobby,
   dateKey,
   fitsWindow,
   friendlyDate,
   getPastLunchMates,
   hasOverlap,
-  joinLobby,
   leaveLobby,
   nearestOpening,
   occupiedTables,
@@ -75,7 +73,6 @@ import {
   timeEnd,
   updateLobby,
   validWindow,
-  type AppState,
   type Category,
   type Lobby,
   type Member,
@@ -86,6 +83,12 @@ import {
 import { LanguageOptions, PreferenceForm } from "./PreferenceForm";
 import { LunchPicks, Meetup, TableSign } from "./LunchPicks";
 import { TableExplorer, TableLocator, TablePicker, type TableChoice } from "./TableMap";
+
+import { createSeries, joinSeries, seriesDates, seriesFrom, type Frequency } from "./series";
+import { cadence, FrequencyPicker, HoursEditor, SeriesSummary } from "./ScheduleControls";
+import { hoursFor, type WeeklyHours } from "./schedule";
+import { FriendInbox, InviteFriends } from "./FriendInvites";
+import { respondInvite, sendInvite, type FriendInvite } from "./invitations";
 
 type Match = ReturnType<typeof recommendLunches>[number];
 
@@ -100,6 +103,7 @@ type Modal =
   | "feedback"
   | "notifications"
   | "profile"
+  | "hours"
   | "friends"
   | "cancel"
   | "leave"
@@ -136,7 +140,7 @@ function Avatar({
   small?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  return failed ? (
+  return failed || !member.avatar ? (
     <span className={`avatar avatar-fallback ${small ? "small" : ""}`}>
       {member.name.slice(0, 1)}
     </span>
@@ -237,10 +241,10 @@ function LobbyCard({
         {lobby.title}
       </button>
       <p className="card-description">{lobby.description}</p>
-      {lobby.date !== dateKey() && (
+      {(lobby.date !== dateKey() || lobby.series) && (
         <span className="card-day">
           <CalendarDays size={12} />
-          {friendlyDate(lobby.date)}
+          {friendlyDate(lobby.date)}{lobby.series && ` · ${cadence[lobby.series.frequency]}`}
         </span>
       )}
       <div className="card-meta">
@@ -333,6 +337,7 @@ function LunchForm({
   initialTable,
   initialTopic,
   availability = null,
+  weeklyHours = {},
   defaultLanguage,
   onSubmit,
 }: {
@@ -342,17 +347,23 @@ function LunchForm({
   initialTable?: TableChoice;
   initialTopic?: Category;
   availability?: TimeWindow | null;
+  weeklyHours?: WeeklyHours;
   defaultLanguage?: string;
-  onSubmit: (input: NewLobby) => void;
+  onSubmit: (input: NewLobby, frequency: Frequency) => void;
 }) {
   const [capacity, setCapacity] = useState(lunch?.capacity ?? 6);
   const [visibility, setVisibility] = useState(lunch?.visibility ?? "public");
   const [error, setError] = useState("");
   const [languages, setLanguages] = useState(lunch?.languages ?? [defaultLanguage ?? "English"]);
   const [date, setDate] = useState(lunch?.date ?? initialTable?.date ?? initialDate);
-  const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, availability) ?? "");
+  const [frequency, setFrequency] = useState<Frequency>("once");
+  const dates = seriesDates(date, frequency);
+  const windowFor = (day: string) => availability?.date === day ? availability : hoursFor(day, weeklyHours);
+  const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "");
   const [choice, setChoice] = useState(lunch?.tableNumber ?? initialTable?.tableNumber);
-  const occupied = occupiedTables(lobbies, { date, time: start, id: lunch?.id });
+  const occupied = new Set(dates.flatMap(day =>
+    [...occupiedTables(lobbies, { date: day, time: start, id: lunch?.id })],
+  ));
   const tableNumber = choice && !occupied.has(choice) ? choice : undefined;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -370,7 +381,7 @@ function LunchForm({
         capacity,
         visibility,
       };
-      onSubmit(input);
+      onSubmit(input, frequency);
     } catch (issue) {
       setError((issue as Error).message);
     }
@@ -422,7 +433,7 @@ function LunchForm({
             onChange={(event) => {
               const nextDate = event.target.value;
               setDate(nextDate);
-              if (!lunch) setStart(suggestedStart(lobbies, nextDate, availability) ?? "");
+              if (!lunch) setStart(suggestedStart(lobbies, nextDate, windowFor(nextDate)) ?? "");
             }}
             required
           />
@@ -440,6 +451,11 @@ function LunchForm({
         </label>
       </div>
       {!start && <p className="muted-note">Your bookings fill this window. Pick another time or date.</p>}
+      {!lunch && <FrequencyPicker value={frequency} onChange={(value) => {
+        setFrequency(value);
+        setError("");
+      }} dates={dates} />}
+      {lunch?.series && <p className="muted-note">Changes apply to this date only.</p>}
       <TablePicker selected={tableNumber} occupied={occupied} onSelect={(number) => {
         setChoice(number);
         setError("");
@@ -523,7 +539,7 @@ function LunchForm({
 }
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => {
+  const [state, setState] = useState<ReturnType<typeof restoreDemo>>(() => {
     try {
       return restoreDemo(localStorage.getItem(STORAGE_KEY));
     } catch {
@@ -559,7 +575,15 @@ export default function App() {
   const boardRef = useRef<HTMLElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const today = dateKey();
-  const availability = state.availability?.date === today ? state.availability : null;
+  const [otherWindow, setOtherWindow] = useState<TimeWindow | null>(null);
+  const customWindow = day === today ? state.availability : otherWindow;
+  const weeklyWindow = hoursFor(day, state.weeklyHours);
+  const availability = customWindow?.date === day ? customWindow : weeklyWindow;
+  useEffect(() => {
+    setStartTime(availability?.start ?? "11:00");
+    setFinishBy(availability?.end ?? "14:00");
+    setWindowError("");
+  }, [day, availability?.start, availability?.end]);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
   const myLunches = state.lobbies.filter((lobby) =>
     lobby.members.some((member) => member.id === state.user?.id),
@@ -575,7 +599,7 @@ export default function App() {
   const friends = pastMates.filter(({ id }) => state.friends.includes(id));
   const otherPastMates = pastMates.filter(({ id }) => !state.friends.includes(id));
   const isFiltered = Boolean(query.trim()) || (
-    view === "discover" && (seatsOnly || category !== "All lunches" || (availability !== null && day === today))
+    view === "discover" && (seatsOnly || category !== "All lunches" || availability !== null)
   );
 
   useEffect(() => {
@@ -652,17 +676,46 @@ export default function App() {
     if (!pastMates.some((member) => member.id === id)) return;
     setState((current) => ({
       ...current,
+      invitations: current.invitations.filter(invite => invite.friendId !== id),
       friends: current.friends.includes(id)
         ? current.friends.filter((friendId) => friendId !== id)
         : [...current.friends, id],
     }));
   }
-  function matchToday(event: FormEvent<HTMLFormElement>) {
+  function inviteFriend(friendId: string) {
+    const friend = friends.find(friend => friend.id === friendId);
+    if (!selected || !friend) return;
+    try {
+      const invitations = sendInvite(state.lobbies, state.invitations, selected, friend);
+      setState({ ...state, invitations });
+      toast.success(`Invitation added to ${friend.name}’s demo inbox.`);
+    } catch (issue) {
+      toast.error((issue as Error).message);
+    }
+  }
+  function answerInvite(invite: FriendInvite, accept: boolean) {
+    const friend = friends.find(friend => friend.id === invite.friendId);
+    if (!friend) return;
+    try {
+      setState({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept) });
+      toast.success(`${friend.name} ${accept ? "joined the table" : "declined the invitation"}.`);
+    } catch (issue) {
+      toast.error((issue as Error).message);
+    }
+  }
+  function saveHours(weeklyHours: WeeklyHours) {
+    setState(current => ({ ...current, weeklyHours, availability: null }));
+    setOtherWindow(null);
+    setModal(null);
+    setTimePickerOpen(false);
+    toast.success("Weekly hours saved.");
+  }
+  function matchDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     applyWindow(startTime, finishBy);
   }
   function applyWindow(start: string, end: string) {
-    const lunchWindow = { start, end, date: today };
+    const lunchWindow = { start, end, date: day };
     if (!validWindow(lunchWindow)) {
       setWindowError("Choose a window that leaves at least 45 minutes for lunch.");
       return;
@@ -670,15 +723,17 @@ export default function App() {
     setWindowError("");
     setStartTime(start);
     setFinishBy(end);
-    setDay(today);
     setSort("recommended");
-    setState((current) => ({ ...current, availability: lunchWindow }));
+    if (day === today) setState((current) => ({ ...current, availability: lunchWindow }));
+    else setOtherWindow(lunchWindow);
   }
   function resetTimeWindow() {
     setStartTime("11:00");
     setFinishBy("14:00");
     setWindowError("");
-    setState((current) => ({ ...current, availability: null }));
+    const allDay = weeklyWindow ? { date: day, start: "11:00", end: "14:00" } : null;
+    if (day === today) setState((current) => ({ ...current, availability: allDay }));
+    else setOtherWindow(allDay);
   }
   function clearDiscoveryFilters() {
     setQuery("");
@@ -686,41 +741,35 @@ export default function App() {
     setCategory("All lunches");
     resetTimeWindow();
   }
-  function join(lobby: Lobby, code?: string) {
+  function join(lobby: Lobby, code?: string, regular = false) {
     if (!state.user || lobby.date < today) return;
     try {
-      const joined = joinLobby(lobby, state.user, code);
-      assertNoOverlap(state.lobbies, lobby, [state.user.id]);
-      setState((current) => ({
-        ...current,
-        lobbies: current.lobbies.map((item) =>
-          item.id === lobby.id ? joined : item,
-        ),
-      }));
+      const lobbies = joinSeries(state.lobbies, lobby, state.user, regular, code);
+      setState({ ...state, lobbies });
       setSelectedId(lobby.id);
       setModal("detail");
-      toast.success("You're at the table!", {
+      toast.success(regular ? "You’re in for the series!" : "You're at the table!", {
         description: `${friendlyDate(lobby.date)}, ${lobby.time} · Table ${lobby.tableNumber}, Mensa Garching.`,
       });
     } catch (issue) {
       toast.error((issue as Error).message);
     }
   }
-  function submitLunch(input: NewLobby, original?: Lobby) {
+  function submitLunch(input: NewLobby, frequency: Frequency, original?: Lobby) {
     if (!state.user) return;
-    const lunch = original
-      ? updateLobby(original, input, state.user)
-      : createLobby(input, state.user);
-    assertTableFree(state.lobbies, lunch);
-    const scheduleChanged =
-      !original || original.date !== lunch.date || original.time !== lunch.time;
-    if (scheduleChanged)
-      assertNoOverlap(state.lobbies, lunch, lunch.members.map(({ id }) => id));
+    const created = original ? [updateLobby(original, input, state.user)] :
+      createSeries(state.lobbies, input, state.user, frequency);
+    const lunch = created[0];
+    if (original) {
+      assertTableFree(state.lobbies, lunch);
+      if (original.date !== lunch.date || original.time !== lunch.time)
+        assertNoOverlap(state.lobbies, lunch, lunch.members.map(({ id }) => id));
+    }
     setState((current) => ({
       ...current,
       lobbies: original
         ? current.lobbies.map((item) => item.id === lunch.id ? lunch : item)
-        : [lunch, ...current.lobbies],
+        : [...created, ...current.lobbies],
     }));
     setSelectedId(lunch.id);
     setModal("detail");
@@ -729,7 +778,7 @@ export default function App() {
     setCategory("All lunches");
     setQuery("");
     setSeatsOnly(false);
-    toast.success(original ? "Lunch updated." : "Your table is open.");
+    toast.success(original ? "Lunch updated." : created.length > 1 ? `Created ${created.length} lunches.` : "Your table is open.");
   }
   function save(id: string) {
     setState((current) => ({
@@ -739,22 +788,19 @@ export default function App() {
         : [...current.saved, id],
     }));
   }
-  function leave(lobby: Lobby) {
-    try {
-      const updated = leaveLobby(lobby, state.user!.id);
-      setState((current) => ({
-        ...current,
-        lobbies: current.lobbies.map((item) =>
-          item.id === lobby.id ? updated : item,
-        ),
-      }));
-      setModal(null);
-      toast("You left this lunch.", {
-        description: "Your seat is available for someone new.",
-      });
-    } catch (issue) {
-      toast.error((issue as Error).message);
-    }
+  function endBookings(lunches: Lobby[], cancel: boolean) {
+    if (!state.user) return;
+    const ids = new Set(lunches.map(lunch => lunch.id));
+    const userId = state.user.id;
+    const lobbies = cancel ? state.lobbies.filter(lunch => !ids.has(lunch.id)) :
+      state.lobbies.map(lunch => ids.has(lunch.id) ? leaveLobby(lunch, userId) : lunch);
+    setState({
+      ...state, lobbies,
+      saved: cancel ? state.saved.filter(id => !ids.has(id)) : state.saved,
+      invitations: state.invitations.filter(invite => !ids.has(invite.lunchId)),
+    });
+    setModal(null);
+    toast(`${cancel ? "Cancelled" : "Left"} ${ids.size} ${ids.size === 1 ? "lunch" : "lunches"}.`);
   }
   async function copyInvite(lobby: Lobby) {
     try {
@@ -863,7 +909,7 @@ export default function App() {
       (lobby) =>
         lobby.date === day &&
         (category === "All lunches" || lobby.category === category) &&
-        (!availability || day !== today || fitsWindow(lobby, availability)) &&
+        (!availability || fitsWindow(lobby, availability)) &&
         (!seatsOnly || lobby.members.length < lobby.capacity),
     );
   }
@@ -904,10 +950,10 @@ export default function App() {
   const plans = upcoming.filter((lobby) =>
     lobby.date === day && matchesSearch(lobby) &&
     (category === "All lunches" || lobby.category === category) &&
-    (!availability || day !== today || fitsWindow(lobby, availability)),
+    (!availability || fitsWindow(lobby, availability)),
   );
   const onlyPlans = view === "discover" && !visibleLobbies.length && plans.length > 0;
-  const alternative = view === "discover" && day === today && availability && !visibleLobbies.length && !onlyPlans
+  const alternative = view === "discover" && availability && !visibleLobbies.length && !onlyPlans
     ? nearestOpening(matches.map(({ lobby }) => lobby).filter((lobby) =>
         (category === "All lunches" || lobby.category === category) && matchesSearch(lobby),
       ), availability)
@@ -938,6 +984,8 @@ export default function App() {
   const isJoined = selected?.members.some(
     (member) => member.id === state.user?.id,
   );
+  const remaining = selected ? seriesFrom(state.lobbies, selected) : [];
+  const bookedDates = remaining.filter(lunch => lunch.members.some(m => m.id === state.user?.id));
   const isHost = selected?.host.id === state.user?.id;
   const isPast = Boolean(selected && selected.date < today);
   const conflict = selected && !isJoined && hasOverlap(state.lobbies, selected, [DEMO_USER.id]);
@@ -963,6 +1011,7 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    hours: "Weekly lunch hours",
     cancel: "Cancel this lunch?",
     leave: "Leave this lunch?",
     report: "Keep our tables welcoming.",
@@ -979,6 +1028,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
+    hours: "We’ll use these times to find lunches and suggest start times when you host.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
     cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
     leave: "Your seat will become available again.",
@@ -998,7 +1048,7 @@ export default function App() {
             lobbies={state.lobbies}
             userId={state.user?.id ?? DEMO_USER.id}
             friends={state.friends}
-            availability={availability}
+            availability={state.availability ?? hoursFor(today, state.weeklyHours)}
             onSave={enterDemo}
             onBack={() => {
               setRegistering(false);
@@ -1417,15 +1467,18 @@ export default function App() {
                       </label>
                     </div>
                   )}
-                  {view === "discover" && day === today && !choosingDate && (
+                  {view === "discover" && !choosingDate && (
                     <div className="today-availability">
                       <Clock3 size={16} aria-hidden="true" />
                       <span>
-                        <strong>Lunch today</strong>
-                        {availability && day === today ? (
-                          <small role="status">Showing lunches that fit {availability.start}–{availability.end} today</small>
+                        <strong>Lunch {day === today ? "today" : friendlyDate(day)}</strong>
+                        {availability ? (
+                          <small role="status">{availability === weeklyWindow ? "Weekly break" : "Showing lunches that fit"} {availability.start}–{availability.end}</small>
                         ) : <small>Find a table that fits your break.</small>}
                       </span>
+                      <button className="text-button weekly-link" onClick={() => setModal("hours")}>
+                        <CalendarDays size={15} /> Weekly hours
+                      </button>
                       <button
                         type="button"
                         className="button secondary"
@@ -1438,8 +1491,8 @@ export default function App() {
                       </button>
                     </div>
                   )}
-                  {timePickerOpen && view === "discover" && day === today && !choosingDate && (
-                    <form id="lunch-time-picker" className="advanced-filters lunch-window" onSubmit={matchToday}>
+                  {timePickerOpen && view === "discover" && !choosingDate && (
+                    <form id="lunch-time-picker" className="advanced-filters lunch-window" onSubmit={matchDay}>
                       <label>
                         From
                         <select
@@ -1468,14 +1521,20 @@ export default function App() {
                           ))}
                         </select>
                       </label>
-                      <button className="button primary" type="submit">Match today</button>
+                      <button className="button primary" type="submit">{day === today ? "Match today" : "Match this day"}</button>
                       <button
                         className="text-button"
                         type="button"
                         onClick={resetTimeWindow}
                       >
-                        Reset
+                        {weeklyWindow ? "All times" : "Reset"}
                       </button>
+                      {weeklyWindow && availability !== weeklyWindow && (
+                        <button className="text-button" type="button" onClick={() => {
+                          if (day === today) setState({ ...state, availability: null });
+                          else setOtherWindow(null);
+                        }}>Use weekly hours</button>
+                      )}
                       {windowError && <p className="form-error" role="alert">{windowError}</p>}
                     </form>
                   )}
@@ -1827,9 +1886,10 @@ export default function App() {
                 initialTable={initialTable}
                 initialDate={view === "discover" ? day : today}
                 initialTopic={view === "discover" && category !== "All lunches" ? category : state.preferences?.topics[0]}
-                availability={availability}
+                availability={view === "discover" ? availability : state.availability}
+                weeklyHours={state.weeklyHours}
                 defaultLanguage={state.preferences?.languages[0]}
-                onSubmit={(input) => submitLunch(input)}
+                onSubmit={submitLunch}
               />
             )}
             {modal === "edit" && selected && isHost && !isPast && (
@@ -1837,12 +1897,26 @@ export default function App() {
                 key={selected.id}
                 lunch={selected}
                 lobbies={state.lobbies}
-                onSubmit={(input) => submitLunch(input, selected)}
+                onSubmit={(input, frequency) => submitLunch(input, frequency, selected)}
               />
             )}
             {modal === "detail" && selected && (
               <div className="lobby-detail">
                 <TableLocator key={selected.id} lunch={selected} />
+                {!isPast && selected.series && (
+                  <>
+                    <SeriesSummary lunches={remaining} />
+                    {!isHost && remaining.length > 1 && bookedDates.length < remaining.length && (
+                      <button
+                        className="button secondary full-width series-join"
+                        disabled={!!conflict || (!isJoined && selected.members.length >= selected.capacity)}
+                        onClick={() => join(selected, inviteCode, true)}
+                      >
+                        <CalendarDays size={16} /> {isJoined ? `Join remaining dates (${remaining.length - bookedDates.length})` : `Join all ${remaining.length} dates`}
+                      </button>
+                    )}
+                  </>
+                )}
                 {isJoined && !isPast && (
                   <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
                 )}
@@ -1953,6 +2027,10 @@ export default function App() {
                   </section>
                 )}
                 {isJoined && !isPast && (
+                  <InviteFriends lunch={selected} friends={friends} lobbies={state.lobbies}
+                    invites={state.invitations} onInvite={inviteFriend} onOpenFriends={() => setModal("friends")} />
+                )}
+                {isJoined && !isPast && (
                   <div className="invite-box">
                     <label htmlFor="share-code">
                       {selected.visibility === "private"
@@ -2011,7 +2089,7 @@ export default function App() {
                         "This table is full"
                       ) : (
                         <>
-                          Join table {selected.tableNumber}
+                          {remaining.length > 1 ? "Join this date only" : `Join table ${selected.tableNumber}`}
                           <ArrowRight size={17} />
                         </>
                       )}
@@ -2254,8 +2332,11 @@ export default function App() {
                 </p>
               </div>
             )}
+            {modal === "hours" && <HoursEditor hours={state.weeklyHours} onSave={saveHours} />}
             {modal === "friends" && (
               <div>
+                <FriendInbox friends={friends} lobbies={state.lobbies} invites={state.invitations}
+                  onRespond={answerInvite} />
                 <section className="detail-members">
                   <h3>Your friends</h3>
                   {friends.length ? (
@@ -2310,6 +2391,9 @@ export default function App() {
                 >
                   Edit preferences
                 </button>
+                <button className="button secondary full-width" onClick={() => setModal("hours")}>
+                  <CalendarDays size={16} /> Weekly hours
+                </button>
                 <button
                   className="button secondary full-width"
                   onClick={() => {
@@ -2323,49 +2407,25 @@ export default function App() {
                 </button>
               </div>
             )}
-            {modal === "leave" && selected && isJoined && !isHost && !isPast && (
-              <div className="cancel-content">
-                <p>Leaving <strong>{selected.title}</strong> frees your seat.</p>
-                <div className="about-footer">
-                  <button className="button secondary" onClick={() => setModal("detail")}>
-                    Keep my seat
-                  </button>
-                  <button className="button danger" onClick={() => leave(selected)}>
-                    Yes, leave lunch
-                  </button>
-                </div>
-              </div>
-            )}
-            {modal === "cancel" && selected && isHost && !isPast && (
+            {(modal === "leave" || modal === "cancel") && selected && isJoined && !isPast && (
               <div className="cancel-content">
                 <p>
-                  Cancel <strong>{selected.title}</strong>? This removes the
-                  lobby and frees everyone's lunch break. This can't be undone.
+                  <strong>{selected.title}</strong> · {friendlyDate(selected.date)}, {selected.time}.
+                  {isHost ? " Cancelling frees everyone’s seats and can’t be undone." : " Leaving frees your seat."}
                 </p>
-                <div className="about-footer">
-                  <button
-                    className="button secondary"
-                    onClick={() => setModal("detail")}
-                  >
-                    <ArrowLeft size={15} />
-                    Keep the lunch
+                <div className="booking-actions">
+                  <button className="button secondary" onClick={() => setModal("detail")}>
+                    {isHost ? "Keep the lunch" : "Keep my seat"}
                   </button>
-                  <button
-                    className="button danger"
-                    onClick={() => {
-                      setState((current) => ({
-                        ...current,
-                        lobbies: current.lobbies.filter(
-                          (lobby) => lobby.id !== selected.id,
-                        ),
-                        saved: current.saved.filter((id) => id !== selected.id),
-                      }));
-                      setModal(null);
-                      toast("Lunch cancelled. Here is to another time.");
-                    }}
-                  >
-                    Yes, cancel lunch
+                  <button className="button danger" onClick={() => endBookings([selected], !!isHost)}>
+                    {bookedDates.length > 1 ? `${isHost ? "Cancel" : "Leave"} this date only` :
+                      isHost ? "Yes, cancel lunch" : "Yes, leave lunch"}
                   </button>
+                  {bookedDates.length > 1 && (
+                    <button className="button danger" onClick={() => endBookings(bookedDates, !!isHost)}>
+                      {isHost ? "Cancel" : "Leave"} this and later dates ({bookedDates.length})
+                    </button>
+                  )}
                 </div>
               </div>
             )}

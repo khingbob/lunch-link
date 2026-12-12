@@ -516,7 +516,7 @@ export function restoreState(raw: string | null): AppState {
       .map(({ language, languages, category, ...lobby }): Lobby => {
         const fixture = fixtures.find((item) => item.id === lobby.id);
         if (!TABLE_NUMBERS.includes(lobby.tableNumber) && fixture) lobby.tableNumber = fixture.tableNumber;
-        const date = fixture && fixture.id !== PAST_SAMPLE_ID && lobby.date < fixture.date &&
+        const date = fixture && fixture.id !== PAST_SAMPLE_ID && !lobby.series && lobby.date < fixture.date &&
           !lobby.members.some((member) => member.id === DEMO_USER.id)
           ? fixture.date
           : lobby.date;
