@@ -54,45 +54,81 @@
   border-bottom: 2px solid #94a595;
   font-size: 12px;
 }
-.floor-hall {
+.zone-plan {
   display: grid;
-  grid-template-columns: repeat(6,minmax(0,1fr));
-  grid-template-rows: repeat(4,clamp(54px, 14cqw, 99px));
-  padding: 2% 1%;
+  grid-template-areas: "counter counter counter counter" "west court stairs east" "south south south south";
+  grid-template-columns: 1.45fr 1fr .65fr 1.45fr;
+  padding: 6px;
+  gap: 5px;
 }
-.floor-court, .floor-stairs, .floor-exit {
+.floor-court, .floor-stairs, .zone-block, .section-heading {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  margin: 5px;
-  border: 1px solid #b0bfaa;
+  gap: 4px;
   font-size: clamp(10px,2.7cqw,13px);
+  border-radius: 5px;
 }
 .floor-court {
-  grid-area: 2 / 2 / span 2 / span 2;
+  grid-area: court;
+  flex-direction: column;
   background: radial-gradient(#8eb08955 1px, transparent 1px) #dfeeda;
   background-size: 11px 11px;
-  border: 2px solid #94aa90;
   color: #3b683e;
 }
-.floor-stairs, .floor-exit {
+.floor-stairs {
+  grid-area: stairs;
   color: #56685f;
   background: repeating-linear-gradient(#d2dad5 0 1px, #f1f3ef 1px 5px);
-  border-color: #b6c3bc;
+  writing-mode: vertical-rl;
 }
-.floor-stairs {
-  grid-area: 2 / 4 / span 2;
-  background-image: linear-gradient(transparent 25%,#f1f3ef 32% 68%,transparent 75%),repeating-linear-gradient(#d2dad5 0 1px, #f1f3ef 1px 5px);
+.zone-block {
+  border: 1px solid #c5d3c9;
+  background: #fff;
+  padding: 4px 1px;
+  min-height: 44px;
+  flex-wrap: wrap;
+  align-content: center;
 }
-.floor-exit.left { grid-area: 4 / 1; }
-.floor-exit.right { grid-area: 4 / 6; }
+.zone-block:nth-child(3) { grid-area: east; }
+.zone-block:nth-child(4) { grid-area: west; }
+.zone-block:nth-child(5) { grid-area: counter; }
+.zone-block:nth-child(6) { grid-area: south; }
+.zone-block:nth-child(3), .zone-block:nth-child(4) { min-height: 64px; }
+.zone-block:nth-child(3) small, .zone-block:nth-child(4) small { width: 100%; }
+.zone-block i { width: 9px; height: 9px; border-radius: 2px; }
+.zone-block small { font-size: clamp(10px,2.4cqw,12px); }
+.zone-block.active { background: var(--green); color: white; border-color: var(--green); }
+.zone-block:focus-visible { outline-offset: 0; }
 .floor-windows {
   border-top: 4px double #94b5bf;
   background: #e6f2f4;
   color: #526e77;
+  padding: 3px;
+  font-size: 10px;
+}
+.section-heading {
+  justify-content: space-between;
+  margin: 5px 10px;
+  font-size: clamp(11px,3cqw,14px);
+}
+.floor-plan .section-heading select {
+  font-size: 12px;
   padding: 5px;
+  border-radius: 6px;
+  width: 98px;
+  min-height: 38px;
+  border: 1px solid #c5d3c9;
+  background: white;
+  color: var(--green-dark);
+}
+.floor-hall {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  grid-template-rows: repeat(4,clamp(49px,11cqw,77px));
+  border-inline: 5px dashed;
+  margin: 4px 3px 10px;
+  padding-inline: 1%;
 }
 .floor-table {
   display: grid;
@@ -103,11 +139,11 @@
 .floor-table:focus-visible { outline-offset: -2px; }
 .table-top {
   position: relative;
-  width: 72%;
-  max-width: 64px;
+  width: 92%;
+  max-width: 95px;
   padding-block: clamp(4px,1.3cqw,10px);
   border: 1.5px solid #97ada0;
-  border-radius: 6px;
+  border-radius: 3px;
   font-size: clamp(13px,3cqw,18px);
   line-height: 1.15;
   background: #fff;
@@ -121,7 +157,7 @@
   height: clamp(3px,1cqw,6px);
   left: 12%;
   bottom: calc(100% + 3px);
-  box-shadow: clamp(11px,5.3cqw,29px) 0 var(--chair);
+  box-shadow: clamp(12px,6.6cqw,45px) 0 var(--chair);
   background: var(--chair);
   border-radius: 2px;
 }
@@ -181,6 +217,16 @@
   .floor-info h2 { font-size: 26px; }
   .floor-session { padding-top: 12px; margin-top: 12px; }
   .floor-info .button { width: 100%; }
-  .floor-stairs { margin-inline: 1px; }
+  .table-explorer { grid-template-columns: minmax(0,1fr); }
   .floor-legend { font-size: 11px; gap: 12px; }
+}
+
+.map-shortcuts { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; justify-content: space-between; }
+.map-shortcuts .text-button { min-height: 44px; font-size: 12px; }
+.map-shortcuts .floor-legend { gap: 10px; }
+@media (max-width: 460px) {
+  .map-shortcuts .floor-legend { font-size: 10px; gap: 7px; }
+  .map-shortcuts .floor-legend span { gap: 4px; }
+  .map-shortcuts .text-button { font-size: 11px; }
+  .map-shortcuts .floor-legend i { width: 9px; height: 9px; }
 }

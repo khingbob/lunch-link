@@ -85,14 +85,27 @@ export const LUNCH_TIMES = Array.from({ length: 10 }, (_, index) =>
   formatTime(11 * 60 + index * 15),
 );
 export const LUNCH_ENDS = LUNCH_TIMES.map(timeEnd);
-export const TABLE_NUMBERS = Array.from({ length: 16 }, (_, index) => index + 1);
-const SAMPLE_TABLES = [10, 7, 3, 14, 5, 12, 8];
+// Demo sections follow the dining hall landmarks. Colours identify dividers.
+export const TABLE_ZONES = [
+  { name: "Windows", color: "#e9ab30", cue: "yellow", route: "Turn right from the stairs towards the windows." },
+  { name: "Courtyard", color: "#d75288", cue: "pink", route: "Walk around the left side of the courtyard." },
+  { name: "Counters", color: "#3d9b78", cue: "green", route: "Walk straight towards the food counters." },
+  { name: "Far side", color: "#498bc9", cue: "blue", route: "Walk away from the counters to the far windows." },
+].map((zone, index) => ({ ...zone, first: 1 + index * 24, last: (index + 1) * 24 }));
+export const TABLE_NUMBERS = Array.from({ length: TABLE_ZONES.length * 24 }, (_, index) => index + 1);
+const SAMPLE_TABLES = [10, 31, 51, 86, 5, 68, 8];
+
+export function tablePlace(number: number) {
+  const offset = (number - 1) % 24;
+  const zone = TABLE_ZONES[Math.floor((number - 1) / 24)];
+  const row = Math.floor(offset / 6) + 1;
+  const seat = offset % 6 + 1;
+  const directions = `${zone.route} Look for the ${zone.cue} dividers. Face the counters. Row ${row} from the front, table ${seat} from the left.`;
+  return { zone, row, seat, directions };
+}
 
 export function tableZone(number: number): string {
-  if (number <= 6) return "Food counters";
-  if (number <= 8) return "Courtyard";
-  if (number <= 12) return "Window side";
-  return "Far windows";
+  return tablePlace(number).zone.name;
 }
 
 type Slot = Pick<Lobby, "date" | "time"> & { id?: string };

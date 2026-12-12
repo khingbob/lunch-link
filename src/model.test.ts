@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertNoOverlap,
   assertTableFree,
+  tablePlace, TABLE_NUMBERS, TABLE_ZONES,
   occupiedTables,
   createLobby,
   dateKey,
@@ -65,6 +66,14 @@ const input: NewLobby = {
 };
 
 describe("Mensa tables", () => {
+  it("maps 96 meeting points to distinct rows and positions in four sections", () => {
+    expect(TABLE_NUMBERS).toHaveLength(96);
+    expect(TABLE_ZONES).toHaveLength(4);
+    const places = TABLE_NUMBERS.map(tablePlace);
+    expect(new Set(places.map(({ zone, row, seat }) => [zone.name, row, seat].join("-"))).size).toBe(96);
+    expect(places[95]).toMatchObject({ row: 4, seat: 6 });
+    expect(createLobby({ ...input, tableNumber: 96 }, DEMO_USER).tableNumber).toBe(96);
+  });
   it("keeps the host’s table through joining, leaving, editing and restoring", () => {
     const state = initialState();
     const host = createLobby({ ...input, tableNumber: 16 }, DEMO_USER);
@@ -78,7 +87,7 @@ describe("Mensa tables", () => {
       tableNumber: 2, members: joined.members,
     });
   });
-  it.each([0, 17, 1.5])("rejects invalid table %s", (tableNumber) => {
+  it.each([0, 97, 1.5])("rejects invalid table %s", (tableNumber) => {
     expect(() => createLobby({ ...input, tableNumber }, DEMO_USER)).toThrow(/table/i);
   });
   it("blocks overlapping groups including invite-only lunches but allows back-to-back lunches and edits", () => {
@@ -98,7 +107,7 @@ describe("Mensa tables", () => {
     expect(upgraded.lobbies[0].members).toContainEqual(DEMO_USER);
     for (const lunch of upgraded.lobbies) {
       expect(lunch.tableNumber).toBeGreaterThanOrEqual(1);
-      expect(lunch.tableNumber).toBeLessThanOrEqual(16);
+      expect(lunch.tableNumber).toBeLessThanOrEqual(96);
       expect(() => assertTableFree(upgraded.lobbies, lunch)).not.toThrow();
     }
     expect(restoreDemo(JSON.stringify(upgraded))).toEqual(upgraded);
