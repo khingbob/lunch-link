@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Demo } from "@lunchlink/core";
-import { recap } from "../../packages/lunch-core/src/recap";
-import { s } from "./ui";
+import { friendshipGraph, recap } from "../../packages/lunch-core/src/recap";
+import { Action, s } from "./ui";
 
 export function Recap({ state }: { state: Demo }) {
-  const { streak, wrapped } = recap(state);
+  const { streak, wrapped, mates } = recap(state);
+  const [graphOpen, setGraphOpen] = useState(false);
   const [page, setPage] = useState<number | null>(null);
   const slide = page === null ? null : wrapped.slides[page];
   return (
@@ -50,6 +51,50 @@ export function Recap({ state }: { state: Demo }) {
           </View>
         </View>
       ) : <Text style={s.note}>{wrapped.semester} · Your story starts after your first shared lunch this semester.</Text>)}
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: graphOpen }}
+        style={[s.action, r.toggle, r.graphToggle]} onPress={() => setGraphOpen(!graphOpen)}>
+        <Text style={s.actionText}>Friendship graph</Text>
+        <Text style={s.actionText}>{graphOpen ? "−" : "+"}</Text>
+      </Pressable>
+      {graphOpen && <Graph mates={mates} />}
+    </View>
+  );
+}
+
+function Graph({ mates }: Pick<ReturnType<typeof recap>, "mates">) {
+  const [id, select] = useState<string | null>(null);
+  const graph = friendshipGraph(mates, id);
+  if (!graph) return <Text style={s.note}>Your lunch mates will appear here after your first shared lunch.</Text>;
+  const { nodes, title, summary, previous, next, range } = graph;
+  return (
+    <View style={r.graph}>
+      <Text style={s.note}>Choose a lunch mate. Stars mark friends.</Text>
+      <View style={r.circle}>
+        {nodes.map(({ member, x, y, active, angle, lunches }) => (
+          <View key={member.id} style={[r.spoke, {
+            left: 66 + x / 2, top: 103 + y / 2, height: Math.min(lunches + 1, 5),
+            backgroundColor: active ? "#245c4b" : "#c7d9ca", transform: [{ rotate: angle + "rad" }],
+          }]}/>
+        ))}
+        <View style={[r.node, r.self]}><Text maxFontSizeMultiplier={1.3} style={[s.actionText, s.white]}>You</Text></View>
+        {nodes.map(({ member, x, y, active, label, initials, friend }) => (
+          <Pressable key={member.id} accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{ selected: active }} onPress={() => select(member.id)}
+            style={[r.node, { left: 80 + x, top: 80 + y }, active && r.selected]}>
+            <Text maxFontSizeMultiplier={1.3} style={s.actionText}>{initials}</Text>
+            {friend && <Text style={r.star}>★</Text>}
+          </Pressable>
+        ))}
+      </View>
+      <View accessible accessibilityLiveRegion="polite">
+        <Text style={s.actionText}>{title}</Text>
+        <Text style={s.note}>{summary}</Text>
+      </View>
+      {(previous || next) && <View style={s.row}>
+        {previous && <Action label="Back" press={() => select(previous)}/>}
+        <Text style={s.note}>{range}</Text>
+        {next && <Action label="Next" press={() => select(next)}/>}
+      </View>}
     </View>
   );
 }
@@ -60,6 +105,15 @@ const r = StyleSheet.create({
   progress: { flexDirection: "row", height: 3, gap: 6 },
   value: { fontSize: 38, fontWeight: "800", letterSpacing: -1, marginTop: 24 },
   nav: { paddingHorizontal: 16, borderRadius: 24, borderWidth: 1 },
+  graphToggle: { marginTop: 0, backgroundColor: "transparent" },
+  graph: { alignItems: "center", gap: 10 },
+  circle: { width: 208, height: 208 },
+  spoke: { position: "absolute", width: 76 },
+  node: { position: "absolute", width: 48, height: 48, borderRadius: 24, backgroundColor: "#eaf1e9",
+    alignItems: "center", justifyContent: "center" },
+  self: { left: 80, top: 80, backgroundColor: "#245c4b" },
+  selected: { backgroundColor: "#f8dc91", borderWidth: 2, borderColor: "#245c4b" },
+  star: { position: "absolute", top: -5, right: -3, color: "#194b3d", fontSize: 17 },
   weeks: { flexDirection: "row", gap: 6, marginTop: 6 },
   week: { flex: 1, height: 7, borderRadius: 6, backgroundColor: "#e4ede5" },
   active: { backgroundColor: "#245c4b" },

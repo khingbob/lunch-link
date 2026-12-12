@@ -113,3 +113,58 @@
 .recap-nav button:focus-visible {
   outline-color: currentColor;
 }
+.recap-graph-toggle {
+  background: transparent;
+  font-size: 14px;
+}
+.recap-graph {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.recap-graph strong {
+  color: var(--green-dark);
+  font-size: 15px;
+}
+.recap-graph .recap-nav {
+  align-items: center;
+  margin-top: 10px;
+}
+.recap-circle {
+  position: relative;
+  margin: 10px auto;
+  width: 208px;
+  height: 208px;
+}
+.recap-circle button,
+.recap-circle span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+.recap-circle span {
+  top: 80px;
+  left: 80px;
+  color: white;
+  background: var(--green);
+}
+.recap-circle button {
+  color: var(--green-dark);
+  background: var(--mint);
+}
+.recap-circle button[aria-pressed="true"] {
+  background: #f8dc91;
+  border: 2px solid var(--green);
+}
+.recap-circle b {
+  position: absolute;
+  color: var(--green-dark);
+  top: -5px;
+  right: -3px;
+  font-size: 17px;
+  line-height: 1;
+}

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DEMO_USER, restoreDemo, type Lobby, type Member } from "./model";
-import { recap } from "../packages/lunch-core/src/recap";
+import { friendshipGraph, recap } from "../packages/lunch-core/src/recap";
 import { Recap } from "./Recap";
 
 const demo = { ...restoreDemo(null), user: DEMO_USER };
@@ -82,5 +82,42 @@ describe("Lunch Wrapped", () => {
     expect(html).toContain("Lunch Wrapped");
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("Next");
+  });
+});
+
+describe("Friendship graph", () => {
+  it("counts shared lunches across semesters and marks only saved friends", () => {
+    const state = {
+      ...demo, friends: [daniel.id, luca.id],
+      lobbies: [
+        lunch("2026-05-04", daniel, amina), lunch("2026-02-14", daniel, sophie),
+        lunch("2026-05-05", luca), { ...lunch("2026-05-02"), members: [luca, amina] },
+      ],
+    };
+    const { mates } = recap(state, new Date("2026-05-04T11:00Z"));
+    expect(mates.map(m => m.member.id).sort()).toEqual([amina.id, daniel.id, sophie.id].sort());
+    expect(mates[0]).toMatchObject({ member: daniel, friend: true, lunches: 2, latest: "2026-05-04" });
+    expect(mates.filter(m => !m.friend)).toHaveLength(2);
+    expect(friendshipGraph(mates, amina.id)?.selected.member).toBe(amina);
+    expect(friendshipGraph(mates, luca.id)?.selected.member).toBe(daniel);
+  });
+
+  it("keeps all past lunch mates reachable in groups of six, even with repeated names", () => {
+    const guests = Array.from({ length: 14 }, (_, i) => ({ ...sophie, id: "guest-" + i }));
+    const { mates } = at("2026-06-02T12:00Z", lunch("2026-06-01", ...guests));
+    const first = friendshipGraph(mates, null)!;
+    expect(first.nodes).toHaveLength(6);
+    const second = friendshipGraph(mates, first.next)!;
+    const third = friendshipGraph(mates, second.next)!;
+    const shown = [...first.nodes, ...second.nodes, ...third.nodes];
+    expect(new Set(shown.map(m => m.member.id)).size).toBe(14);
+    expect(friendshipGraph(mates, third.previous)?.nodes).toEqual(second.nodes);
+    expect(friendshipGraph([], null)).toBeNull();
+  });
+
+  it("does not render names until expanded", () => {
+    const html = renderToStaticMarkup(createElement(Recap, { state: demo }));
+    expect(html).toContain("Friendship graph");
+    expect(html).not.toContain(sophie.name);
   });
 });

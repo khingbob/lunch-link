@@ -1,5 +1,5 @@
 import type { Demo } from "./bookings";
-import type { Category } from "./lunch";
+import type { Category, Member } from "./lunch";
 import { lunchEnd } from "./chat";
 
 const campusDate = new Intl.DateTimeFormat("sv-SE", {
@@ -63,7 +63,9 @@ function wrappedStory(semester: string, lunches: number, hosted: number, people:
   return { semester, lunches, hosted, people, newPeople, topic, slides };
 }
 
-export function recap({ user, lobbies }: Demo, now = new Date()) {
+type Mate = { member: Member; friend: boolean; lunches: number; latest: string };
+
+export function recap({ user, lobbies, friends }: Demo, now = new Date()) {
   const today = campusDate.format(now);
   const completed = lobbies.filter(lunch =>
     user && lunch.members.some(m => m.id === user.id) &&
@@ -76,7 +78,7 @@ export function recap({ user, lobbies }: Demo, now = new Date()) {
   let lunches = 0;
   let hosted = 0;
   let newPeople = 0;
-  const seen = new Set<string>();
+  const seen = new Map<string, Mate>();
   const firstMeetings = new Set<number>();
   for (const { members, date, host, category } of completed) {
     if (date >= start) {
@@ -87,14 +89,47 @@ export function recap({ user, lobbies }: Demo, now = new Date()) {
     for (const member of members) {
       if (member.id === user?.id) continue;
       if (date >= start) people.add(member.id);
-      if (seen.has(member.id)) continue;
+      const prior = seen.get(member.id);
+      seen.set(member.id, { member, friend: friends.includes(member.id), lunches: (prior?.lunches ?? 0) + 1, latest: date });
+      if (prior) continue;
       if (date >= start) newPeople++;
-      seen.add(member.id);
       firstMeetings.add(week(date));
     }
   }
   return {
+    mates: [...seen.values()].sort((a, b) => Number(b.friend) - Number(a.friend) || b.lunches - a.lunches),
     streak: lunchStreak(firstMeetings, today),
     wrapped: wrappedStory(semester, lunches, hosted, people.size, newPeople, topics),
+  };
+}
+
+// A small circle keeps every tap target reachable on a phone. Each spoke
+// represents lunches with you, never an inferred friendship between two guests.
+export function friendshipGraph(mates: Mate[], selectedId: string | null) {
+  if (!mates.length) return null;
+  const count = 6;
+  const index = Math.max(0, mates.findIndex(m => m.member.id === selectedId));
+  const selected = mates[index];
+  const start = index - index % count;
+  const group = mates.slice(start, start + count);
+  const nodes = group.map((mate, i) => {
+    const angle = 2 * Math.PI * i / group.length - Math.PI / 2;
+    const label = mate.member.name + (mate.friend ? " · Friend" : "");
+    const initials = mate.member.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
+    return {
+      ...mate, angle, label, initials,
+      x: Math.round(76 * Math.cos(angle)), y: Math.round(76 * Math.sin(angle)),
+      active: mate === selected,
+    };
+  });
+  const date = new Date(selected.latest + "T12:00Z").toLocaleDateString("en-GB", {
+    timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric",
+  });
+  const summary = `${selected.lunches} shared ${selected.lunches === 1 ? "lunch" : "lunches"} · Last on ${date}`;
+  return {
+    selected, nodes, summary, title: nodes[index - start].label,
+    previous: mates[start - count]?.member.id ?? null,
+    next: mates[start + count]?.member.id ?? null,
+    range: `${start + 1}–${start + group.length} of ${mates.length}`,
   };
 }
