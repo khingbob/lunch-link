@@ -5,3 +5,4 @@ export * from "./discovery";
 export * from "./invitations";
 export * from "./schedule";
 export * from "./signs";
+export * from "./bookings";

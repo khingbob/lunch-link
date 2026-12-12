@@ -1,480 +1,284 @@
-import { useReducer, useState } from "react";
+import { useEffect, useState } from "react";
+import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, TextInput, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
+import { uuid } from "expo";
 import {
-  Pressable,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import {
-  SafeAreaProvider,
-  SafeAreaView,
-  initialWindowMetrics,
-} from "react-native-safe-area-context";
-import {
-  assertNoOverlap,
-  CATEGORIES,
-  DEMO_USER,
-  dateKey,
-  friendlyDate,
-  initialState,
-  joinLobby,
-  LANGUAGES,
-  leaveLobby,
-  meetingPoint,
-  recommendLunches,
-  timeEnd,
-  type Category,
-  type Language,
-  type Lobby,
-  type Preferences,
-  type TimeWindow,
+  applyHours, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  getPastLunchMates, hoursFor, joinSeries, lunchMeeting, lunchRound, matchReason, recommendLunches,
+  searchLunches, suggestedStart, timeEnd, type Lobby, type TimeWindow,
 } from "@lunchlink/core";
-import { TableMap } from "./TableMap";
+import { HostLunch } from "./HostLunch";
+import { Preferences } from "./Preferences";
+import { LunchDetail } from "./LunchDetail";
+import { Action, attempt, People, s } from "./ui";
+import { useDemo } from "./useDemo";
 
-const TABS = ["Find lunch", "My lunches", "Preferences"] as const;
-const WINDOWS: TimeWindow[] = [
-  { start: "11:00", end: "12:30" },
-  { start: "12:00", end: "13:15" },
-  { start: "12:45", end: "14:00" },
+const tabs = ["For you", "Search", "My lunches", "Profile"] as const;
+type Tab = typeof tabs[number];
+const breaks = [
+  { start: "11:00", end: "12:00" }, { start: "11:45", end: "12:45" },
+  { start: "12:00", end: "13:00" }, { start: "12:30", end: "13:30" },
+  { start: "13:00", end: "14:00" },
 ];
-
-type Tab = (typeof TABS)[number];
-type Match = ReturnType<typeof recommendLunches>[number];
-type DemoSession = {
-  lobbies: Lobby[];
-  preferences: Preferences;
-  availability: TimeWindow | null;
-  message: { text: string; error: boolean } | null;
-};
-type Action =
-  | { type: "topic"; topic: Category }
-  | { type: "language"; language: Language }
-  | { type: "availability"; availability: TimeWindow | null }
-  | { type: "join" | "leave"; id: string };
-
-function startSession(): DemoSession {
-  return {
-    lobbies: initialState().lobbies,
-    preferences: { languages: ["English"], topics: ["Just chatting", "Tech & ideas"] },
-    availability: null,
-    message: null,
-  };
-}
-
-function toggle<Option>(options: Option[], option: Option): Option[] {
-  return options.includes(option)
-    ? options.filter((selected) => selected !== option)
-    : [...options, option];
-}
-
-function updateSession(session: DemoSession, action: Action): DemoSession {
-  switch (action.type) {
-    case "topic":
-      return {
-        ...session,
-        preferences: {
-          ...session.preferences,
-          topics: toggle(session.preferences.topics, action.topic),
-        },
-      };
-    case "language":
-      return {
-        ...session,
-        preferences: {
-          ...session.preferences,
-          languages: toggle(session.preferences.languages, action.language),
-        },
-      };
-    case "availability":
-      return { ...session, availability: action.availability };
-    case "join":
-    case "leave": {
-      const lobby = session.lobbies.find((item) => item.id === action.id);
-      if (!lobby) return session;
-
-      try {
-        if (action.type === "join") assertNoOverlap(session.lobbies, lobby, [DEMO_USER.id]);
-        const updated = action.type === "join"
-          ? joinLobby(lobby, DEMO_USER)
-          : leaveLobby(lobby, DEMO_USER.id);
-        const status = action.type === "join"
-          ? `You joined ${lobby.title} · ${meetingPoint(lobby)}`
-          : `You left ${lobby.title}`;
-        return {
-          ...session,
-          lobbies: session.lobbies.map((item) => item.id === action.id ? updated : item),
-          message: { text: status, error: false },
-        };
-      } catch (error) {
-        return {
-          ...session,
-          message: {
-            text: error instanceof Error ? error.message : "The lunch could not be updated.",
-            error: true,
-          },
-        };
-      }
-    }
-  }
-}
-
-function timeRange(start: string, end: string): string {
-  return `${start}–${end}`;
-}
-
-function Choice({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.choice, selected && styles.choiceSelected, pressed && styles.pressed]}
-    >
-      <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function LunchCard({
-  lobby,
-  match,
-  onPress,
-}: {
-  lobby: Lobby;
-  match?: Match;
-  onPress: () => void;
-}) {
-  const seats = lobby.capacity - lobby.members.length;
-  const action = match ? "Join lunch" : "Leave lunch";
-  const reasons = match
-    ? [
-      ...(match.topicMatch ? ["Topic match"] : []),
-      ...(match.pastLunchMates.length
-        ? [`Past lunch with ${match.pastLunchMates.map(({ name }) => name).join(", ")}`]
-        : []),
-    ]
-    : [];
-
-  return (
-    <View style={styles.card}>
-      <Text style={styles.cardCategory}>{lobby.category}</Text>
-      <Text accessibilityRole="header" style={styles.cardTitle}>{lobby.title}</Text>
-      <Text style={styles.cardDate}>
-        {friendlyDate(lobby.date)} · {timeRange(lobby.time, timeEnd(lobby.time))}
-      </Text>
-      <Text style={styles.body}>{lobby.location} · Hosted by {lobby.host.name}</Text>
-      {lobby.tableNumber === undefined
-        ? <Text style={styles.body}>Meet by the main stairs on the first floor.</Text>
-        : <TableMap tableNumber={lobby.tableNumber} />}
-      <Text style={styles.body}>{lobby.description}</Text>
-      <Text style={styles.body}>{lobby.languages.join(", ")}</Text>
-      {reasons.map((reason) => (
-        <Text key={reason} style={styles.matchReason}>{reason}</Text>
-      ))}
-      <View style={styles.cardFooter}>
-        <Text style={styles.seats}>
-          {match ? `${seats} ${seats === 1 ? "seat" : "seats"} left` : "You’re going"}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${action}, ${lobby.title}`}
-          onPress={onPress}
-          style={({ pressed }) => [styles.action, !match && styles.secondaryAction, pressed && styles.pressed]}
-        >
-          <Text style={[styles.actionText, !match && styles.secondaryActionText]}>{action}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-function PreferencesScreen({
-  session,
-  update,
-}: {
-  session: DemoSession;
-  update: (action: Action) => void;
-}) {
-  return (
-    <>
-      <View style={styles.settings}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Availability</Text>
-        <Text style={styles.body}>Choose when you can stay for a 45-minute lunch.</Text>
-        <View style={styles.choices}>
-          <Choice
-            label="Any time"
-            selected={!session.availability}
-            onPress={() => update({ type: "availability", availability: null })}
-          />
-          {WINDOWS.map((window) => (
-            <Choice
-              key={window.start}
-              label={timeRange(window.start, window.end)}
-              selected={session.availability === window}
-              onPress={() => update({ type: "availability", availability: window })}
-            />
-          ))}
-        </View>
-      </View>
-      <View style={styles.settings}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Topics</Text>
-        <Text style={styles.body}>Lunches about your interests appear first.</Text>
-        <View style={styles.choices}>
-          {CATEGORIES.map((topic) => (
-            <Choice
-              key={topic}
-              label={topic}
-              selected={session.preferences.topics.includes(topic)}
-              onPress={() => update({ type: "topic", topic })}
-            />
-          ))}
-        </View>
-      </View>
-      <View style={styles.settings}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Conversation languages</Text>
-        <Text style={styles.body}>Choose the languages you’re comfortable speaking over lunch.</Text>
-        <View style={styles.choices}>
-          {LANGUAGES.map((language) => (
-            <Choice
-              key={language}
-              label={language}
-              selected={session.preferences.languages.includes(language)}
-              onPress={() => update({ type: "language", language })}
-            />
-          ))}
-        </View>
-      </View>
-    </>
-  );
-}
+const generateHex = (bytes: number) => uuid.v4().replace(/-/g, "").slice(0, bytes * 2);
+const windowLabel = (hours: TimeWindow | null) => hours ? hours.start + "–" + hours.end : "Any time";
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("Find lunch");
-  const [session, update] = useReducer(updateSession, undefined, startSession);
-  const matches = recommendLunches(session.lobbies, session.preferences, DEMO_USER.id, {
-    availability: session.availability,
-  });
-  const joined = session.lobbies.filter((lobby) =>
-    lobby.date >= dateKey() && lobby.members.some(({ id }) => id === DEMO_USER.id),
-  );
-  const availability = session.availability
-    ? timeRange(session.availability.start, session.availability.end)
-    : "Any time";
-
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <StatusBar barStyle="dark-content" />
-      <SafeAreaView style={styles.screen}>
-        <View style={styles.topBar}>
-          <Text style={styles.wordmark}>LunchLink</Text>
-          <Text style={styles.profile}>Demo · {DEMO_USER.name}</Text>
-        </View>
-        <ScrollView key={tab} style={styles.scroll} contentContainerStyle={styles.content}>
-          <View style={styles.pageHeader}>
-            <Text accessibilityRole="header" style={styles.pageTitle}>{tab}</Text>
-            {tab === "Find lunch" && (
-              <>
-                <Text style={styles.body}>Meet someone new over lunch at Mensa Garching.</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityHint="Opens preferences to change your lunch window"
-                  onPress={() => setTab("Preferences")}
-                  style={({ pressed }) => [styles.availability, pressed && styles.pressed]}
-                >
-                  <Text style={styles.availabilityText}>Lunch window · {availability}</Text>
-                </Pressable>
-              </>
-            )}
-          </View>
-          {session.message && tab !== "Preferences" && (
-            <Text
-              accessibilityLiveRegion="polite"
-              accessibilityRole={session.message.error ? "alert" : "text"}
-              style={[styles.status, session.message.error && styles.error]}
-            >
-              {session.message.text}
-            </Text>
-          )}
-          {tab === "Find lunch" && (
-            matches.length ? matches.map((match) => (
-              <LunchCard
-                key={match.lobby.id}
-                lobby={match.lobby}
-                match={match}
-                onPress={() => update({ type: "join", id: match.lobby.id })}
-              />
-            )) : (
-              <View style={styles.card}>
-                <Text accessibilityRole="header" style={styles.cardTitle}>No matching lunches</Text>
-                <Text style={styles.body}>Try a different lunch window or update your conversation languages.</Text>
-              </View>
-            )
-          )}
-          {tab === "My lunches" && (
-            joined.length ? joined.map((lobby) => (
-              <LunchCard key={lobby.id} lobby={lobby} onPress={() => update({ type: "leave", id: lobby.id })} />
-            )) : (
-              <View style={styles.card}>
-                <Text accessibilityRole="header" style={styles.cardTitle}>No lunches joined yet</Text>
-                <Text style={styles.body}>Lunches you join appear here.</Text>
-              </View>
-            )
-          )}
-          {tab === "Preferences" && <PreferencesScreen session={session} update={update} />}
-        </ScrollView>
-        <View style={styles.tabBar}>
-          {TABS.map((name) => (
-            <Pressable
-              key={name}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === name }}
-              style={({ pressed }) => [styles.tab, tab === name && styles.tabSelected, pressed && styles.pressed]}
-              onPress={() => setTab(name)}
-            >
-              <Text style={[styles.tabText, tab === name && styles.tabTextSelected]}>{name}</Text>
-            </Pressable>
-          ))}
-        </View>
+      <SafeAreaView style={s.screen}>
+        <StatusBar barStyle="dark-content"/>
+        <LunchLink/>
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-const colors = {
-  background: "#f7f8f3",
-  border: "#dce5db",
-  ink: "#233b30",
-  muted: "#526358",
-  green: "#24533d",
-  soft: "#edf3e9",
-  paper: "#ffffff",
-  error: "#8d2929",
-  errorBackground: "#f9eae8",
-};
+function LunchLink() {
+  const { state, setState, temporary } = useDemo();
+  const { lobbies, preferences, friends, weeklyHours } = state;
+  const [tab, setTab] = useState<Tab>("For you");
+  const [form, setForm] = useState<"host" | "preferences" | null>(null);
+  const [selectedId, setSelectedId] = useState("");
+  const [signing, setSigning] = useState(false);
+  const [day, setDay] = useState(dateKey);
+  const [passed, setPassed] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [code, setCode] = useState("");
+  const [editingTime, setEditingTime] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const [overrides, setOverrides] = useState<Record<string, TimeWindow | null>>({});
+  const hours = day in overrides ? overrides[day] : hoursFor(day, weeklyHours);
+  const selected = lobbies.find(l => l.id === selectedId);
+  const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const booking = mine.find(l => l.date === day);
+  const matches = recommendLunches(lobbies, preferences ?? { languages: [], topics: [] }, DEMO_USER.id, { friends });
+  const { pick, total } = lunchRound(matches, day, hours, passed);
+  const feature = booking ?? pick?.lobby;
+  const results = browseOrder(searchLunches(lobbies, day, hours, query), matches, passed);
+  const mates = getPastLunchMates(lobbies, DEMO_USER.id);
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  scroll: { flex: 1 },
-  topBar: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    columnGap: 12,
-    rowGap: 4,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  wordmark: { color: colors.green, fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
-  profile: { color: colors.muted, fontSize: 13 },
-  content: { padding: 20, gap: 14, width: "100%", maxWidth: 640, alignSelf: "center" },
-  pageHeader: { gap: 8, marginBottom: 4 },
-  pageTitle: { color: colors.ink, fontSize: 34, letterSpacing: -1.2, fontWeight: "800" },
-  body: { color: colors.muted, fontSize: 15, lineHeight: 21 },
-  availability: {
-    alignSelf: "flex-start",
-    justifyContent: "center",
-    minHeight: 44,
-    backgroundColor: colors.soft,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  availabilityText: { color: colors.green, fontSize: 14, fontWeight: "700" },
-  card: {
-    backgroundColor: colors.paper,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 6,
-  },
-  cardCategory: { color: colors.green, fontSize: 13, fontWeight: "700" },
-  cardTitle: { color: colors.ink, fontSize: 21, fontWeight: "800", letterSpacing: -0.35 },
-  cardDate: { color: colors.ink, fontSize: 15, fontWeight: "700" },
-  matchReason: { color: colors.green, fontSize: 13, fontWeight: "700" },
-  cardFooter: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 6,
-  },
-  seats: { color: colors.ink, fontSize: 14, fontWeight: "700" },
-  action: {
-    justifyContent: "center",
-    backgroundColor: colors.green,
-    borderRadius: 10,
-    minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: colors.green,
-  },
-  actionText: { color: colors.paper, fontSize: 14, fontWeight: "700" },
-  secondaryAction: { borderColor: colors.border, backgroundColor: colors.paper },
-  secondaryActionText: { color: colors.green },
-  settings: {
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-    paddingBottom: 16,
-    gap: 8,
-  },
-  sectionTitle: { color: colors.ink, fontSize: 20, fontWeight: "800" },
-  choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  choice: {
-    backgroundColor: colors.paper,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: "center",
-    minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  choiceSelected: { backgroundColor: colors.green, borderColor: colors.green },
-  choiceText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
-  choiceTextSelected: { color: colors.paper },
-  status: {
-    color: colors.green,
-    backgroundColor: colors.soft,
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  error: { color: colors.error, backgroundColor: colors.errorBackground },
-  tabBar: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 48,
-    justifyContent: "center",
-    paddingHorizontal: 3,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  tabSelected: { backgroundColor: colors.soft },
-  tabText: { color: colors.muted, textAlign: "center", fontSize: 13, fontWeight: "600" },
-  tabTextSelected: { color: colors.green, fontWeight: "800" },
-  pressed: { opacity: 0.7 },
-});
+  function back() {
+    if (signing) setSigning(false);
+    else if (selected) setSelectedId("");
+    else if (form) setForm(null);
+    else if (editingTime) setEditingTime(false);
+    else if (tab !== "For you") switchTab("For you");
+    else return false;
+    return true;
+  }
+  useEffect(() => {
+    const listener = BackHandler.addEventListener("hardwareBackPress", back);
+    return () => listener.remove();
+  });
+
+  function switchTab(next: Tab) {
+    setEditingTime(false);
+    if (next === "For you" && !pick) setPassed([]);
+    setTab(next);
+  }
+  function open(lunch: Lobby) {
+    setSelectedId(lunch.id);
+    setEditingTime(false);
+    setSigning(false);
+  }
+  function join(lunch: Lobby, regular: boolean) {
+    attempt(() => {
+      const updated = joinSeries(lobbies, lunch, DEMO_USER, regular, code);
+      setState({ ...state, lobbies: updated });
+      setPassed([]);
+      open(lunch);
+    });
+  }
+  function setBreak(value: TimeWindow | null) {
+    if (repeat) {
+      const weekday = new Date(day + "T12:00:00").getDay();
+      setState({ ...state, weeklyHours: applyHours(weeklyHours, [weekday], value) });
+    }
+    setOverrides({ ...overrides, [day]: value });
+    setEditingTime(false);
+    setPassed([]);
+  }
+  function undo() {
+    setPassed(passed.slice(0, -1));
+    setTab("For you");
+  }
+  function list(items: Lobby[]) {
+    return items.length === 0 ? <Text style={s.text}>{tab === "Search"
+      ? "No lunches found. Try another day, time or search."
+      : "Your next lunch will appear here."}</Text> : items.map(lunch => (
+      <Pressable key={lunch.id} accessibilityRole="button" onPress={() => open(lunch)}
+        style={({ pressed }) => [s.item, pressed && s.pressed]}>
+        <Text style={s.kicker}>{friendlyDate(lunch.date)} · {lunch.time} {lunch.series && " · " + lunch.series.frequency}</Text>
+        <Text style={s.h2}>{lunch.title}</Text>
+        <Text style={s.note}>{attending(lunch) ? "Meet at " + lunchMeeting(lunch).name + " · 1. OG" :
+          lunch.languages.join(", ") + " · " + (lunch.capacity - lunch.members.length) + (lunch.capacity - lunch.members.length === 1 ? " seat left" : " seats left")}</Text>
+      </Pressable>
+    ));
+  }
+
+  if (selected) return <LunchDetail lunch={selected} state={state} update={setState} back={back}
+    join={regular => join(selected, regular)} signing={signing} toggleSign={() => setSigning(!signing)}/>;
+
+  const header = (
+    <View style={s.header}>
+      <Text style={s.brand}>lunchlink.</Text>
+      {preferences && !form && <Action label="+ Host lunch" press={() => setForm("host")}/>}
+    </View>
+  );
+  if (!preferences || form === "preferences") return (
+    <>{header}<Preferences initial={preferences ?? undefined} onCancel={back} onSave={value => {
+      setState({ ...state, user: DEMO_USER, preferences: value });
+      setForm(null);
+      setPassed([]);
+      setTab("For you");
+    }}/></>
+  );
+  if (form === "host") return (
+    <HostLunch date={day} start={suggestedStart(lobbies, day, hours) ?? "12:00"}
+      language={preferences.languages[0] ?? "English"} lobbies={lobbies} onCancel={back}
+      onSubmit={(input, frequency) => {
+        const created = createSeries(lobbies, input, DEMO_USER, frequency, generateHex);
+        setState({ ...state, lobbies: [...created, ...lobbies] });
+        setForm(null);
+        setDay(input.date);
+        setPassed([]);
+        setTab("My lunches");
+        open(created[0]);
+      }}/>
+  );
+
+  return (
+    <>
+      {header}
+      {temporary && <Text style={s.note}>Storage unavailable. Changes last for this session.</Text>}
+      <ScrollView key={tab} contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
+        {(tab === "For you" || tab === "Search") && (
+          <>
+            <View style={s.row}>
+              <Text style={s.h2}>{tab === "Search" ? "Search lunches" : "Mensa Garching"}</Text>
+              <Action label={windowLabel(hours) + "  ▾"} press={() => {
+                setRepeat(!!hoursFor(day, weeklyHours));
+                setEditingTime(!editingTime);
+              }}/>
+            </View>
+            <View style={s.row}>
+              {[0, 1, 2].map(n => dateKey(n)).map(date => (
+                <Action key={date} kind="outline" label={friendlyDate(date)} selected={day === date}
+                  press={() => { setDay(date); setPassed([]); setEditingTime(false); }}/>
+              ))}
+            </View>
+            {editingTime && (
+              <View style={s.stack}>
+                <Text style={s.h2}>When are you free?</Text>
+                <View style={s.inline}>
+                  <Action label="Just this day" selected={!repeat} press={() => setRepeat(false)}/>
+                  <Action label={"Every " + new Date(day + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long" })}
+                    selected={repeat} press={() => setRepeat(true)}/>
+                </View>
+                <View style={s.row}>
+                  {[null, ...breaks].map(value => (
+                    <Action key={windowLabel(value)} label={windowLabel(value)} kind="outline"
+                      selected={windowLabel(hours) === windowLabel(value)} press={() => setBreak(value)}/>
+                  ))}
+                </View>
+              </View>
+            )}
+          </>
+        )}
+        {tab === "For you" && (feature ? (
+          <>
+            <Image style={s.hero} source={require("../../public/lunch-friends.jpg")}/>
+            <View style={s.stack}>
+              <Text style={s.kicker}>{booking ? "You’re going" : `Pick ${passed.length + 1} of ${total}`} · {feature.time}–{timeEnd(feature.time)}</Text>
+              <Text style={s.title} accessibilityRole="header">{feature.title}</Text>
+              <Text style={s.text}>{booking ? "Meet at " + lunchMeeting(booking).name + " · 1. OG" : feature.description || feature.category}</Text>
+              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick)}</Text>
+            </View>
+            <People lunch={feature}/>
+            {booking ? <Action kind="primary" label="View lunch" press={() => open(booking)}/> : (
+              <>
+                <View style={s.inline}>
+                  <Action kind="outline" label="Pass" press={() => {
+                    setPassed([...passed, feature.id]);
+                    if (passed.length + 1 >= total) switchTab("Search");
+                  }}/>
+                  <View style={s.flex}>
+                    <Action kind="primary" label={feature.series ? "Choose dates" : "Join lunch"}
+                      press={() => feature.series ? open(feature) : join(feature, false)}/>
+                  </View>
+                </View>
+                <View style={s.row}>
+                  <Action label="Details" press={() => open(feature)}/>
+                  {!!passed.length && <Action label="Undo pass" press={undo}/>}
+                  <Action label="Skip to search" press={() => switchTab("Search")}/>
+                </View>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <Text style={s.title}>No match this time</Text>
+            <Text style={s.text}>Try a different lunch break or browse all groups.</Text>
+            <Action kind="primary" label="Browse all" press={() => {
+              setOverrides({ ...overrides, [day]: null });
+              setQuery("");
+              switchTab("Search");
+            }}/>
+          </>
+        ))}
+        {tab === "Search" && (
+          <>
+            <TextInput style={s.input} accessibilityLabel="Search lunches" placeholder="Topic, name or language"
+              placeholderTextColor="#65796b" value={query} onChangeText={setQuery}/>
+            {!!passed.length && <Action label="Undo pass" press={undo}/>}
+            <View style={s.inline}>
+              <TextInput style={[s.input, s.flex]} accessibilityLabel="Invite code" autoCapitalize="characters"
+                placeholder="Invite code" placeholderTextColor="#65796b" value={code} autoCorrect={false} onChangeText={setCode}/>
+              <Action label="Open" press={() => {
+                const lunch = findByCode(lobbies, code);
+                if (lunch) open(lunch);
+                else Alert.alert("No upcoming lunch found", "Check the code or try LL-GARCH7.");
+              }}/>
+            </View>
+            {list(results)}
+          </>
+        )}
+        {tab === "My lunches" && <><Text style={s.title}>My lunches</Text>{list(mine)}</>}
+        {tab === "Profile" && (
+          <>
+            <Text style={s.title}>{DEMO_USER.name}</Text>
+            <Text style={s.text}>{preferences.languages.join(", ") || "All languages"} · {preferences.topics.join(", ") || "All topics"}</Text>
+            <Action kind="outline" label="Edit preferences" press={() => setForm("preferences")}/>
+            <Text style={s.h2}>Past lunch mates</Text>
+            {mates.map(mate => {
+              const friend = friends.includes(mate.id);
+              return (
+                <View key={mate.id} style={s.row}>
+                  <Text style={s.text}>{mate.name}</Text>
+                  <Action kind="outline" label={friend ? "Remove friend" : "Add friend"} press={() => {
+                    setState({ ...state,
+                      friends: friend ? friends.filter(id => id !== mate.id) : [...friends, mate.id],
+                      invitations: state.invitations.filter(i => i.friendId !== mate.id),
+                    });
+                    setPassed([]);
+                  }}/>
+                </View>
+              );
+            })}
+            <Text style={s.note}>Demo account · Changes stay on this device.</Text>
+          </>
+        )}
+      </ScrollView>
+      <View style={s.tabs}>
+        {tabs.map(name => (
+          <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }}
+            style={[s.tab, tab === name && s.current]} onPress={() => switchTab(name)}>
+            <Text style={s.tabLabel}>{name}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}

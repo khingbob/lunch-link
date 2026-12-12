@@ -1,6 +1,6 @@
 # LunchLink mobile
 
-The iOS and Android prototype uses Expo SDK 58 and the same seeded lunches and matching rules as the web prototype. You can browse matches, set your availability and conversation preferences, and join or leave a lunch as the demo student. Changes last for the current app session.
+The iOS and Android prototype uses Expo SDK 58 and the same seeded lunches and matching rules as the web prototype. Bookings, weekly breaks, friends and preferences are stored on this device.
 
 ## Run locally
 
@@ -22,8 +22,14 @@ npm run export:ios
 npm run export:android
 ```
 
-On each device, open **Preferences**, select a lunch window, and return to **Find lunch** to check which groups fit. Join an available lunch and then leave it from **My lunches**.
+## Try the demo
+
+1. Select English and **Tech & ideas** to see a weekly lunch. Open **Choose dates** and join the series.
+2. Check the first-floor meeting place, display the sign and expand the table map. Reopen the app to check **My lunches**.
+3. Add Lina in **Profile**. Open a booking and choose **Invite friends** to try her response locally.
+4. Use **+ Host lunch** to create a lunch at a different time. Choose a meeting place and leave the table blank. Table numbers and indoor directions are fictional.
+5. Under **For you**, tap **Any time** and choose a single break or one that repeats every week. Use **Search** to browse groups or open the demo invite `LL-GARCH7`.
 
 ## Shared code
 
-The Vite site and Expo app both load `packages/lunch-core` for fixture data, availability rules, booking constraints, and recommendation ranking. The web demo uses browser storage. The native shell holds its own session in memory. An API and shared accounts are later integration work.
+The Vite site and Expo app both load `packages/lunch-core` for fixture data, availability rules, booking constraints, and recommendation ranking. The web demo uses browser storage. The native app saves a demo JSON file with Expo FileSystem. There is no backend or cross-device sync.

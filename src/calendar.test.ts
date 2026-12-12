@@ -22,3 +22,10 @@ it("gives a meeting point when the host skips the table", () => {
   expect(text).toContain("LOCATION:Mensa Garching - 1. OG - Main stairs");
   expect(text).not.toContain("undefined");
 });
+
+it("puts the selected meeting place before the optional table in the calendar", () => {
+  const text = calendarFile([{ ...initialState().lobbies[0], meetingSpot: "Courtyard" }]).replace(/\r\n /g, "");
+  expect(text).toContain("Courtyard · Table 10");
+  expect(text).toContain("nearest corner of the courtyard");
+  expect(text).not.toContain("Meet by the main stairs");
+});

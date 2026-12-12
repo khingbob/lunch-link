@@ -5,7 +5,7 @@ import {
 } from "react-native";
 import {
   CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, LANGUAGES, LUNCH_TIMES,
-  occupiedTables, TABLE_NUMBERS, tableZone, timeEnd, type Lobby, type NewLobby,
+  lunchMeeting, MEETING_SPOTS, occupiedTables, TABLE_NUMBERS, tableZone, timeEnd, type Lobby, type NewLobby,
 } from "@lunchlink/core";
 
 const repeats = { once: "One time", daily: "Daily", weekly: "Weekly", fortnightly: "Every two weeks" };
@@ -123,6 +123,9 @@ export function HostLunch({ date, start, language, lobbies, onCancel, onSubmit }
           value => change({ languages: [value] }))}
         {picker("Day", draft.date, dates, value => change({ date: value }), friendlyDate)}
         {picker("Time", draft.time, LUNCH_TIMES, time => change({ time }), time => `${time}–${timeEnd(time)}`)}
+        {picker("Meet at", lunchMeeting(draft).name, MEETING_SPOTS.map(spot => spot.name),
+          meetingSpot => change({ meetingSpot }))}
+        <Text style={s.note}>Mensa Garching · 1. OG · {lunchMeeting(draft).directions}</Text>
         {picker("Repeat", frequency, Object.keys(repeats) as Frequency[], value => {
           setFrequency(value);
           setError("");
@@ -160,8 +163,7 @@ export function HostLunch({ date, start, language, lobbies, onCancel, onSubmit }
         </View>
 
         <View style={s.meeting}>
-          <Text style={s.note}>Mensa Garching · First floor</Text>
-          <Text style={s.label}>{tableNumber && !tableIssue ? `Table ${tableNumber} · ${tableZone(tableNumber)}` : "Meet by the main stairs"}</Text>
+          {!!tableNumber && !tableIssue && <Text style={s.label}>Table {tableNumber} · {tableZone(tableNumber)}</Text>}
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: showTable }}
             accessibilityLabel={showTable ? "Remove table" : "Add a table"}
             style={s.link} onPress={() => {
@@ -210,7 +212,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderRadius: 12, borderColor: "#d2ded3", backgroundColor: "white", paddingHorizontal: 12 },
   selected: { backgroundColor: "#245c4b", borderColor: "#245c4b" },
   white: { color: "white" },
-  meeting: { padding: 14, gap: 4, backgroundColor: "#e8efe7", borderRadius: 12 },
+  meeting: { gap: 4 },
   submit: { backgroundColor: "#245c4b", minHeight: 50, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   error: { color: "#9b331e", fontSize: 15 },
   disabled: { opacity: 0.4 },

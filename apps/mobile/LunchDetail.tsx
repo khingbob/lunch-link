@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { Alert, ScrollView, Text, View } from "react-native";
+import {
+  attending, DEMO_USER, depart, friendlyDate, getPastLunchMates, hasOverlap, inviteBlock,
+  lunchMeeting, respondInvite, sendInvite, seriesFrom, signFor, timeEnd, type Demo, type Lobby,
+} from "@lunchlink/core";
+import { TableMap } from "./TableMap";
+import { Action, attempt, People, s } from "./ui";
+
+export function LunchDetail({ lunch, state, update, back, join, signing, toggleSign }: {
+  lunch: Lobby; state: Demo; update: (next: Demo) => void; back: () => void;
+  join: (regular: boolean) => void; signing: boolean; toggleSign: () => void;
+}) {
+  const [inviting, setInviting] = useState(false);
+  const [datesOpen, setDatesOpen] = useState(false);
+  const joined = attending(lunch);
+  const host = lunch.host.id === DEMO_USER.id;
+  const dates = seriesFrom(state.lobbies, lunch);
+  const booked = dates.filter(attending).length;
+  const spot = lunchMeeting(lunch);
+  const sign = signFor(lunch.id);
+  const time = `${friendlyDate(lunch.date)} · ${lunch.time}–${timeEnd(lunch.time)}`;
+  const friends = getPastLunchMates(state.lobbies, DEMO_USER.id).filter(m => state.friends.includes(m.id));
+  const blocked = lunch.members.length >= lunch.capacity ? "This lunch is full." :
+    hasOverlap(state.lobbies, lunch, [DEMO_USER.id]) ? "You already have lunch at this time." : "";
+  const verb = host ? "Cancel" : "Leave";
+
+  function confirmDeparture(following: boolean) {
+    const title = following ? `${verb} this and later bookings (${booked})?` : `${verb} this lunch?`;
+    Alert.alert(title, host ? "This removes the selected dates for everyone." : "Your seats will be released.", [
+      { text: "Keep booking", style: "cancel" },
+      { text: verb, style: "destructive", onPress: () => {
+        update(depart(state, lunch, following));
+        back();
+      } },
+    ]);
+  }
+
+  if (signing && joined) return (
+    <ScrollView contentContainerStyle={[s.sign, { backgroundColor: sign.paper }]}>
+      <Text style={[s.kicker, { color: sign.ink }]}>LunchLink · Mensa Garching · 1. OG</Text>
+      <Text style={s.glyph} accessibilityLabel={sign.name}>{sign.glyph}</Text>
+      <Text style={[s.signText, { color: sign.ink }]}>{spot.name}</Text>
+      <Text style={[s.h2, { color: sign.ink }]}>{time}</Text>
+      {lunch.tableNumber && <Text style={[s.h2, { color: sign.ink }]}>Table {lunch.tableNumber}</Text>}
+      <Action kind="primary" label="Back to lunch" press={toggleSign}/>
+    </ScrollView>
+  );
+
+  return (
+    <ScrollView key={joined ? "joined" : "preview"} contentContainerStyle={s.body}>
+      <View style={s.row}>
+        <Action label="‹ Back" press={back}/>
+        <Text style={s.kicker}>{host ? "You’re hosting" : joined ? "You’re going" : lunch.category}</Text>
+      </View>
+      <Text accessibilityRole="header" style={s.title}>{lunch.title}</Text>
+      <Text style={s.text}>{time} · {lunch.location}</Text>
+      <View style={s.stack}>
+        <Text style={s.h2}>Meet at {spot.name} · 1. OG</Text>
+        <Text style={s.text}>{spot.directions}</Text>
+      </View>
+      {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
+      {lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
+      <People lunch={lunch}/>
+      <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
+      {!joined && !!lunch.description && <Text style={s.text}>{lunch.description}</Text>}
+      {dates.length > 1 && (
+        <View style={s.stack}>
+          <Action label={datesOpen ? "Hide dates" : `${lunch.series?.frequency} · See ${dates.length} dates`}
+            press={() => setDatesOpen(!datesOpen)}/>
+          {datesOpen && dates.map(date => (
+            <Text key={date.id} style={s.note}>{friendlyDate(date.date)} · {date.time} · {lunchMeeting(date).name}
+              {attending(date) ? "  ✓" : ""}</Text>
+          ))}
+        </View>
+      )}
+      {!joined ? blocked ? <Text style={s.text}>{blocked}</Text> : (
+        <>
+          <Action kind="primary" label={dates.length > 1 ? "Join this date only" : "Join lunch"} press={() => join(false)}/>
+          {dates.length > 1 && <Action kind="outline" label={`Join all ${dates.length} dates`} press={() => join(true)}/>}
+        </>
+      ) : (
+        <>
+          {booked < dates.length && <Action kind="outline" label={`Join remaining dates (${dates.length - booked})`} press={() => join(true)}/>}
+          <Action kind="outline" label={inviting ? "Hide invitations" : "Invite friends"} press={() => setInviting(!inviting)}/>
+          {inviting && (
+            <View style={s.stack}>
+              <Text selectable style={s.h2}>Invite code · {lunch.inviteCode}</Text>
+              <Text style={s.note}>Invitations stay on this device. You can try your friend’s response here.</Text>
+              {!friends.length && <Text style={s.text}>Add past lunch mates in Profile to invite them.</Text>}
+              {friends.map(friend => {
+                const invite = state.invitations.find(i => i.friendId === friend.id && i.lunchId === lunch.id);
+                const reason = inviteBlock(state.lobbies, lunch, friend);
+                return (
+                  <View key={friend.id} style={s.row}>
+                    <Text style={s.text}>{friend.name}</Text>
+                    {invite?.status === "pending" ? [true, false].map(accept => (
+                      <Action key={String(accept)} label={accept ? "Accept" : "Decline"} press={() => attempt(() => {
+                        update({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept) });
+                      })}/>
+                    )) : invite || reason ? <Text style={s.note}>{invite?.status ?? reason}</Text> :
+                      <Action label="Invite" press={() => attempt(() => update({
+                        ...state, invitations: sendInvite(state.lobbies, state.invitations, lunch, friend),
+                      }))}/>}
+                  </View>
+                );
+              })}
+            </View>
+          )}
+          <Action kind="danger" label={verb + " this lunch"} press={() => confirmDeparture(false)}/>
+          {booked > 1 && <Action kind="danger" label={`${verb} this and later dates (${booked})`} press={() => confirmDeparture(true)}/>}
+        </>
+      )}
+    </ScrollView>
+  );
+}

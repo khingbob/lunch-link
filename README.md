@@ -15,7 +15,8 @@ Choose **Continue as a demo student**, then select conversation languages and in
 
 - Tap **Any time** to preview a break. Choose **Weekly** to apply one break to several days. Use **Custom time** to set a different start and finish.
 - Try **Tech & ideas** and **English** for the weekly sample. Join one date or the remaining series. **Manage** handles dates, calendar exports, leaving and cancellation.
-- By default, meet at the main stairs on the first floor. Hosts can use **Add a table (optional)** when creating or editing a lunch. Tap a table number to see its zone and row. **Table map** lets you jump to any of 96 fictional meeting points. The demo cannot reserve physical seats.
+- Choose a first-floor meeting place when hosting. The main stairs are the default. Everyone sees the landmark and directions, even without a table. After joining, tap **Show table sign** so the group can spot you.
+- **Add a table (optional)** adds a destination after the group meets. **Table map** shows one area at a time. Switch areas or jump to any of 96 table numbers. All indoor directions and tables are illustrative. No seats are reserved.
 - After joining, use **Invite** to add a past lunch-mate and open the demo inbox. Try Lina at noon. You can also use **Enter invite code** with `LL-GARCH7`.
 - **Create lunch** supports one-time, daily, weekly and fortnightly schedules. Repeating lunches cover four weeks, including weekends for demonstrations.
 
@@ -28,6 +29,6 @@ npm test
 npm run build
 ```
 
-## Native foundation
+## Native demo
 
 `apps/mobile` contains an Expo SDK 58 app for iOS and Android. The web and native apps share fixtures, matching, and booking rules through `packages/lunch-core`. Each runs a local demo session. See [native setup](apps/mobile/README.md).
