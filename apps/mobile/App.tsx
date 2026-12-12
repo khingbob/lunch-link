@@ -30,6 +30,7 @@ import {
   type Preferences,
   type TimeWindow,
 } from "@lunchlink/core";
+import { TableMap } from "./TableMap";
 
 const TABS = ["Find lunch", "My lunches", "Preferences"] as const;
 const WINDOWS: TimeWindow[] = [
@@ -97,11 +98,13 @@ function updateSession(session: DemoSession, action: Action): DemoSession {
         const updated = action.type === "join"
           ? joinLobby(lobby, DEMO_USER)
           : leaveLobby(lobby, DEMO_USER.id);
-        const status = action.type === "join" ? "You joined" : "You left";
+        const status = action.type === "join"
+          ? `You joined ${lobby.title} · Table ${lobby.tableNumber}`
+          : `You left ${lobby.title}`;
         return {
           ...session,
           lobbies: session.lobbies.map((item) => item.id === action.id ? updated : item),
-          message: { text: `${status} ${lobby.title}`, error: false },
+          message: { text: status, error: false },
         };
       } catch (error) {
         return {
@@ -169,6 +172,7 @@ function LunchCard({
         {friendlyDate(lobby.date)} · {timeRange(lobby.time, timeEnd(lobby.time))}
       </Text>
       <Text style={styles.body}>{lobby.location} · Hosted by {lobby.host.name}</Text>
+      <TableMap tableNumber={lobby.tableNumber} />
       <Text style={styles.body}>{lobby.description}</Text>
       <Text style={styles.body}>{lobby.languages.join(", ")}</Text>
       {reasons.map((reason) => (
