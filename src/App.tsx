@@ -55,7 +55,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  lastMinute, surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  blindPreview, lastMinute, surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
@@ -182,11 +182,13 @@ function EmptyState({
 function LobbyCard({
   lobby,
   conflict,
+  blind,
   user,
   match,
   onOpen,
 }: {
   lobby: Lobby;
+  blind?: boolean;
   conflict: boolean;
   user: Member | null;
   match?: Match;
@@ -241,7 +243,7 @@ function LobbyCard({
       </div>
       <div className="card-bottom">
         <div className="card-members">
-          <AvatarStack members={lobby.members} />
+          {!blind && <AvatarStack members={lobby.members} />}
           <span>
             <b>{lobby.members.length}</b>/{lobby.capacity} joined
           </span>
@@ -956,7 +958,7 @@ export default function App() {
     );
   const search = query.trim().toLowerCase();
   function matchesSearch(lobby: Lobby) {
-    return `${lobby.title} ${lobby.description} ${lobby.category} ${lobby.host.name} ${lobby.location} ${(lobby.tags ?? []).join(" ")}`
+    return `${lobby.title} ${lobby.description} ${lobby.category} ${blindPreview(lobby, state.blind) ? "" : lobby.host.name} ${lobby.location} ${(lobby.tags ?? []).join(" ")}`
       .toLowerCase()
       .includes(search);
   }
@@ -1325,7 +1327,8 @@ export default function App() {
                 pick={round.pick}
                 total={round.total}
                 passed={passed.length}
-                faces={featured && <AvatarStack members={featured.members}/>}
+                blind={!!state.blind && !booking}
+                faces={featured && !blindPreview(featured, state.blind) && <AvatarStack members={featured.members}/>}
                 alternative={alternative}
                 onPass={pass}
                 onUndo={undoPass}
@@ -1415,8 +1418,8 @@ export default function App() {
                       onChange={event => setSeatsOnly(event.target.checked)} /> Open seats</label>
                     <label><input type="checkbox" checked={regularOnly}
                       onChange={event => setRegularOnly(event.target.checked)} /> Regular lunches</label>
-                    <label><input type="checkbox" checked={friendsOnly}
-                      onChange={event => setFriendsOnly(event.target.checked)} /> Friends going</label>
+                    {!state.blind && <label><input type="checkbox" checked={friendsOnly}
+                      onChange={event => setFriendsOnly(event.target.checked)} /> Friends going</label>}
                     {filterCount > 0 && <button className="text-button" onClick={clearDiscoveryFilters}>Clear filters</button>}
                   </div>
                 )}
@@ -1446,7 +1449,8 @@ export default function App() {
                         key={lobby.id}
                         lobby={lobby}
                         user={state.user}
-                        match={view === "search" ? matchesById.get(lobby.id) : undefined}
+                        blind={blindPreview(lobby, state.blind)}
+                        match={view === "search" && !state.blind ? matchesById.get(lobby.id) : undefined}
                         onOpen={() => openDetails(lobby)}
                         conflict={hasOverlap(state.lobbies, lobby, [DEMO_USER.id])}
                       />
@@ -1560,7 +1564,14 @@ export default function App() {
                       <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
                     )}
                     {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
-                    {isPast && isJoined ? (
+                    {blindPreview(selected, state.blind) ? (
+                      <div className="lunch-group">
+                        <Users size={20}/>
+                        <span><strong>Meet your group after joining</strong>
+                          <small>{selected.members.length} of {selected.capacity} going · {selected.languages.join(", ")}</small>
+                        </span>
+                      </div>
+                    ) : isPast && isJoined ? (
                       <section className="detail-members">
                         <h3>Keep in touch</h3>
                         <FriendRows members={selected.members.filter(({ id }) => id !== state.user?.id)}
@@ -1963,6 +1974,13 @@ export default function App() {
               }}/>}
             {modal === "explore" && (
               <div className="explore-options">
+                <label className="blind-choice">
+                  <input type="checkbox" checked={!!state.blind} onChange={event => {
+                    setFriendsOnly(false);
+                    setState({ ...state, blind: event.target.checked });
+                  }}/>
+                  <span><strong>Blind matching</strong><small>Hide names and photos until you join.</small></span>
+                </label>
                 <button className="button primary full-width" onClick={() => setModal("roulette")}>Lunch Roulette</button>
                 <button className="button secondary full-width" onClick={() => {
                   const extra = surprisePick(matches, day, availability, passed, featured?.id);

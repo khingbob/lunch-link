@@ -12,6 +12,7 @@ type Props = {
   alternative?: Lobby;
   total: number;
   passed: number;
+  blind?: boolean;
   faces: ReactNode;
   onPass: () => void;
   onUndo: () => void;
@@ -23,7 +24,7 @@ type Props = {
   onPreferences: () => void;
 };
 
-export function Discover({ pick, booking, alternative, total, passed, faces,
+export function Discover({ pick, booking, alternative, total, passed, faces, blind,
   onPass, onUndo, onSearch, onOpen, onJoin, onSign, onAdjust, onPreferences }: Props) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const lunch = booking ?? pick?.lobby;
@@ -51,7 +52,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
         <div className="feature-photo">
           <img src="/lunch-friends.jpg" alt="" fetchPriority="high" />
           {lunch && (
-            <button type="button" onClick={() => onOpen(lunch, "people")} aria-label="See who's going">
+            <button type="button" onClick={() => onOpen(lunch, "people")} aria-label={blind ? "See lunch details" : "See who’s going"}>
               {faces}
               <span>{lunch.members.length} going{!booking && ` · ${seats} ${seats === 1 ? "seat" : "seats"} left`}</span>
             </button>
@@ -84,7 +85,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
                 {booking ? (
                   <p className="feature-description booked-meeting"><strong>Meet by the {lunchMeeting(lunch).name.toLowerCase()} · {mensaInfo(lunch.location).floor}</strong><br/>{lunchMeeting(lunch).directions}</p>
                 ) : <p className="feature-description">{lunch.description || lunch.category}</p>}
-                {browsing && <p className="feature-reason"><Sparkles size={16}/>{matchReason(browsing)}</p>}
+                {browsing && <p className="feature-reason"><Sparkles size={16}/>{matchReason(browsing, blind)}</p>}
                 {booking && <p className="feature-reason"><Globe2 size={16}/>{lunch.languages.join(", ")}</p>}
               </div>
             ) : (

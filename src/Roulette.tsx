@@ -31,11 +31,11 @@ export function Roulette({ state, date, hours, onConfirm, onCancel }: RoulettePr
               <strong style={{ fontSize: 17 }}>{friendlyDate(date)} · {group.time}–{timeEnd(group.time)}</strong>
               <div>{group.location} · {group.language}</div>
             </div>
-            {group.students.map(({ member, interests }) => (
+            {group.students.map(({ member, interests }, index) => (
               <div key={member.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <span aria-hidden="true" className="avatar avatar-fallback">{member.name[0]}</span>
+                <span aria-hidden="true" className="avatar avatar-fallback">{state.blind ? "?" : member.name[0]}</span>
                 <div>
-                  <strong>{member.name}</strong>
+                  <strong>{state.blind ? "Student " + (index + 1) : member.name}</strong>
                   <div style={{ color: "#53685a" }}>{interests.join(" · ")}</div>
                 </div>
               </div>

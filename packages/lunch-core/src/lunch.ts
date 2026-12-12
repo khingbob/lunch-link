@@ -220,6 +220,7 @@ export type NewLobby = Pick<
   | "visibility"
 > & { location?: Mensa };
 export type AppState = {
+  blind?: boolean;
   deviceId?: string;
   lobbies: Lobby[];
   user: Member | null;

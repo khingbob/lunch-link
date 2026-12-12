@@ -82,7 +82,7 @@ function LunchLink() {
   const starting = soon ? lastMinute(matches, now).filter(l => fitsHours(l, state.timetable[l.date] ?? null)) : [];
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
-  const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa), matches, passed);
+  const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa, state.blind), matches, passed);
   const mates = getPastLunchMates(lobbies, DEMO_USER.id);
 
   function back() {
@@ -249,6 +249,8 @@ function LunchLink() {
           <View style={s.stack}>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
+              <Action kind="outline" label={"Blind matching · " + (state.blind ? "On" : "Off")} selected={!!state.blind} press={() => setState({ ...state, blind: !state.blind })}/>
+              <Text style={s.note}>Hide names and photos until you join.</Text>
               <Action kind="primary" label="Lunch Roulette" press={() => setForm("roulette")}/>
               <Action kind="outline" label="Surprise me" press={() => {
                 const extra = surprisePick(matches, day, hours, passed, feature?.id);
@@ -276,10 +278,10 @@ function LunchLink() {
               <Text style={s.kicker}>{booking ? "You’re going" : `Pick ${passed.length + 1} of ${total}`} · {feature.time}–{timeEnd(feature.time)}</Text>
               <Text style={s.title} accessibilityRole="header">{feature.title}</Text>
               <Text style={s.text}>{booking ? `Meet by the ${lunchMeeting(booking).name.toLowerCase()} · ${mensaInfo(booking.location).floor}` : feature.description || feature.category}</Text>
-              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick)}</Text>
+              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick, state.blind)}</Text>
             </View>
             {!booking && feature.newcomers && <Text style={s.note}>First-timer friendly</Text>}
-            <People lunch={feature}/>
+            {state.blind && !booking ? <Text style={s.note}>{feature.members.length} of {feature.capacity} going · Blind matching</Text> : <People lunch={feature}/>}
             {booking ? <Action kind="primary" label="View lunch" press={() => open(booking)}/> : (
               <>
                 <View style={s.inline}>

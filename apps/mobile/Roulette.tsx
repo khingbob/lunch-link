@@ -25,11 +25,11 @@ export function Roulette({ state, date, hours, onConfirm, onCancel }: RoulettePr
               <Text style={s.h2}>{friendlyDate(date)} · {group.time}–{timeEnd(group.time)}</Text>
               <Text style={s.text}>{group.location} · {group.language}</Text>
             </View>
-            {group.students.map(({ member, interests }) => (
+            {group.students.map(({ member, interests }, index) => (
               <View key={member.id} style={[s.inline, { paddingLeft: 8 }]}>
-                <Text accessible={false} style={[s.face, s.initial]}>{member.name[0]}</Text>
+                <Text accessible={false} style={[s.face, s.initial]}>{state.blind ? "?" : member.name[0]}</Text>
                 <View style={s.flex}>
-                  <Text style={s.h2}>{member.name}</Text>
+                  <Text style={s.h2}>{state.blind ? "Student " + (index + 1) : member.name}</Text>
                   <Text style={s.note}>{interests.join(" · ")}</Text>
                 </View>
               </View>

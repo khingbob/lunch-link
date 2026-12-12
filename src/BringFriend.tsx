@@ -39,7 +39,8 @@ export function BringFriend({ state, lunch, code, onJoined }: {
         ) : (
           <ul className="friend-rows">
             {friends.map(friend => {
-              const reason = inviteBlock(state.lobbies, lunch, friend);
+              const unavailable = inviteBlock(state.lobbies, lunch, friend);
+              const reason = state.blind && unavailable ? "Unavailable" : unavailable;
               return (
                 <li key={friend.id}>
                   {friend.name}

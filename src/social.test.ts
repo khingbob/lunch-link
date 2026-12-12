@@ -40,3 +40,15 @@ it("shows starts in the next 15 minutes on campus, including boundaries and excl
   expect(lastMinute(options, new Date("2026-07-14T10:00:01Z")).map(l => l.time)).toEqual(["12:15"]);
   expect(lastMinute(options, new Date("2026-07-15T10:00:00Z"))).toEqual([]);
 });
+
+import { searchLunches, blindPreview } from "./model";
+it("keeps the host out of blind previews, search and recommendation explanations until booking", () => {
+  const demo = restoreDemo(null);
+  const picks = recommendLunches(demo.lobbies, { languages: [], topics: [] }, DEMO_USER.id, { friends: ["sophie"] });
+  const pick = picks.find(m => m.lobby.id === "lunch-1")!;
+  expect(matchReason(pick, true)).not.toContain("Sophie");
+  expect(blindPreview(pick.lobby, true)).toBe(true);
+  expect(blindPreview({...pick.lobby, members:[...pick.lobby.members, DEMO_USER]}, true)).toBe(false);
+  expect(searchLunches([pick.lobby], dateKey(), null, "Sophie", undefined, true)).toEqual([]);
+  expect(restoreDemo(JSON.stringify({...demo, blind: true})).blind).toBe(true);
+});

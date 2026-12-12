@@ -32,7 +32,8 @@ export function BringFriend({ state, lunch, code, onJoined }: {
           </View>
         </>
       ) : friends.map(friend => {
-        const reason = inviteBlock(state.lobbies, lunch, friend);
+        const unavailable = inviteBlock(state.lobbies, lunch, friend);
+        const reason = state.blind && unavailable ? "Unavailable" : unavailable;
         return reason ? <Text key={friend.id} style={s.note}>{friend.name} · {reason}</Text> :
           <Action key={friend.id} label={`Join with ${friend.name}`} press={() => setSelected(friend.id)}/>;
       }))}

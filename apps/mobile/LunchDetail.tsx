@@ -88,8 +88,13 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
         </>}
       </View>}
       {joined && <Chat lunch={lunch} rooms={rooms}/>}
+      {state.blind && !joined ? <>
+        <Text style={s.text}>Meet your group after joining</Text>
+        <Text style={s.note}>{lunch.members.length} of {lunch.capacity} going · {lunch.languages.join(", ")}</Text>
+      </> : <>
       <People lunch={lunch}/>
       <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
+      </>}
       {!!lunch.tags?.length && <Text style={s.note}>Interests: {lunch.tags.join(", ")}</Text>}
       {!joined && !!lunch.description && <Text style={s.text}>{lunch.description}</Text>}
       {dates.length > 1 && (

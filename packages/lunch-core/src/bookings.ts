@@ -12,17 +12,22 @@ export function findByCode(lobbies: Lobby[], code: string) {
   return lobbies.find(lunch => lunch.date >= dateKey() && lunch.inviteCode === code.trim().toUpperCase());
 }
 
+export function blindPreview(lunch: Lobby, blind = false) {
+  return blind && !attending(lunch);
+}
+
 export function searchLunches(
   lobbies: Lobby[],
   date: string,
   window: LunchHours,
   query: string,
   mensa: Mensa = DEFAULT_MENSA,
+  blind = false,
 ) {
   const term = query.trim().toLowerCase();
   return lobbies.filter(lunch => lunch.location === mensa && lunch.date === date && lunch.visibility === "public" &&
     fitsHours(lunch, window) &&
-    [lunch.title, lunch.description, lunch.category, lunch.host.name, ...lunch.languages, ...(lunch.tags ?? [])]
+    [lunch.title, lunch.description, lunch.category, blindPreview(lunch, blind) ? "" : lunch.host.name, ...lunch.languages, ...(lunch.tags ?? [])]
       .some(value => value.toLowerCase().includes(term)));
 }
 

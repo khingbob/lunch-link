@@ -27,17 +27,17 @@ export function lunchRound(matches: Match[], date: string, window: LunchHours, p
   return { pick, total };
 }
 
-export function matchReason(match: Match) {
+export function matchReason(match: Match, blind = false) {
   const reasons = [];
   if (match.moodMatch) reasons.push(`${match.lobby.mood} fits your mood`);
   if (match.sharedInterests.length) reasons.push(`Matches ${match.sharedInterests.slice(0, 2).join(" & ")}`);
   else if (match.topicMatch) reasons.push(`Related topic · ${match.lobby.category}`);
   const friend = match.friendsAtTable[0];
   const familiar = match.pastLunchMates[0];
-  if (friend) reasons.push(`Your friend ${friend.name} is going`);
-  else if (familiar) reasons.push(`You’ve had lunch with ${familiar.name} before`);
+  if (friend && !blind) reasons.push(`Your friend ${friend.name} is going`);
+  else if (familiar && !blind) reasons.push(`You’ve had lunch with ${familiar.name} before`);
   if (match.sharedLanguages.length) reasons.push(`You speak ${match.sharedLanguages[0]}`);
-  return reasons.slice(0, 2).join(" · ") || `${match.lobby.host.name} has room at the table`;
+  return reasons.slice(0, 2).join(" · ") || (blind ? "Meet the group after joining" : `${match.lobby.host.name} has room at the table`);
 }
 
 export function surprisePick(matches: Match[], date: string, window: LunchHours,
