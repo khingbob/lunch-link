@@ -1,4 +1,5 @@
-import { dateKey, DEMO_USER, hasOverlap, joinLobby, type Lobby, type Member } from "../packages/lunch-core/src/index";
+import { joinSeries, seriesFrom } from "./series";
+import { dateKey, DEMO_USER, hasOverlap, type Lobby, type Member } from "../packages/lunch-core/src/index";
 
 export type FriendInvite = {
   lunchId: string;
@@ -32,23 +33,25 @@ export function sendInvite(lobbies: Lobby[], invites: FriendInvite[], lunch: Lob
 }
 
 export function respondInvite(
-  lobbies: Lobby[], invites: FriendInvite[], invite: FriendInvite, friend: Member, accept: boolean,
+  lobbies: Lobby[], invites: FriendInvite[], invite: FriendInvite, friend: Member, accept: boolean, regular = false,
 ): { lobbies: Lobby[]; invitations: FriendInvite[] } {
   const lunch = invitationLunch(lobbies, invite.lunchId);
   const pending = findInvite(invites, invite.lunchId, invite.friendId);
   if (!lunch || pending?.status !== "pending" || pending.friendId !== friend.id) {
     throw new Error("This invitation is no longer available.");
   }
+  const answered = new Set([lunch.id]);
   if (accept) {
     const blocked = inviteBlock(lobbies, lunch, friend);
     if (blocked) throw new Error(blocked);
-    const joined = joinLobby(lunch, friend, lunch.inviteCode);
-    lobbies = lobbies.map((item) => item.id === lunch.id ? joined : item);
+    lobbies = joinSeries(lobbies, lunch, friend, regular, lunch.inviteCode);
+    if (regular) seriesFrom(lobbies, lunch).forEach(date => answered.add(date.id));
   }
   return {
     lobbies,
     invitations: invites.map((item) =>
-      item === pending ? { ...item, status: accept ? "accepted" : "declined" } : item,
+      item.friendId === friend.id && answered.has(item.lunchId)
+        ? { ...item, status: accept ? "accepted" : "declined" } : item,
     ),
   };
 }

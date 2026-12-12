@@ -57,6 +57,20 @@ describe("friend invitations", () => {
     expect(declined.lobbies).toEqual(lobbies);
   });
 
+  it("lets a friend accept all dates or just one and updates related pending invites", () => {
+    const first: Lobby = { ...lunch, series: { id: lunch.id, frequency: "weekly" } };
+    const next = { ...first, date: dateKey(7), id: "another", inviteCode: "LL-OTHER" };
+    const invites = [pending, { ...pending, lunchId: next.id }];
+    const once = respondInvite([first, next], invites, pending, sophie, true);
+    expect(once.lobbies[1].members).not.toContain(sophie);
+    const all = respondInvite([first, next], invites, pending, sophie, true, true);
+    expect(all.lobbies.every(l => l.members.includes(sophie))).toBe(true);
+    expect(all.invitations.map(i => i.status)).toEqual(["accepted", "accepted"]);
+    const full = { ...next, members: [DEMO_USER, daniel] };
+    expect(() => respondInvite([first, full], invites, pending, sophie, true, true)).toThrow(/full/i);
+    expect(first.members).toHaveLength(1);
+  });
+
   it("expires invites when the lunch is cancelled, in the past, or the sender leaves", () => {
     for (const lobbies of [[], [{ ...lunch, date: dateKey(-1) }], [{ ...lunch, host: daniel, members: [daniel] }]]) {
       expect(() => respondInvite(lobbies, [pending], pending, sophie, true)).toThrow();

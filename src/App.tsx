@@ -694,11 +694,11 @@ export default function App() {
       toast.error((issue as Error).message);
     }
   }
-  function answerInvite(invite: FriendInvite, accept: boolean) {
+  function answerInvite(invite: FriendInvite, accept: boolean, regular = false) {
     const friend = friends.find(friend => friend.id === invite.friendId);
     if (!friend) return;
     try {
-      setState({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept) });
+      setState({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept, regular) });
       toast.success(`${friend.name} ${accept ? "joined the table" : "declined the invitation"}.`);
     } catch (issue) {
       toast.error((issue as Error).message);
