@@ -16,3 +16,9 @@ it("exports only the requested dates with individual tables, times and escaped t
   expect(text.endsWith("END:VCALENDAR\r\n")).toBe(true);
   for (const line of text.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
 });
+
+it("gives a meeting point when the host skips the table", () => {
+  const text = calendarFile([{ ...initialState().lobbies[0], tableNumber: undefined }]);
+  expect(text).toContain("LOCATION:Mensa Garching - 1. OG - Main stairs");
+  expect(text).not.toContain("undefined");
+});

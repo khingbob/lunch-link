@@ -1,4 +1,4 @@
-import { tablePlace, timeEnd, type Lobby } from "./model";
+import { meetingPoint, tablePlace, timeEnd, type Lobby } from "./model";
 
 // Fold calendar content lines by UTF-8 byte count without splitting characters.
 function fold(line: string) {
@@ -35,6 +35,7 @@ function calendarEvent(lobby: Lobby) {
       .replace(/\r\n?|\n/g, "\\n")
       .replace(/,/g, "\\,")
       .replace(/;/g, "\\;");
+  const directions = lunchDirections(lobby);
   const stamp = `${lobby.date.replaceAll("-", "")}T${lobby.time.replace(":", "")}00`;
   const end = `${lobby.date.replaceAll("-", "")}T${timeEnd(lobby.time).replace(":", "")}00`;
   return [
@@ -47,8 +48,14 @@ function calendarEvent(lobby: Lobby) {
     `DTSTART;TZID=Europe/Berlin:${stamp}`,
     `DTEND;TZID=Europe/Berlin:${end}`,
     `SUMMARY:${escape(lobby.title)}`,
-    `LOCATION:Mensa Garching - 1. OG - Table ${lobby.tableNumber} - Boltzmannstrasse 19`,
-    `DESCRIPTION:${escape(`${lobby.description}\nDemo table ${lobby.tableNumber}. ${tablePlace(lobby.tableNumber).directions} Meet by the main stairs if occupied.`)}`,
+    `LOCATION:Mensa Garching - 1. OG - ${meetingPoint(lobby)} - Boltzmannstrasse 19`,
+    `DESCRIPTION:${escape(`${lobby.description}\n${directions}`)}`,
     "END:VEVENT",
   ];
+}
+
+function lunchDirections(lobby: Lobby) {
+  return lobby.tableNumber === undefined
+    ? "Meet by the main stairs on the first floor and find seats together."
+    : `Demo table ${lobby.tableNumber}. ${tablePlace(lobby.tableNumber).directions} Meet by the main stairs if occupied.`;
 }

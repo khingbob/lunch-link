@@ -73,7 +73,11 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
                 <h2>{lunch.title}</h2>
                 <div className="feature-facts">
                   <span><Clock3 size={16}/>{lunch.time}–{timeEnd(lunch.time)}</span>
-                  <button onClick={() => onOpen(lunch, "map")}><MapPin size={16}/>Table {lunch.tableNumber}</button>
+                  {lunch.tableNumber === undefined ? (
+                    <span><MapPin size={16}/>{booking ? "Main stairs · 1. OG" : lunch.location}</span>
+                  ) : (
+                    <button onClick={() => onOpen(lunch, "map")}><MapPin size={16}/>Table {lunch.tableNumber}</button>
+                  )}
                   {lunch.series && <span>{cadence[lunch.series.frequency]}</span>}
                 </div>
                 <p className="feature-description">{lunch.description || lunch.category}</p>

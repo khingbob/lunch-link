@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CalendarDays, Check, Pencil, Repeat2 } from "lucide-react";
-import { DEMO_USER, friendlyDate, LUNCH_TIMES, LUNCH_ENDS, timeEnd, type Lobby, type TimeWindow } from "./model";
+import { DEMO_USER, friendlyDate, meetingPoint, LUNCH_TIMES, LUNCH_ENDS, timeEnd, type Lobby, type TimeWindow } from "./model";
 import { applyHours, groupHours, weekdays, type WeeklyHours } from "./schedule";
 import { matchesOn, type Match } from "./discovery";
 import { type Frequency } from "./series";
@@ -161,7 +161,6 @@ export function FrequencyPicker({ value, onChange, dates }: {
           <div>
             <strong>{dates.length} lunches over four weeks</strong>
             <p>{dates.length > 4 ? `Every day from ${shortDate(dates[0])} to ${shortDate(dates[dates.length - 1])}, including weekends` : dates.map(shortDate).join(" · ")}</p>
-            <p>Choose a table available on every date.</p>
           </div>
         </div>
       )}
@@ -183,7 +182,7 @@ export function SeriesSummary({ lunches }: { lunches: Lobby[] }) {
       <ul>
         {lunches.map(lunch => (
           <li key={lunch.id}>
-            <CalendarDays size={14}/>{shortDate(lunch.date)} · {lunch.time} · Table {lunch.tableNumber}
+            <CalendarDays size={14}/>{shortDate(lunch.date)} · {lunch.time} · {meetingPoint(lunch)}
             {lunch.members.some(m => m.id === DEMO_USER.id) ? <Check aria-label="Going" size={16}/> :
               lunch.members.length === lunch.capacity ? "Full" : null}
           </li>

@@ -1,4 +1,4 @@
-.heading-actions, .floor-controls, .floor-heading, .floor-legend, .floor-links,
+.heading-actions, .floor-controls, .floor-legend, .floor-links,
 .floor-controls label, .floor-legend span, .floor-links a, .table-locator summary,
 .table-locator a, .locator-action, .floor-counter {
   display: flex;
@@ -195,8 +195,18 @@
 .floor-links { flex-wrap: wrap; gap: 12px; margin: 19px 0 9px; }
 .floor-links a, .table-locator a, .locator-action { color: var(--green); font-size: 12px; font-weight: 700; }
 .floor-links a:hover, .table-locator a:hover { text-decoration: underline; }
-.floor-heading { margin-bottom: 12px; justify-content: space-between; font-size: 11px; color: #63766a; }
-.floor-heading h3, .floor-choice { color: var(--green-dark); font-size: 14px; font-weight: 700; }
+.optional-table, .optional-table button, .meeting-point {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #536b5f;
+  font-size: 13px;
+}
+.optional-table { justify-content: space-between; flex-wrap: wrap; }
+.optional-table button { padding: 0; min-height: 42px; }
+.optional-table button:hover { color: var(--green-dark); text-decoration: underline; }
+.optional-table button[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.meeting-point { margin: 0 0 16px; line-height: 1.5; }
 .table-picker .floor-note, .floor-info .floor-note, .table-locator .floor-note { color: #66766e; font-size: 12px; line-height: 1.5; margin: 6px 0; }
 .table-locator { margin-bottom: 16px; background: #edf3eb; padding: 0 14px; border-radius: 9px; }
 .table-locator[open] { padding-bottom: 14px; }

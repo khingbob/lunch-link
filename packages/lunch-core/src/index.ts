@@ -49,7 +49,7 @@ export type Lobby = {
   date: string;
   time: string;
   location: "Mensa Garching";
-  tableNumber: number;
+  tableNumber?: number;
   visibility: "public" | "private";
   inviteCode: string;
   host: Member;
@@ -104,6 +104,10 @@ export function tablePlace(number: number) {
   return { zone, row, seat, directions };
 }
 
+export function meetingPoint(lunch: Pick<Lobby, "tableNumber">) {
+  return lunch.tableNumber === undefined ? "Main stairs" : `Table ${lunch.tableNumber}`;
+}
+
 export function tableZone(number: number): string {
   return tablePlace(number).zone.name;
 }
@@ -116,20 +120,27 @@ function overlaps(lobby: Lobby, slot: Slot) {
 }
 
 export function occupiedTables(lobbies: Lobby[], slot: Slot) {
-  return new Set(lobbies.filter((lobby) => overlaps(lobby, slot)).map((lobby) => lobby.tableNumber));
+  const taken = new Set<number>();
+  for (const lunch of lobbies) {
+    if (lunch.tableNumber !== undefined && overlaps(lunch, slot)) taken.add(lunch.tableNumber);
+  }
+  return taken;
 }
 
 export function assertTableFree(lobbies: Lobby[], lunch: Lobby) {
-  if (occupiedTables(lobbies, lunch).has(lunch.tableNumber)) {
-    throw new Error(`Table ${lunch.tableNumber} is in use at this time. Choose another table.`);
+  if (lunch.tableNumber !== undefined && occupiedTables(lobbies, lunch).has(lunch.tableNumber)) {
+    throw new Error(`Table ${lunch.tableNumber} is in use at this time. Change or remove it.`);
   }
 }
 
-// Older sessions predate numbered tables. Keep existing choices when rolling
-// the sample schedule forward and assign a free number to any new conflict.
+// Resolve conflicts when demo fixtures roll forward. Leave unnumbered lunches alone.
 export function assignDemoTables(lobbies: Lobby[]): Lobby[] {
   const assigned: Lobby[] = [];
   for (const lunch of lobbies) {
+    if (lunch.tableNumber === undefined) {
+      assigned.push(lunch);
+      continue;
+    }
     const taken = occupiedTables(assigned, lunch);
     const available = TABLE_NUMBERS.filter((number) => !taken.has(number));
     const tableNumber = available.includes(lunch.tableNumber) ? lunch.tableNumber : available[0];
@@ -324,7 +335,7 @@ export function leaveLobby(lobby: Lobby, userId: string): Lobby {
 }
 
 function validateLunch(input: NewLobby): NewLobby {
-  if (!TABLE_NUMBERS.includes(input.tableNumber)) throw new Error("Choose a numbered table on the map.");
+  if (input.tableNumber !== undefined && !TABLE_NUMBERS.includes(input.tableNumber)) throw new Error("Choose a numbered table on the map.");
   if (input.title.trim().length < 5 || input.title.trim().length > 70)
     throw new Error("Give your lunch a title between 5 and 70 characters.");
   if (!CATEGORIES.includes(input.category))
@@ -349,6 +360,7 @@ function validateLunch(input: NewLobby): NewLobby {
     );
   return {
     ...input,
+    tableNumber: input.tableNumber,
     languages,
     title: input.title.trim(),
     description: input.description.trim().slice(0, 500),
@@ -528,7 +540,9 @@ export function restoreState(raw: string | null): AppState {
       .filter((lobby) => LUNCH_TIMES.includes(lobby.time))
       .map(({ language, languages, category, ...lobby }): Lobby => {
         const fixture = fixtures.find((item) => item.id === lobby.id);
-        if (!TABLE_NUMBERS.includes(lobby.tableNumber) && fixture) lobby.tableNumber = fixture.tableNumber;
+        if (lobby.tableNumber === undefined || !TABLE_NUMBERS.includes(lobby.tableNumber)) {
+          lobby.tableNumber = fixture?.tableNumber;
+        }
         const date = fixture && fixture.id !== PAST_SAMPLE_ID && !lobby.series && lobby.date < fixture.date &&
           !lobby.members.some((member) => member.id === DEMO_USER.id)
           ? fixture.date

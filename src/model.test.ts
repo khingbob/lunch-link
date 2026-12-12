@@ -1,3 +1,4 @@
+import { createSeries } from "./series";
 import { describe, expect, it } from "vitest";
 import {
   assertNoOverlap,
@@ -66,6 +67,25 @@ const input: NewLobby = {
 };
 
 describe("Mensa tables", () => {
+  it("lets groups meet without assigning or blocking a table, including after reload", () => {
+    const { tableNumber, ...withoutTable } = input;
+    const series = createSeries([], withoutTable, DEMO_USER, "weekly");
+    const another = createLobby(withoutTable, initialState().lobbies[0].host);
+    const joined = joinLobby(another, initialState().lobbies[1].host);
+    expect(() => assertTableFree(series, joined)).not.toThrow();
+    expect(occupiedTables([...series, joined], input).size).toBe(0);
+    const state = restoreDemo(JSON.stringify({ ...initialState(), lobbies: [...series, joined] }));
+    for (const lunch of [...series, joined]) {
+      const restored = state.lobbies.find(item => item.id === lunch.id)!;
+      expect(restored.tableNumber).toBeUndefined();
+      expect(restored.members).toEqual(lunch.members);
+    }
+    const numbered = updateLobby(series[0], { ...input, tableNumber }, DEMO_USER);
+    expect(occupiedTables([numbered], input)).toContain(tableNumber);
+    const cleared = updateLobby(numbered, withoutTable, DEMO_USER);
+    expect(cleared.tableNumber).toBeUndefined();
+  });
+
   it("maps 96 meeting points to distinct rows and positions in four sections", () => {
     expect(TABLE_NUMBERS).toHaveLength(96);
     expect(TABLE_ZONES).toHaveLength(4);

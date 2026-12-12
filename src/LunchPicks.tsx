@@ -3,7 +3,7 @@ import {
   ArrowLeft, Bird, Cherry, ChevronRight, Citrus, Clover,
   Fish, Flower2, Moon, RefreshCw, Sun,
 } from "lucide-react";
-import { friendlyDate, timeEnd, type Category, type Lobby } from "./model";
+import { friendlyDate, meetingPoint, timeEnd, type Category, type Lobby } from "./model";
 
 const signs = [
   { icon: Cherry, name: "Cherry", paper: "#ffccd7", ink: "#781333" },
@@ -29,7 +29,7 @@ export function TableSign({ lunch, onBack }: { lunch: Lobby; onBack: () => void 
     <div className="table-sign" style={{ backgroundColor: paper, color: ink }}>
       <p>LunchLink · Mensa Garching</p>
       <Icon aria-hidden="true" strokeWidth={1.6} />
-      <strong>Table {lunch.tableNumber}</strong>
+      <strong>{meetingPoint(lunch)}</strong>
       <p>{friendlyDate(lunch.date)} · {lunch.time}–{timeEnd(lunch.time)}</p>
       <p>Hold this up so your group can spot you.</p>
       <button className="button" onClick={onBack}><ArrowLeft size={16} /> Back to lunch</button>

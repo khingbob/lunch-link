@@ -15,7 +15,7 @@ Choose **Continue as a demo student**, then select conversation languages and in
 
 - Tap **Any time** to preview a break. Choose **Weekly** to apply one break to several days. Use **Custom time** to set a different start and finish.
 - Try **Tech & ideas** and **English** for the weekly sample. Join one date or the remaining series. **Manage** handles dates, calendar exports, leaving and cancellation.
-- Tap a table number to see its zone and row. **Table map** lets you jump to any of 96 fictional meeting points. The demo cannot reserve physical seats.
+- By default, meet at the main stairs on the first floor. Hosts can use **Add a table (optional)** when creating or editing a lunch. Tap a table number to see its zone and row. **Table map** lets you jump to any of 96 fictional meeting points. The demo cannot reserve physical seats.
 - After joining, use **Invite** to add a past lunch-mate and open the demo inbox. Try Lina at noon. You can also use **Enter invite code** with `LL-GARCH7`.
 - **Create lunch** supports one-time, daily, weekly and fortnightly schedules. Repeating lunches cover four weeks, including weekends for demonstrations.
 

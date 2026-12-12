@@ -1,6 +1,6 @@
 import { seriesFrom } from "./series";
 import { ArrowRight, Mail, UserPlus } from "lucide-react";
-import { friendlyDate, timeEnd, type Lobby, type Member } from "../packages/lunch-core/src/index";
+import { friendlyDate, meetingPoint, timeEnd, type Lobby, type Member } from "../packages/lunch-core/src/index";
 import { invitationLunch, inviteBlock, type FriendInvite } from "./invitations";
 import "./invitations.css";
 
@@ -69,11 +69,11 @@ export function FriendInbox({ friends, lobbies, invites, onRespond }: InviteProp
         return (
           <article key={`${lunch.id}-${friend.id}`} className="friend-letter">
             <h4>For {friend.name} · {lunch.title}</h4>
-            <p>{friendlyDate(lunch.date)}, {lunch.time}–{timeEnd(lunch.time)} · Table {lunch.tableNumber}</p>
+            <p>{friendlyDate(lunch.date)}, {lunch.time}–{timeEnd(lunch.time)} · {meetingPoint(lunch)}</p>
             {invite.status === "pending" && dates.length > 1 && (
               <details>
                 <summary>See all {dates.length} dates</summary>
-                {dates.map(date => <p key={date.id}>{friendlyDate(date.date)} · {date.time} · Table {date.tableNumber}</p>)}
+                {dates.map(date => <p key={date.id}>{friendlyDate(date.date)} · {date.time} · {meetingPoint(date)}</p>)}
               </details>
             )}
             {invite.status === "pending" ? (

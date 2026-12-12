@@ -12,10 +12,12 @@ import "./table-map.css";
 const buildingUrl = "https://nav.tum.de/building/5304";
 const floorPlanUrl = "https://www.tum.de/fileadmin/user_upload_87/ga45hiy/Mensa_GAR_1.OG_blau_75_.JPG";
 
+type MappedLunch = Lobby & { tableNumber: number };
+
 type PlanProps = {
   selected?: number;
   occupied?: Set<number>;
-  groups?: Lobby[];
+  groups?: MappedLunch[];
   onSelect?: (number: number) => void;
 };
 
@@ -114,25 +116,41 @@ function Legend({ hosting = false }: { hosting?: boolean }) {
 export function TablePicker({ selected, occupied, onSelect }: {
   selected?: number;
   occupied: Set<number>;
-  onSelect: (number: number) => void;
+  onSelect: (number?: number) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const conflict = selected !== undefined && occupied.has(selected);
   return (
-    <section className="table-picker">
-      <div className="floor-heading">
-        <h3>Choose a table</h3>
-        <span>1. OG · Mensa Garching</span>
+    <div className="table-picker">
+      <div className="optional-table">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <MapPin size={15}/>
+          {selected ? `Table ${selected} · Change` : "Add a table (optional)"}
+          <ChevronDown size={14}/>
+        </button>
+        {selected && (
+          <button type="button" onClick={() => { onSelect(); setOpen(false); }}>Remove table</button>
+        )}
       </div>
-      <FloorPlan selected={selected} occupied={occupied} onSelect={onSelect} />
-      <Legend hosting />
-      <p className="floor-choice" role="status">
-        {selected ? `Table ${selected} · ${tableZone(selected)}` : "Select a free table for your group."}
-      </p>
-      <p className="floor-note">Demo meeting points only. Seating at the Mensa is first come, first served.</p>
-    </section>
+      {conflict && <p className="form-error" role="alert">This table is in use. Change or remove it.</p>}
+      {open && (
+        <>
+          <p className="floor-note">Without a table, meet by the main stairs on the first floor. Table numbers are demo meeting points only.</p>
+          <FloorPlan selected={conflict ? undefined : selected} occupied={occupied} onSelect={number => {
+            onSelect(number);
+            setOpen(false);
+          }} />
+          <Legend hosting />
+        </>
+      )}
+    </div>
   );
 }
 
 export function TableLocator({ lunch, expanded }: { lunch: Lobby; expanded?: boolean }) {
+  if (lunch.tableNumber === undefined) {
+    return <p className="meeting-point"><MapPin size={16}/> Meet by the main stairs on the first floor.</p>;
+  }
   return (
     <details className="table-locator" open={expanded}>
       <summary>
@@ -162,13 +180,14 @@ export function TableExplorer({ lobbies, initialDay, onOpen, onCreate }: {
   const [date, setDate] = useState(initialDay);
   const [time, setTime] = useState("");
   const [selection, setSelection] = useState<number>();
-  const visible = lobbies.filter(lunch => lunch.date >= dateKey() &&
+  const visible = lobbies.filter((lunch): lunch is MappedLunch =>
+    lunch.tableNumber !== undefined && lunch.date >= dateKey() &&
     (lunch.visibility === "public" || lunch.members.some(({ id }) => id === DEMO_USER.id)));
   const groups = visible.filter((lunch) =>
     lunch.date === date && (!time || lunch.time === time),
   ).sort((a, b) => a.time.localeCompare(b.time));
   const mine = groups.find((lunch) => lunch.members.some(({ id }) => id === DEMO_USER.id));
-  const blocked = time ? occupiedTables(lobbies.filter((lunch) => !groups.includes(lunch)), { date, time }) : new Set<number>();
+  const blocked = time ? occupiedTables(lobbies.filter(lunch => !groups.some(group => group.id === lunch.id)), { date, time }) : new Set<number>();
   const selected = selection ?? mine?.tableNumber ?? groups[0]?.tableNumber ?? TABLE_NUMBERS.find(n => !blocked.has(n)) ?? 1;
   const open = [...new Set(groups.filter(lunch =>
     lunch.members.length < lunch.capacity && !lunch.members.some(m => m.id === DEMO_USER.id) &&

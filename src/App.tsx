@@ -241,7 +241,7 @@ function LobbyCard({
       </div>
       <div className="card-location">
         <MapPin size={14} />
-        <span>Mensa Garching · Table {lobby.tableNumber}</span>
+        <span>{lobby.location}{lobby.tableNumber && ` · Table ${lobby.tableNumber}`}</span>
         {lobby.visibility === "private" && (
           <span className="private-tag">
             <LockKeyhole size={11} /> Invite only
@@ -345,16 +345,14 @@ function LunchForm({
   const dates = seriesDates(date, frequency);
   const windowFor = (day: string) => availability?.date === day ? availability : hoursFor(day, weeklyHours);
   const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "");
-  const [choice, setChoice] = useState(lunch?.tableNumber ?? initialTable?.tableNumber);
+  const [tableNumber, setTableNumber] = useState(lunch?.tableNumber ?? initialTable?.tableNumber);
   const occupied = new Set(dates.flatMap(day =>
     [...occupiedTables(lobbies, { date: day, time: start, id: lunch?.id })],
   ));
-  const tableNumber = choice && !occupied.has(choice) ? choice : undefined;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     try {
-      if (!tableNumber) throw new Error("Select a free table on the map.");
       const input: NewLobby = {
         tableNumber,
         title: String(data.get("title")),
@@ -441,13 +439,9 @@ function LunchForm({
         setError("");
       }} dates={dates} />}
       {lunch?.series && <p className="muted-note">Changes apply to this date only.</p>}
-      <TablePicker selected={tableNumber} occupied={occupied} onSelect={(number) => {
-        setChoice(number);
-        setError("");
-      }} />
       <div className="capacity-row">
         <div>
-          <label htmlFor="capacity">Seats at your table</label>
+          <label htmlFor="capacity">Group size</label>
           <p>Including you. Small groups, better conversations.</p>
         </div>
         <div className="stepper">
@@ -505,6 +499,10 @@ function LunchForm({
           </label>
         </div>
       </fieldset>
+      <TablePicker selected={tableNumber} occupied={occupied} onSelect={number => {
+        setTableNumber(number);
+        setError("");
+      }} />
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -514,7 +512,7 @@ function LunchForm({
         <span>
           <Heart size={14} /> A little courage goes a long way.
         </span>
-        <button className="button primary" type="submit">
+        <button className="button primary" type="submit" disabled={tableNumber !== undefined && occupied.has(tableNumber)}>
           {lunch ? <Check size={17} /> : <Plus size={17} />}
           {lunch ? "Save changes" : "Create lunch"}
         </button>
@@ -781,7 +779,6 @@ export default function App() {
     setCategory("All lunches");
     setQuery("");
     setSeatsOnly(false);
-    toast.success(original ? "Lunch updated." : created.length > 1 ? `Created ${created.length} lunches.` : "Your table is open.");
   }
   function endBookings(lunches: Lobby[], cancel: boolean) {
     if (!state.user) return;
@@ -943,6 +940,7 @@ export default function App() {
       setModal(null);
       return;
     }
+    if (modal === "create" || modal === "edit") toast.dismiss();
     if (modal) popupRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [modal, selected, isJoined, isHost, showingSign, detailView]);
   const modalTitles: Record<Exclude<Modal, null>, string> = {
@@ -967,7 +965,7 @@ export default function App() {
     detail: selected
       ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · Mensa Garching`
       : "Details for this lunch.",
-    sign: "Show this sign to your lunch group at the table.",
+    sign: "Show this sign to help your group find you.",
     invite: "Enter the code your host shared with you.",
     pilot: "Small-group lunches at Mensa Garching.",
     feedback: "Share feedback about this prototype.",
@@ -1526,7 +1524,7 @@ export default function App() {
                               "This table is full"
                             ) : (
                               <>
-                                {remaining.length > 1 ? "Join this date only" : `Join table ${selected.tableNumber}`}
+                                {remaining.length > 1 ? "Join this date only" : "Join lunch"}
                                 <ArrowRight size={17} />
                               </>
                             )}

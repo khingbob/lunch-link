@@ -22,6 +22,7 @@ import {
   joinLobby,
   LANGUAGES,
   leaveLobby,
+  meetingPoint,
   recommendLunches,
   timeEnd,
   type Category,
@@ -99,7 +100,7 @@ function updateSession(session: DemoSession, action: Action): DemoSession {
           ? joinLobby(lobby, DEMO_USER)
           : leaveLobby(lobby, DEMO_USER.id);
         const status = action.type === "join"
-          ? `You joined ${lobby.title} · Table ${lobby.tableNumber}`
+          ? `You joined ${lobby.title} · ${meetingPoint(lobby)}`
           : `You left ${lobby.title}`;
         return {
           ...session,
@@ -172,7 +173,9 @@ function LunchCard({
         {friendlyDate(lobby.date)} · {timeRange(lobby.time, timeEnd(lobby.time))}
       </Text>
       <Text style={styles.body}>{lobby.location} · Hosted by {lobby.host.name}</Text>
-      <TableMap tableNumber={lobby.tableNumber} />
+      {lobby.tableNumber === undefined
+        ? <Text style={styles.body}>Meet by the main stairs on the first floor.</Text>
+        : <TableMap tableNumber={lobby.tableNumber} />}
       <Text style={styles.body}>{lobby.description}</Text>
       <Text style={styles.body}>{lobby.languages.join(", ")}</Text>
       {reasons.map((reason) => (
