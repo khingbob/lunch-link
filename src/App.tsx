@@ -1,6 +1,7 @@
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { ReminderWatch, Reminders } from "./Reminders";
 import { alarmMinutes } from "../packages/lunch-core/src/reminders";
+import { LunchDNA } from "./LunchDNA";
 import { Recap } from "./Recap";
 import { Chat } from "./Chat";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
@@ -1571,6 +1572,7 @@ export default function App() {
                     {isJoined && !isPast && (
                       <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
                     )}
+                    {isJoined && !isPast && <LunchDNA lunch={selected} state={state}/>}
                     {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
                     {blindPreview(selected, state.blind) ? (
                       <div className="lunch-group">

@@ -5,6 +5,7 @@ import {
   lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
   type Demo, type Lobby,
 } from "@lunchlink/core";
+import { LunchDNA } from "./LunchDNA";
 import { Chat } from "./Chat";
 import { InviteQR } from "./InviteQR";
 import { arrivals, canRelease, type Rooms } from "../../packages/lunch-core/src/useRooms";
@@ -88,6 +89,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
         </>}
       </View>}
       {joined && <Chat lunch={lunch} rooms={rooms}/>}
+      {joined && <LunchDNA lunch={lunch} state={state}/>}
       {state.blind && !joined ? <>
         <Text style={s.text}>Meet your group after joining</Text>
         <Text style={s.note}>{lunch.members.length} of {lunch.capacity} going · {lunch.languages.join(", ")}</Text>
