@@ -19,3 +19,13 @@ it("prioritizes the requested mood while retaining schedule and language constra
   expect(matchReason(picks[0])).toContain("Networking");
   expect(picks.every(m => m.sharedLanguages.includes("English"))).toBe(true);
 });
+
+import { surprisePick } from "./model";
+it("offers an unfamiliar topic without relaxing availability, venue or language", () => {
+  const { lobbies } = restoreDemo(null);
+  const matches = recommendLunches(lobbies, { languages: ["English"], topics: ["Tech & ideas"] }, DEMO_USER.id);
+  const first = surprisePick(matches, dateKey(), null, [], "lunch-1", () => 0);
+  expect(first?.lobby.id).toBe("lunch-4");
+  expect(surprisePick(matches, dateKey(), { start:"12:00", end:"13:00" }, [], "lunch-1")).toBeUndefined();
+  expect(surprisePick(matches, dateKey(), null, ["lunch-4"], "lunch-1")).toBeUndefined();
+});

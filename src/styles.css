@@ -2776,3 +2776,4 @@ button:disabled {
 .lobby-form .host-welcome input { margin:0; width:19px; height:19px; min-height:0; accent-color:var(--green); }
 .welcome-note { color:var(--green); font-size:13px; font-weight:600; }
 .card-top { flex-wrap:wrap; gap:6px; }
+.explore-options { display:grid; gap:16px; }

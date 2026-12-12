@@ -49,7 +49,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsWindow, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
@@ -1864,6 +1864,11 @@ export default function App() {
             )}
             {modal === "explore" && (
               <div className="explore-options">
+                <button className="button secondary full-width" onClick={() => {
+                  const extra = surprisePick(matches, day, availability, passed, featured?.id);
+                  if (extra) openDetails(extra.lobby);
+                  else toast("No new topics fit this break. Try another time.");
+                }}><Sparkles size={16}/> Surprise me</button>
                 <div className="category-filters" role="group" aria-label="Social mood">
                   {[undefined, ...MOODS].map(value => (
                     <button className={value === mood ? "category-chip selected" : "category-chip"}

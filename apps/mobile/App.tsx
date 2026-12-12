@@ -3,7 +3,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  surprisePick, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsWindow, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   type Lobby, type TimeWindow, type WeeklyHours,
@@ -203,6 +203,11 @@ function LunchLink() {
           <View style={s.stack}>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
+              <Action kind="outline" label="Surprise me" press={() => {
+                const extra = surprisePick(matches, day, hours, passed, feature?.id);
+                if (extra) { setExploring(false); open(extra.lobby); }
+                else Alert.alert("No new topics fit this break", "Try another time.");
+              }}/>
               <Text style={s.note}>Choose a mood to put matching groups first.</Text>
               <View style={s.row}>
                 {[undefined, ...MOODS].map(value => <Action key={value ?? "any"} label={value ?? "Any mood"}

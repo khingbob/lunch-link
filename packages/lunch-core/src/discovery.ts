@@ -20,7 +20,10 @@ export function browseOrder(lobbies: Lobby[], matches: Match[], passed: string[]
 export function lunchRound(matches: Match[], date: string, window: TimeWindow | null, passed: string[]) {
   const available = matchesOn(matches, date, window).filter(({ lobby }) => !passed.includes(lobby.id));
   const total = Math.min(3, passed.length + available.length);
-  const pick = passed.length < total ? available[0] : undefined;
+  // Let the final suggestion broaden the topic after two familiar picks were passed.
+  const change = passed.length === 2 && matches.filter(m => passed.includes(m.lobby.id) && m.topicMatch).length === 2
+    ? available.find(m => !m.topicMatch && !m.sharedInterests.length) : undefined;
+  const pick = passed.length < total ? change ?? available[0] : undefined;
   return { pick, total };
 }
 
@@ -35,4 +38,12 @@ export function matchReason(match: Match) {
   else if (familiar) reasons.push(`You’ve had lunch with ${familiar.name} before`);
   if (match.sharedLanguages.length) reasons.push(`You speak ${match.sharedLanguages[0]}`);
   return reasons.slice(0, 2).join(" · ") || `${match.lobby.host.name} has room at the table`;
+}
+
+export function surprisePick(matches: Match[], date: string, window: TimeWindow | null,
+  passed: string[], currentId?: string, random = Math.random) {
+  const options = matchesOn(matches, date, window).filter(match =>
+    !match.topicMatch && !match.sharedInterests.length &&
+    match.lobby.id !== currentId && !passed.includes(match.lobby.id));
+  return options[Math.floor(random() * options.length)];
 }
