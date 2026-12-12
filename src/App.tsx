@@ -1,3 +1,5 @@
+import { Chat } from "./Chat";
+import { lunchEnd } from "../packages/lunch-core/src/chat";
 import { InviteQR } from "./InviteQR";
 import { arrivals, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
 import { Roulette } from "./Roulette";
@@ -574,7 +576,7 @@ export default function App() {
   const [passed, setPassed] = useState<string[]>([]);
   const [expand, setExpand] = useState<"map" | "people">();
   const [returnToInvite, setReturnToInvite] = useState(false);
-  const [detailView, setDetailView] = useState<"Overview" | "Invite" | "Manage">("Overview");
+  const [detailView, setDetailView] = useState<"Overview" | "Chat" | "Invite" | "Manage">("Overview");
   const [regularOnly, setRegularOnly] = useState(false);
   const [friendsOnly, setFriendsOnly] = useState(false);
   const [registering, setRegistering] = useState(false);
@@ -1522,8 +1524,9 @@ export default function App() {
               <div className="lobby-detail">
                 {isJoined && !isPast && (
                   <div className="booking-nav" role="group" aria-label="Lunch details">
-                    {(["Overview", "Invite", "Manage"] as const).map(tab => (
-                      <button key={tab} aria-pressed={tab === detailView} onClick={() => { setExpand(undefined); setDetailView(tab); }}>
+                    {(["Overview", "Chat", "Invite", "Manage"] as const).map(tab => (
+                      <button key={tab} aria-pressed={tab === detailView} onClick={() => { setExpand(undefined); setDetailView(tab);
+                        if (tab === "Chat" && !rooms.reply && Date.now() < lunchEnd(selected)) void rooms.connect(selected); }}>
                         {tab}
                       </button>
                     ))}
@@ -1629,6 +1632,7 @@ export default function App() {
                     )}
                   </>
                 )}
+                {isJoined && !isPast && detailView === "Chat" && <Chat lunch={selected} rooms={rooms}/>}
                 {isJoined && !isPast && detailView === "Invite" && (
                   <>
                     <InviteFriends lunch={selected} friends={friends} lobbies={state.lobbies}

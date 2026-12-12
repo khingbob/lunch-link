@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import type { Connect } from "vite";
 import {
-  createLobby, DEMO_USER, joinLobby, leaveLobby, type Lobby, type Member,
+  createLobby, DEMO_USER, joinLobby, leaveLobby, timeEnd, type Lobby, type Member,
 } from "../packages/lunch-core/src/lunch";
 import type { RoomRequest, RoomReply } from "../packages/lunch-core/src/room";
 
@@ -12,6 +12,8 @@ type Room = {
   guests: Map<string, Member>;
   cancelled: boolean;
   statuses: Map<string, string>;
+  messages: RoomReply["messages"];
+  endsAt: number;
 };
 
 function member(value: Member): Member {
@@ -26,6 +28,14 @@ function addGuest(room: Room, client: string) {
   return guest;
 }
 
+// All Mensa slots are at midday, safely outside the DST transition hour.
+const munichHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" });
+function lunchEnd(lunch: Lobby) {
+  const utcNoon = Date.parse(lunch.date + "T12:00Z");
+  const offset = Number(munichHour.format(utcNoon)) - 12;
+  return Date.parse(lunch.date + "T" + timeEnd(lunch.time) + "Z") - offset * 3_600_000;
+}
+
 function openRoom(input: Lobby, code: string, client: string): Room {
   if (!input || typeof input.id !== "string" || !input.id || !Array.isArray(input.members) ||
       input.members.length > input.capacity) throw new Error("Invalid lunch.");
@@ -37,7 +47,10 @@ function openRoom(input: Lobby, code: string, client: string): Room {
     location, tableNumber, meetingSpot, visibility } = input;
   const lunch = createLobby({ title, description, category, languages, tags, mood, newcomers,
     capacity, date, time, location, tableNumber, meetingSpot, visibility }, host);
-  const room: Room = { lunch, guests: new Map(), cancelled: false, statuses: new Map() };
+  const room: Room = {
+    lunch, guests: new Map(), cancelled: false, statuses: new Map(),
+    messages: [], endsAt: lunchEnd(lunch),
+  };
   lunch.id = input.id;
   lunch.inviteCode = code;
   lunch.members = members.map(m => m.id === DEMO_USER.id ? addGuest(room, client) : m);
@@ -46,7 +59,7 @@ function openRoom(input: Lobby, code: string, client: string): Room {
 }
 
 // One in-memory store per demo server. Device identifiers never appear in the public roster.
-export function createRooms() {
+export function createRooms(now = Date.now) {
   const rooms = new Map<string, Room>();
   return function request(input: RoomRequest): RoomReply {
     const { client, op } = input;
@@ -61,6 +74,9 @@ export function createRooms() {
     const room = rooms.get(code);
     if (!room) throw new Error("Invite unavailable. Ask for a new code.");
     const { lunch } = room;
+    const at = now();
+    const chatEnded = at >= room.endsAt || room.cancelled;
+    if (chatEnded) room.messages.length = 0;
     let guest = room.guests.get(client);
     const joined = lunch.members.some(m => m.id === guest?.id);
     if (room.cancelled && op !== "get") throw new Error("This lunch was cancelled.");
@@ -93,10 +109,20 @@ export function createRooms() {
           room.statuses.set(guest.id, input.status);
         } else throw new Error("Choose an arrival status.");
         break;
+      case "send": {
+        if (!joined || !guest) throw new Error("Join this lunch to send a message.");
+        if (chatEnded) throw new Error("Lunch has ended. The group chat is closed.");
+        const text = input.text?.trim();
+        if (!text || text.length > 500) throw new Error("Write a message up to 500 characters.");
+        room.messages.push({ name: guest.name, text, at });
+        if (room.messages.length > 100) room.messages.shift();
+        break;
+      }
       case "cancel":
         if (lunch.host.id !== guest?.id) throw new Error("Only the host can cancel lunch.");
         room.cancelled = true;
         room.statuses.clear();
+        room.messages.length = 0;
         break;
       default:
         throw new Error("Unknown room action.");
@@ -108,7 +134,8 @@ export function createRooms() {
       [id === guest?.id ? DEMO_USER.id : id, status])) : {};
     return {
       lunch: { ...room.lunch, host: local(room.lunch.host), members: room.lunch.members.map(local) },
-      cancelled: room.cancelled, statuses, messages: [],
+      cancelled: room.cancelled, statuses, chatEnded: chatEnded || room.cancelled,
+      messages: attending ? room.messages.map(m => m.name === guest?.name ? { ...m, name: "You" } : m) : [],
     };
   };
 }

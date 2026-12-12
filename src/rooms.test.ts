@@ -73,3 +73,34 @@ it("shows live arrivals only to attendees, translating local IDs and clearing on
   request({ op: "leave", code, client: other });
   expect(request({ op: "get", code, client: host }).statuses).toEqual({});
 });
+
+it("keeps bounded, temporary messages private to attendees while lunch is active", () => {
+  const { request, code } = room();
+  const send = (text: string) => request({ op: "send", text, client: other, code });
+  expect(() => send("hi")).toThrow(/join/i);
+  request({ op: "join", client: other, code });
+  expect(() => send("  ")).toThrow(/message/i);
+  expect(() => send("a".repeat(501))).toThrow(/message/i);
+  expect(send("  hello  ").messages).toEqual([{ name: "You", text: "hello", at: expect.any(Number) }]);
+  const remote = request({ op: "get", client: host, code });
+  expect(remote.messages[0].name).toBe(remote.lunch.members[1].name);
+  expect(request({ op: "get", client: "outside", code }).messages).toEqual([]);
+  expect(request({ op: "leave", client: other, code }).messages).toEqual([]);
+  expect(request({ op: "cancel", client: host, code }).messages).toEqual([]);
+});
+
+it.each([["2099-12-18", "11:45"], ["2099-07-18", "10:45"]])(
+  "expires messages exactly at 12:45 in Munich on %s", (date, utc) => {
+    const end = Date.parse(date + "T" + utc + ":00Z");
+    let now = end - 1;
+    const request = createRooms(() => now);
+    const code = request({ op: "open", lunch: { ...lunch, date }, client: host }).lunch.inviteCode;
+    const send = () => request({ op: "send", client: host, text: "Hi!", code });
+    expect(send().messages).toHaveLength(1);
+    now = end;
+    expect(request({ op: "get", client: host, code })).toMatchObject({ chatEnded: true, messages: [] });
+    expect(() => send()).toThrow(/ended/i);
+    now -= 1;
+    expect(request({ op: "get", client: host, code }).messages).toEqual([]);
+  },
+);

@@ -251,3 +251,11 @@
 
 .feature-description.booked-meeting { display: block; }
 .pick-details { font: inherit; color: inherit; text-align:left; line-height:inherit; letter-spacing:inherit; }
+
+.lunch-chat { display: grid; gap: 16px; font-size: 15px; line-height: 1.5; color: var(--green-dark); }
+.lunch-chat [role=log] { max-height: 34dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.lunch-chat [role=log] p { padding-block: 6px; }
+.lunch-chat small { color: #536459; }
+.lunch-chat form { display: flex; gap: 8px; }
+.lunch-chat input { min-width: 0; flex: 1; padding: 10px; font-size: 16px; border: 1px solid #bdd1bf; border-radius: 10px; }
+@media (max-width: 380px) { .booking-nav button { font-size: 13px; } }

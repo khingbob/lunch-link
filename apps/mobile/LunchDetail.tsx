@@ -5,6 +5,7 @@ import {
   lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
   type Demo, type Lobby,
 } from "@lunchlink/core";
+import { Chat } from "./Chat";
 import { InviteQR } from "./InviteQR";
 import { arrivals, type Rooms } from "../../packages/lunch-core/src/useRooms";
 import { BringFriend } from "./BringFriend";
@@ -86,6 +87,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
           </Text>)}
         </>}
       </View>}
+      {joined && <Chat lunch={lunch} rooms={rooms}/>}
       <People lunch={lunch}/>
       <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
       {!!lunch.tags?.length && <Text style={s.note}>Interests: {lunch.tags.join(", ")}</Text>}
