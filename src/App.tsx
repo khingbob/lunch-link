@@ -66,6 +66,7 @@ import { calendarFile } from "./calendar";
 import { cadence, FrequencyPicker, HoursEditor, SeriesSummary } from "./ScheduleControls";
 import { FriendInbox, InviteFriends } from "./FriendInvites";
 
+import { LunchAgain } from "./LunchAgain";
 import { BringFriend } from "./BringFriend";
 import { Discover } from "./Discover";
 
@@ -1895,6 +1896,10 @@ export default function App() {
                 )}
                 <FriendInbox friends={friends} lobbies={state.lobbies} invites={state.invitations}
                   onRespond={answerInvite} />
+                <details className="group-names">
+                  <summary>Lunch again?</summary>
+                  <LunchAgain state={state} onChange={setState}/>
+                </details>
                 <section className="detail-members">
                   <h3>Your friends</h3>
                   {friends.length ? (

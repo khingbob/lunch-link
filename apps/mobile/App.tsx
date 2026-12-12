@@ -11,6 +11,7 @@ import {
 import { BreakPicker } from "./BreakPicker";
 import { HostLunch } from "./HostLunch";
 import { Preferences } from "./Preferences";
+import { LunchAgain } from "./LunchAgain";
 import { LunchDetail } from "./LunchDetail";
 import { Action, attempt, People, s } from "./ui";
 import { useDemo } from "./useDemo";
@@ -40,6 +41,7 @@ function LunchLink() {
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
   const [mood, setMood] = useState<Mood>();
+  const [again, setAgain] = useState(false);
   const [exploring, setExploring] = useState(false);
   const [passed, setPassed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -282,6 +284,8 @@ function LunchLink() {
             <Text style={s.text}>{venue.name}</Text>
             <Text style={s.note}>{preferences.languages.join(", ") || "All languages"} · {chosenInterests.join(", ") || "All interests"}</Text>
             <Action kind="outline" label="Edit Mensa & preferences" press={() => setForm("preferences")}/>
+            <Action kind="outline" label={again ? "Hide private choices" : "Lunch again?"} press={() => setAgain(!again)}/>
+            {again && <LunchAgain state={state} onChange={setState}/>}
             <Text style={s.h2}>Past lunch mates</Text>
             {mates.map(mate => {
               const friend = friends.includes(mate.id);
