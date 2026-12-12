@@ -1,0 +1,58 @@
+import { expect, it } from "vitest";
+import { createRooms } from "../server/rooms";
+import { DEMO_USER, initialState, type Lobby } from "./model";
+
+const lunch: Lobby = {
+  ...initialState().lobbies[0], host: DEMO_USER, members: [DEMO_USER], capacity: 3,
+  date: "2099-12-18", time: "12:00", series: { id: "series", frequency: "weekly" },
+};
+const host = "device-host";
+const other = "device-other";
+const friend = { id: "leo", name: "Leo", avatar: 14 };
+
+function room(snapshot = lunch) {
+  const request = createRooms();
+  const opened = request({ op: "open", lunch: snapshot, client: host });
+  const code = opened.lunch.inviteCode;
+  return { request, opened, code };
+}
+
+it("shares one date and personalizes the same roster for each device", () => {
+  const { request, opened, code } = room();
+  expect(code).toMatch(/^LL-R-[A-F0-9]{10}$/);
+  expect(opened.lunch).toMatchObject({ host: DEMO_USER, members: [DEMO_USER], id: lunch.id });
+  expect(opened.lunch.series).toBeUndefined();
+  const visitor = request({ op: "get", code: code.toLowerCase(), client: other });
+  expect(visitor.lunch.host.id).not.toBe(DEMO_USER.id);
+  const joined = request({ op: "join", code, client: other });
+  expect(joined.lunch.members).toEqual([visitor.lunch.host, DEMO_USER]);
+  const roster = request({ op: "get", code, client: host });
+  expect(roster.lunch.members[0]).toEqual(DEMO_USER);
+  expect(roster.lunch.members[1].name).not.toBe(visitor.lunch.host.name);
+  expect(JSON.stringify([roster, joined])).not.toContain("device-");
+  expect(request({ op: "join", code, client: other })).toEqual(joined);
+  expect(request({ op: "open", client: host, lunch }).lunch.inviteCode).not.toBe(code);
+});
+
+it("accepts both seats together or neither and protects host-only actions", () => {
+  const { request, code } = room();
+  expect(() => request({ op: "join", client: other, code, friend: DEMO_USER })).toThrow();
+  request({ op: "join", client: other, code, friend });
+  expect(() => request({ op: "join", client: "third", code })).toThrow(/full/i);
+  request({ op: "leave", client: other, code });
+  expect(() => request({ op: "join", client: "third", code, friend: { ...friend, id: "amy" } })).toThrow(/full/i);
+  expect(request({ op: "get", code, client: host }).lunch.members).toEqual([DEMO_USER, friend]);
+  expect(() => request({ op: "cancel", client: other, code })).toThrow(/host/i);
+  expect(() => request({ op: "leave", client: host, code })).toThrow(/host/i);
+  request({ op: "cancel", client: host, code });
+  expect(request({ op: "get", client: other, code }).cancelled).toBe(true);
+  expect(() => request({ op: "join", client: other, code })).toThrow(/cancel/i);
+});
+
+it("creates rooms for unjoined guests without conferring membership or host rights", () => {
+  const { request, code, opened } = room({ ...lunch, host: friend, members: [friend] });
+  expect(opened.lunch.members).toEqual([friend]);
+  expect(() => request({ op: "cancel", code, client: host })).toThrow(/host/);
+  expect(() => request({ op: "get", code: "missing", client: host })).toThrow(/invite/i);
+  expect(() => room({ ...lunch, members: [] })).toThrow();
+});

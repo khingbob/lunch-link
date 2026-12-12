@@ -1,5 +1,7 @@
 import { Roulette } from "./Roulette";
-import { useEffect, useState } from "react";
+import Constants from "expo-constants";
+import { makeUseRooms, shared } from "../../packages/lunch-core/src/useRooms";
+import { useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
@@ -16,6 +18,10 @@ import { LunchAgain } from "./LunchAgain";
 import { LunchDetail } from "./LunchDetail";
 import { Action, attempt, People, s } from "./ui";
 import { useDemo } from "./useDemo";
+
+const host = Constants.expoConfig?.hostUri?.split(":")[0] ?? "localhost";
+const service = process.env.EXPO_PUBLIC_LUNCH_URL || "http://" + host + ":5200";
+const useRooms = makeUseRooms({ useEffect, useRef, useState }, service, () => uuid.v4());
 
 const tabs = ["For you", "Search", "My lunches", "Profile"] as const;
 type Tab = typeof tabs[number];
@@ -60,6 +66,7 @@ function LunchLink() {
   const venue = mensaInfo(activeMensa);
   const hours = activeBreak(state, day);
   const selected = lobbies.find(l => l.id === selectedId);
+  const rooms = useRooms(state, setState, selected, message => Alert.alert("LunchLink", message));
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && (!hours || fitsWindow(l, hours)));
@@ -98,10 +105,10 @@ function LunchLink() {
   }
   function join(lunch: Lobby, regular: boolean) {
     attempt(() => {
-      const updated = joinSeries(lobbies, lunch, DEMO_USER, regular, code);
-      setState({ ...state, lobbies: updated });
-      setPassed([]);
-      open(lunch);
+      const updated = joinSeries(lobbies, lunch, DEMO_USER, regular, shared(lunch) ? lunch.inviteCode : code);
+      void rooms.book({ ...state, lobbies: updated }).then(joined => {
+        if (joined) { setPassed([]); open(lunch); }
+      });
     });
   }
   function applyDayBreak(value: TimeWindow | null) {
@@ -134,7 +141,7 @@ function LunchLink() {
     ));
   }
 
-  if (selected) return <LunchDetail lunch={selected} code={code} state={state} update={setState} back={back}
+  if (selected) return <LunchDetail rooms={rooms} lunch={selected} code={shared(selected) ? selected.inviteCode : code} state={state} update={setState} back={back}
     join={regular => join(selected, regular)} signing={signing} toggleSign={() => setSigning(!signing)}/>;
 
   const header = (
@@ -292,7 +299,12 @@ function LunchLink() {
             <View style={s.inline}>
               <TextInput style={[s.input, s.flex]} accessibilityLabel="Invite code" autoCapitalize="characters"
                 placeholder="Invite code" placeholderTextColor="#65796b" value={code} autoCorrect={false} onChangeText={setCode}/>
-              <Action label="Open" press={() => {
+              <Action label="Open" press={async () => {
+                if (code.trim().toUpperCase().startsWith("LL-R-")) {
+                  const result = await rooms.run({ op: "get", code: code.trim().toUpperCase() });
+                  if (result) open(result.lunch);
+                  return;
+                }
                 const lunch = findByCode(lobbies, code);
                 if (lunch) open(lunch);
                 else Alert.alert("No upcoming lunch found", "Check the code or try LL-GARCH7.");

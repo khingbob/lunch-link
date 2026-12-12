@@ -1,3 +1,5 @@
+import { InviteQR } from "./InviteQR";
+import { makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
 import { Roulette } from "./Roulette";
 import {
   useEffect,
@@ -537,6 +539,9 @@ function LunchForm({
   );
 }
 
+const useRooms = makeUseRooms({ useEffect, useRef, useState }, window.location.origin,
+  () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"));
+
 export default function App() {
   const [state, setState] = useState<ReturnType<typeof restoreDemo>>(() => {
     try {
@@ -589,6 +594,10 @@ export default function App() {
   const today = dateKey();
   const availability = activeBreak(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
+  const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast.error(message));
+  useEffect(() => {
+    if (modal === "detail" && !selected) setModal(null);
+  }, [modal, selected]);
   const myLunches = state.lobbies.filter((lobby) =>
     lobby.members.some((member) => member.id === state.user?.id),
   );
@@ -777,11 +786,11 @@ export default function App() {
     setView("discover");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function join(lobby: Lobby, code?: string, regular = false) {
+  async function join(lobby: Lobby, code?: string, regular = false) {
     if (!state.user || lobby.date < today) return;
     try {
-      const lobbies = joinSeries(state.lobbies, lobby, state.user, regular, code);
-      setState({ ...state, lobbies });
+      const lobbies = joinSeries(state.lobbies, lobby, state.user, regular, shared(lobby) ? lobby.inviteCode : code);
+      if (!await rooms.book({ ...state, lobbies })) return;
       openDetails(lobby);
     } catch (issue) {
       toast.error((issue as Error).message);
@@ -809,8 +818,9 @@ export default function App() {
     setQuery("");
     setSeatsOnly(false);
   }
-  function endBookings(lunches: Lobby[], cancel: boolean) {
+  async function endBookings(lunches: Lobby[], cancel: boolean) {
     if (!state.user) return;
+    if (!await rooms.depart(lunches)) return;
     const ids = new Set(lunches.map(lunch => lunch.id));
     const userId = state.user.id;
     const lobbies = cancel ? state.lobbies.filter(lunch => !ids.has(lunch.id)) :
@@ -826,9 +836,9 @@ export default function App() {
   async function copyInvite(lobby: Lobby) {
     try {
       await navigator.clipboard.writeText(
-        `${window.location.origin}/?invite=${lobby.inviteCode}`,
+        rooms.url || lobby.inviteCode,
       );
-      toast.success("Invite link copied.");
+      toast.success(rooms.url ? "Invite link copied." : "Code copied.");
     } catch {
       toast.error(
         "Clipboard access is unavailable. Copy the invite code below instead.",
@@ -847,8 +857,17 @@ export default function App() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success("Your calendar invite is ready.");
   }
-  function redeem(event: FormEvent<HTMLFormElement>) {
+  async function redeem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const code = inviteCode.trim().toUpperCase();
+    if (code.startsWith("LL-R-")) {
+      const room = await rooms.run({ op: "get", code });
+      if (room) {
+        window.history.replaceState(null, "", window.location.pathname);
+        openDetails(room.lunch);
+      } else setInviteError("Check the code and make sure you’re on the same Wi-Fi.");
+      return;
+    }
     const lobby = state.lobbies.find(
       (item) => item.inviteCode === inviteCode.trim().toUpperCase(),
     );
@@ -1569,8 +1588,8 @@ export default function App() {
                     {!isJoined && !isPast && (
                       <>
                         {!conflict && selected.capacity - selected.members.length >= 2 &&
-                          <BringFriend key={selected.id} state={state} lunch={selected} code={inviteCode}
-                            onJoined={next => { setState(next); openDetails(selected); }}/>}
+                          <BringFriend key={selected.id} state={state} lunch={selected} code={shared(selected) ? selected.inviteCode : inviteCode}
+                            onJoined={async next => { if (await rooms.book(next)) openDetails(selected); }}/>}
                         {selected.series && <SeriesSummary lunches={remaining}/>}
                         <div className="join-choices">
                           {remaining.length > 1 && (
@@ -1606,15 +1625,19 @@ export default function App() {
                         setReturnToInvite(true);
                         setModal("friends");
                       }} />
+                    {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
+                      <button className="button secondary full-width" onClick={() => rooms.connect(selected)}>
+                        {rooms.error ? "Reconnect QR invite" : "Create QR invite"}
+                      </button>}
                     <div className="invite-box">
                       <label htmlFor="share-code">Invite code</label>
                       <div>
                         <input id="share-code" value={selected.inviteCode} readOnly/>
                         <button className="button secondary" onClick={() => copyInvite(selected)}>
-                          <Copy size={14} /> Copy invite
+                          <Copy size={14} /> {rooms.url ? "Copy invite" : "Copy code"}
                         </button>
                       </div>
-                      <small>Demo invites work in this browser only.</small>
+                      <small>{rooms.url ? "Share this date on the same Wi-Fi." : "Create a QR invite to share across devices."}</small>
                     </div>
                   </>
                 )}
@@ -1646,7 +1669,7 @@ export default function App() {
                           <CalendarPlus size={16} /> Export {bookedDates.length} dates
                         </button>
                       )}
-                      {isHost && (
+                      {isHost && !shared(selected) && (
                         <button className="button secondary" onClick={() => setModal("edit")}>
                           Edit lunch
                         </button>
@@ -1692,7 +1715,7 @@ export default function App() {
                   </p>
                 )}
                 <p className="muted-note">
-                  Invites work within this browser. Try the sample code{" "}
+                  Use a shared QR code or try the sample code{" "}
                   <button
                     className="text-button"
                     type="button"

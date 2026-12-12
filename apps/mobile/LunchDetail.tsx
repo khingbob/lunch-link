@@ -5,12 +5,14 @@ import {
   lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
   type Demo, type Lobby,
 } from "@lunchlink/core";
+import { InviteQR } from "./InviteQR";
+import type { Rooms } from "../../packages/lunch-core/src/useRooms";
 import { BringFriend } from "./BringFriend";
 import { TableMap } from "./TableMap";
 import { Action, attempt, People, s } from "./ui";
 
-export function LunchDetail({ lunch, code, state, update, back, join, signing, toggleSign }: {
-  lunch: Lobby; code?: string; state: Demo; update: (next: Demo) => void; back: () => void;
+export function LunchDetail({ rooms, lunch, code, state, update, back, join, signing, toggleSign }: {
+  rooms: Rooms; lunch: Lobby; code?: string; state: Demo; update: (next: Demo) => void; back: () => void;
   join: (regular: boolean) => void; signing: boolean; toggleSign: () => void;
 }) {
   const [inviting, setInviting] = useState(false);
@@ -32,7 +34,8 @@ export function LunchDetail({ lunch, code, state, update, back, join, signing, t
     const title = following ? `${verb} this and later bookings (${booked})?` : `${verb} this lunch?`;
     Alert.alert(title, host ? "This removes the selected dates for everyone." : "Your seats will be released.", [
       { text: "Keep booking", style: "cancel" },
-      { text: verb, style: "destructive", onPress: () => {
+      { text: verb, style: "destructive", onPress: async () => {
+        if (!await rooms.depart(following ? dates.filter(attending) : [lunch])) return;
         update(depart(state, lunch, following));
         back();
       } },
@@ -82,7 +85,7 @@ export function LunchDetail({ lunch, code, state, update, back, join, signing, t
       {!joined ? blocked ? <Text style={s.text}>{blocked}</Text> : (
         <>
           {lunch.capacity - lunch.members.length >= 2 &&
-            <BringFriend state={state} lunch={lunch} code={code} onJoined={update}/>}
+            <BringFriend state={state} lunch={lunch} code={code} onJoined={next => void rooms.book(next)}/>}
           <Action kind="primary" label={dates.length > 1 ? "Join this date only" : "Join lunch"} press={() => join(false)}/>
           {dates.length > 1 && <Action kind="outline" label={`Join all ${dates.length} dates`} press={() => join(true)}/>}
         </>
@@ -92,8 +95,10 @@ export function LunchDetail({ lunch, code, state, update, back, join, signing, t
           <Action kind="outline" label={inviting ? "Hide invitations" : "Invite friends"} press={() => setInviting(!inviting)}/>
           {inviting && (
             <View style={s.stack}>
+              {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
+                <Action label={rooms.error ? "Reconnect QR invite" : "Create QR invite"} kind="outline" press={() => rooms.connect(lunch)}/>}
               <Text selectable style={s.h2}>Invite code · {lunch.inviteCode}</Text>
-              <Text style={s.note}>Invitations stay on this device. You can try your friend’s response here.</Text>
+              <Text style={s.note}>Share a QR invite on the same Wi-Fi. Simulate friends’ replies below.</Text>
               {!friends.length && <Text style={s.text}>Add past lunch mates in Profile to invite them.</Text>}
               {friends.map(friend => {
                 const invite = state.invitations.find(i => i.friendId === friend.id && i.lunchId === lunch.id);
