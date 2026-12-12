@@ -297,7 +297,7 @@ function validateLunch(input: NewLobby): NewLobby {
   };
 }
 
-function hasOverlap(
+export function hasOverlap(
   lobbies: Lobby[],
   lunch: Pick<Lobby, "date" | "time"> & { id?: string },
   memberIds: string[],

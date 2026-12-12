@@ -12,11 +12,35 @@ import {
   normalizeLanguages,
   recommendLunches,
   restoreState,
+  restoreDemo,
+  suggestedStart,
   timeEnd,
   updateLobby,
   validWindow,
   type NewLobby,
 } from "./model";
+
+describe("demo discovery", () => {
+  it("adds public tables for both future day shortcuts to existing sessions only once", () => {
+    const restored = restoreDemo(JSON.stringify(initialState()));
+    for (const date of [dateKey(1), dateKey(2)]) {
+      const tables = restored.lobbies.filter((lunch) => lunch.date === date);
+      expect(tables.length).toBeGreaterThan(1);
+      expect(tables.every((lunch) => lunch.visibility === "public" &&
+        lunch.members.some(({ id }) => id === lunch.host.id))).toBe(true);
+    }
+    const future = restored.lobbies.find((lunch) => lunch.date === dateKey(1))!;
+    future.members.push(DEMO_USER);
+    expect(restoreDemo(JSON.stringify(restored)).lobbies).toEqual(restored.lobbies);
+  });
+  it("offers a host a full slot within their break, avoiding their bookings", () => {
+    const booking = joinLobby(initialState().lobbies[0], DEMO_USER);
+    const availability = { date: dateKey(), start: "12:15", end: "14:00" };
+    expect(suggestedStart([booking], dateKey(), availability)).toBe("12:45");
+    expect(suggestedStart([booking], dateKey(1), availability)).toBe("12:00");
+    expect(suggestedStart([booking], dateKey(), { ...availability, end: "13:00" })).toBeUndefined();
+  });
+});
 
 const input: NewLobby = {
   title: "Lunch with new friends",

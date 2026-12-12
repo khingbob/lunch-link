@@ -67,7 +67,8 @@ import {
   joinLobby,
   leaveLobby,
   recommendLunches,
-  restoreState,
+  restoreDemo,
+  suggestedStart,
   timeEnd,
   updateLobby,
   validWindow,
@@ -77,6 +78,7 @@ import {
   type Member,
   type NewLobby,
   type Preferences,
+  type TimeWindow,
 } from "./model";
 import { LanguageOptions, PreferenceForm } from "./PreferenceForm";
 
@@ -318,10 +320,18 @@ function FriendRows({ members, friends, onToggle }: {
 
 function LunchForm({
   lunch,
+  lobbies,
+  initialDate = dateKey(),
+  initialTopic,
+  availability = null,
   defaultLanguage,
   onSubmit,
 }: {
   lunch?: Lobby;
+  lobbies: Lobby[];
+  initialDate?: string;
+  initialTopic?: Category;
+  availability?: TimeWindow | null;
   defaultLanguage?: string;
   onSubmit: (input: NewLobby) => void;
 }) {
@@ -329,6 +339,8 @@ function LunchForm({
   const [visibility, setVisibility] = useState(lunch?.visibility ?? "public");
   const [error, setError] = useState("");
   const [languages, setLanguages] = useState(lunch?.languages ?? [defaultLanguage ?? "English"]);
+  const [date, setDate] = useState(lunch?.date ?? initialDate);
+  const start = lunch?.time ?? suggestedStart(lobbies, date, availability);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -374,7 +386,7 @@ function LunchForm({
       </label>
       <label>
         Topic
-        <select name="category" defaultValue={lunch?.category}>
+        <select name="category" defaultValue={lunch?.category ?? initialTopic}>
           {CATEGORIES.map((category) => (
             <option key={category}>{category}</option>
           ))}
@@ -391,13 +403,15 @@ function LunchForm({
             type="date"
             name="date"
             min={dateKey()}
-            defaultValue={lunch?.date ?? dateKey()}
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
             required
           />
         </label>
         <label>
           Start time
-          <select name="time" defaultValue={lunch?.time ?? "12:00"}>
+          <select key={date} name="time" defaultValue={start ?? ""} required>
+            {!start && <option value="" disabled>Choose a time</option>}
             {LUNCH_TIMES.map((time) => (
               <option key={time} value={time}>
                 {time} - {timeEnd(time)}
@@ -406,6 +420,7 @@ function LunchForm({
           </select>
         </label>
       </div>
+      {!start && <p className="muted-note">Your bookings fill this window. Pick another time or date.</p>}
       <div className="fixed-location">
         <MapPin size={20} />
         <div>
@@ -495,9 +510,9 @@ function LunchForm({
 export default function App() {
   const [state, setState] = useState<AppState>(() => {
     try {
-      return restoreState(localStorage.getItem(STORAGE_KEY));
+      return restoreDemo(localStorage.getItem(STORAGE_KEY));
     } catch {
-      return restoreState(null);
+      return restoreDemo(null);
     }
   });
   const [view, setView] = useState<View>("discover");
@@ -565,7 +580,7 @@ export default function App() {
       setModal("invite");
     }
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) setState(restoreState(event.newValue));
+      if (event.key === STORAGE_KEY) setState(restoreDemo(event.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -581,6 +596,8 @@ export default function App() {
   }, []);
 
   function navigate(next: View) {
+    if (view !== next) setQuery("");
+    if (next === "lunches") setLunchTab("all");
     setView(next);
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -1300,7 +1317,7 @@ export default function App() {
                     {view === "discover" && (
                       <span className="today-pill">
                         <span />
-                        {friendlyDate(day)}
+                        {day === "custom" ? "Pick a date" : friendlyDate(day)}
                       </span>
                     )}
                   </div>
@@ -1391,7 +1408,7 @@ export default function App() {
                         type="date"
                         min={dateKey()}
                         onChange={(event) => {
-                          if (event.target.value) setDay(event.target.value);
+                          if (event.target.value && event.target.validity.valid) setDay(event.target.value);
                         }}
                         autoFocus
                       />
@@ -1409,7 +1426,7 @@ export default function App() {
                       </label>
                     </div>
                   )}
-                  {view === "discover" && (
+                  {view === "discover" && day === today && (
                     <div className="today-availability">
                       <Clock3 size={16} aria-hidden="true" />
                       <span>
@@ -1430,7 +1447,7 @@ export default function App() {
                       </button>
                     </div>
                   )}
-                  {timePickerOpen && view === "discover" && (
+                  {timePickerOpen && view === "discover" && day === today && (
                     <form id="lunch-time-picker" className="advanced-filters lunch-window" onSubmit={matchToday}>
                       <label>
                         From
@@ -1799,12 +1816,20 @@ export default function App() {
               </Dialog.Description>
             </div>
             {modal === "create" && (
-              <LunchForm defaultLanguage={state.preferences?.languages[0]} onSubmit={(input) => submitLunch(input)} />
+              <LunchForm
+                lobbies={state.lobbies}
+                initialDate={view === "discover" && day !== "custom" ? day : today}
+                initialTopic={view === "discover" && category !== "All lunches" ? category : state.preferences?.topics[0]}
+                availability={availability}
+                defaultLanguage={state.preferences?.languages[0]}
+                onSubmit={(input) => submitLunch(input)}
+              />
             )}
             {modal === "edit" && selected && isHost && !isPast && (
               <LunchForm
                 key={selected.id}
                 lunch={selected}
+                lobbies={state.lobbies}
                 onSubmit={(input) => submitLunch(input, selected)}
               />
             )}
