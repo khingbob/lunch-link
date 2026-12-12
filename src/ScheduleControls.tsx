@@ -13,7 +13,7 @@ const defaultWindow = { start: "12:00", end: "13:00" };
 export const cadence = { once: "One time", daily: "Daily", weekly: "Weekly", fortnightly: "Every two weeks" };
 
 const workweek = weekdays.slice(0, 5);
-const presets = [null, { start: "11:30", end: "12:30" }, defaultWindow, { start: "12:30", end: "13:30" }];
+const presets = [null, defaultWindow];
 const FULL_DAY_WINDOW = { start: BREAK_MARKS[0], end: BREAK_MARKS[BREAK_MARKS.length - 1] };
 
 function timeLabel(value: TimeWindow | null) {
@@ -21,6 +21,7 @@ function timeLabel(value: TimeWindow | null) {
 }
 
 function dayLabel(selected: number[]) {
+  selected = weekdays.filter(day => selected.includes(day));
   if (selected.length === 7) return "Every day";
   if (selected.join() === workweek.join()) return "Mon–Fri";
   return selected.map(day => days[day].slice(0, 3)).join(", ");
@@ -62,29 +63,11 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
       if (weekly) onSave(applyHours(hours, selected, value), selected);
       else onDay(value && { ...value, date });
     }}>
-      <div className="hours-mode" role="group" aria-label="Repeat">
-        {[false, true].map(repeat => (
-          <button type="button" key={String(repeat)} aria-pressed={weekly === repeat}
-            onClick={() => setWeekly(repeat)}>
-            {repeat ? "Repeat on weekdays" : `Only ${friendlyDate(date).toLowerCase()}`}
-          </button>
-        ))}
-      </div>
-
-      <div className="hours-presets" role="group" aria-label="Lunch break">
-        {presets.map(preset => (
-          <button type="button" key={timeLabel(preset)}
-            aria-pressed={timeLabel(value) === timeLabel(preset)}
-            onClick={() => setValue(preset)}>
-            {timeLabel(preset)}
-          </button>
-        ))}
-      </div>
-
       <div className="hours-range">
         <div className="hours-range-header">
-          <span>Adjust break window</span>
-          <strong>{value ? `${value.start} – ${value.end}` : "Any time (11:00–14:00)"}</strong>
+          <div>Free from<strong>{BREAK_MARKS[startSlot]}</strong></div>
+          <span>{(endSlot - startSlot) * 15} min</span>
+          <div>Finish by<strong>{BREAK_MARKS[endSlot]}</strong></div>
         </div>
         <Slider.Root
           className="break-slider"
@@ -133,6 +116,19 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
         </div>
       </div>
 
+      <div className="hours-presets" role="group" aria-label="Lunch break">
+        {presets.map(preset => (
+          <button type="button" key={timeLabel(preset)}
+            aria-pressed={timeLabel(value) === timeLabel(preset)}
+            onClick={() => setValue(preset)}>
+            {timeLabel(preset)}
+          </button>
+        ))}
+      </div>
+      <label className="repeat-toggle">
+        <Repeat2 size={17}/> Repeat weekly
+        <input type="checkbox" checked={weekly} onChange={event => setWeekly(event.target.checked)}/>
+      </label>
       {weekly && (
         <div className="hours-repeat-box">
           <div className="hours-caption">
@@ -159,11 +155,10 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
         </div>
       )}
 
-      <p className="hours-preview" role="status">
+      {(!weekly || selected.includes(weekday)) && <p className="hours-preview" role="status">
         {count === 0 ? "No matching lunches in this break." :
           `${count} ${count === 1 ? "lunch fits" : "lunches fit"} your preferences and schedule.`}
-        {weekly && selected.length > 0 && ` Repeats ${dayLabel(selected)}.`}
-      </p>
+      </p>}
 
       {weekly && groups.length > 0 && (
         <div className="hours-saved">
@@ -183,7 +178,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
         </div>
       )}
       <button className="button primary full-width" type="submit" disabled={weekly && !selected.length}>
-        <Check size={16}/> {weekly ? `Save for ${dayLabel(selected) || "weekdays"}` : "Show lunches"}
+        <Check size={16}/> {weekly ? selected.length ? `${value ? "Save" : "Clear"} for ${dayLabel(selected)}` : "Select days" : "Show lunches"}
       </button>
     </form>
   );

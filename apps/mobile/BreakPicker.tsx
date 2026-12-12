@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, StyleSheet, Switch, Text, View, type GestureResponderEvent } from "react-native";
 import {
-  BREAK_MARKS, applyHours, friendlyDate, groupHours, matchesOn, stepBreakBound,
+  BREAK_MARKS, MIN_BREAK_STEPS, adjustBreakWindow, breakSlot, applyHours, friendlyDate, groupHours, matchesOn, stepBreakBound,
   weekdays, type Match, type TimeWindow, type WeeklyHours,
 } from "@lunchlink/core";
 import { Action, s } from "./ui";
@@ -10,9 +10,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WORKWEEK = weekdays.slice(0, 5);
 const PRESETS: (TimeWindow | null)[] = [
   null,
-  { start: "11:30", end: "12:30" },
   { start: "12:00", end: "13:00" },
-  { start: "12:30", end: "13:30" },
 ];
 const FULL_WINDOW = { start: BREAK_MARKS[0], end: BREAK_MARKS[BREAK_MARKS.length - 1] };
 
@@ -21,6 +19,7 @@ function windowLabel(value: TimeWindow | null) {
 }
 
 function dayListLabel(days: number[]) {
+  days = weekdays.filter(day => days.includes(day));
   if (days.length === 7) return "Every day";
   if (days.join() === WORKWEEK.join()) return "Mon–Fri";
   return days.map(d => DAYS[d]).join(", ");
@@ -62,18 +61,70 @@ export function BreakPicker({
     setDraft(normalizeWindow(stepBreakBound(activeBounds, bound, delta)));
   }
 
+  const width = useRef(0);
+  const drag = useRef<0 | 1 | null>(null);
+  const left = breakSlot(activeBounds.start);
+  const right = breakSlot(activeBounds.end);
+  const last = BREAK_MARKS.length - 1;
+  function move(event: GestureResponderEvent) {
+    if (!width.current) return;
+    const slot = Math.round(event.nativeEvent.locationX / width.current * last);
+    if (drag.current === null) drag.current = Math.abs(slot - left) <= Math.abs(slot - right) ? 0 : 1;
+    const thumb = drag.current;
+    setDraft(previous => {
+      const current = previous ?? FULL_WINDOW;
+      const next = adjustBreakWindow(current, thumb === 0 ? slot : breakSlot(current.start),
+        thumb === 1 ? slot : breakSlot(current.end), thumb);
+      return normalizeWindow(next);
+    });
+  }
+
   return (
     <View style={styles.sheet}>
       <View style={s.row}>
         <Text style={s.h2}>When are you free?</Text>
         <Action label="Close" press={onClose} />
       </View>
-
-      <View style={s.inline}>
-        <Action label={`Only ${friendlyDate(day)}`} selected={!repeat} press={() => setRepeat(false)} />
-        <Action label="Repeat on weekdays" selected={repeat} press={() => setRepeat(true)} />
+      <Text style={s.note}>{friendlyDate(day)} · Drag the ends or tap + and −. Lunch takes 45 minutes.</Text>
+      <View style={styles.adjustBox}>
+        {(["start", "end"] as const).map(bound => {
+          const label = bound === "start" ? "start" : "finish";
+          return (
+            <View key={bound} style={styles.bound}>
+              <Text style={s.note}>{bound === "start" ? "Free from" : "Finish by"}</Text>
+              <View style={styles.stepper}>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Earlier " + label}
+                  disabled={bound === "start" ? left === 0 : right === MIN_BREAK_STEPS}
+                  onPress={() => step(bound, -1)} style={styles.stepBtn}>
+                  <Text style={styles.stepText}>−</Text>
+                </Pressable>
+                <Text style={styles.timeValue}>{activeBounds[bound]}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Later " + label}
+                  disabled={bound === "start" ? left === last - MIN_BREAK_STEPS : right === last}
+                  onPress={() => step(bound, 1)} style={styles.stepBtn}>
+                  <Text style={styles.stepText}>+</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })}
       </View>
-
+      <View style={styles.track}
+        onLayout={event => { width.current = event.nativeEvent.layout.width; }}
+        onStartShouldSetResponder={() => true}
+        onResponderGrant={event => { drag.current = null; move(event); }}
+        onResponderMove={move}
+        onResponderTerminationRequest={() => false}>
+        <View pointerEvents="none" style={styles.rail}>
+          <View style={[styles.fill, { left: `${100 * left / last}%`, right: `${100 * (last - right) / last}%` }]}/>
+          {[left, right].map((slot, index) => (
+            <View key={index} style={[styles.handle, { left: `${100 * slot / last}%` }]}/>
+          ))}
+        </View>
+      </View>
+      <View style={styles.ticks}>
+        {["11:00", "12:00", "13:00", "14:00"].map(time => <Text style={s.note} key={time}>{time}</Text>)}
+      </View>
       <View style={styles.presets}>
         {PRESETS.map(preset => (
           <Action
@@ -86,57 +137,11 @@ export function BreakPicker({
         ))}
       </View>
 
-      <View style={styles.adjustBox}>
-        <View style={styles.adjustRow}>
-          <Text style={styles.boundLabel}>Free from</Text>
-          <View style={styles.stepper}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Earlier start"
-              disabled={activeBounds.start === BREAK_MARKS[0]}
-              onPress={() => step("start", -1)}
-              style={({ pressed }) => [styles.stepBtn, pressed && s.pressed]}
-            >
-              <Text style={styles.stepText}>−</Text>
-            </Pressable>
-            <Text style={styles.timeValue}>{activeBounds.start}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Later start"
-              disabled={activeBounds.start === "13:15"}
-              onPress={() => step("start", 1)}
-              style={({ pressed }) => [styles.stepBtn, pressed && s.pressed]}
-            >
-              <Text style={styles.stepText}>+</Text>
-            </Pressable>
-          </View>
-        </View>
-        <View style={styles.adjustRow}>
-          <Text style={styles.boundLabel}>Finish by</Text>
-          <View style={styles.stepper}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Earlier finish"
-              disabled={activeBounds.end === "11:45"}
-              onPress={() => step("end", -1)}
-              style={({ pressed }) => [styles.stepBtn, pressed && s.pressed]}
-            >
-              <Text style={styles.stepText}>−</Text>
-            </Pressable>
-            <Text style={styles.timeValue}>{activeBounds.end}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Later finish"
-              disabled={activeBounds.end === BREAK_MARKS[BREAK_MARKS.length - 1]}
-              onPress={() => step("end", 1)}
-              style={({ pressed }) => [styles.stepBtn, pressed && s.pressed]}
-            >
-              <Text style={styles.stepText}>+</Text>
-            </Pressable>
-          </View>
-        </View>
+      <View style={s.row}>
+        <Text style={s.text}>Repeat weekly</Text>
+        <Switch accessibilityLabel="Repeat weekly" value={repeat} onValueChange={setRepeat}
+          trackColor={{ true: "#205642" }}/>
       </View>
-
       {repeat && (
         <View style={styles.repeatSection}>
           <View style={s.row}>
@@ -187,15 +192,15 @@ export function BreakPicker({
         </View>
       )}
 
-      <Text style={styles.preview} accessibilityLiveRegion="polite">
+      {(!repeat || selectedDays.includes(weekday)) && <Text style={styles.preview} accessibilityLiveRegion="polite">
         {count === 0
           ? "No matching lunches in this break."
           : `${count} ${count === 1 ? "lunch fits" : "lunches fit"} your preferences and schedule.`}
-      </Text>
+      </Text>}
 
       <Action
         kind="primary"
-        label={repeat ? (selectedDays.length ? `Save for ${dayListLabel(selectedDays)}` : "Choose at least one day") : "Show lunches"}
+        label={repeat ? (selectedDays.length ? `${draft ? "Save" : "Clear"} for ${dayListLabel(selectedDays)}` : "Choose at least one day") : "Show lunches"}
         press={() => {
           if (repeat) {
             if (!selectedDays.length) return;
@@ -210,21 +215,20 @@ export function BreakPicker({
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    backgroundColor: "#f3f6f1", borderRadius: 16, padding: 14, gap: 12,
-    borderWidth: 1, borderColor: "#d5e0d4",
-  },
-  presets: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  adjustBox: { backgroundColor: "#fff", borderRadius: 12, padding: 10, gap: 8, borderWidth: 1, borderColor: "#dce6db" },
-  adjustRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  boundLabel: { color: "#1d392c", fontSize: 15, fontWeight: "600" },
-  stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
-  stepBtn: {
-    minWidth: 44, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: "#c5d6c9",
-    alignItems: "center", justifyContent: "center", backgroundColor: "#f8f9f7",
-  },
-  stepText: { color: "#205642", fontSize: 20, fontWeight: "700" },
-  timeValue: { minWidth: 54, textAlign: "center", fontSize: 16, fontWeight: "700", color: "#1d392c" },
+  sheet: { gap: 12 },
+  presets: { flexDirection: "row", justifyContent: "space-around", gap: 8, flexWrap: "wrap" },
+  adjustBox: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" },
+  bound: { alignItems: "center" },
+  stepper: { flexDirection: "row", alignItems: "center" },
+  stepBtn: { minWidth: 39, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  stepText: { color: "#205642", fontSize: 22, fontWeight: "700" },
+  timeValue: { textAlign: "center", fontSize: 20, fontWeight: "700", color: "#1d392c", fontVariant: ["tabular-nums"] },
+  track: { height: 48, justifyContent: "center", marginHorizontal: 15 },
+  rail: { height: 6, backgroundColor: "#d7e2d5", borderRadius: 3 },
+  fill: { position: "absolute", height: 6, backgroundColor: "#205642" },
+  handle: { position: "absolute", width: 28, height: 28, top: -11, marginLeft: -14, borderRadius: 14,
+    backgroundColor: "white", borderWidth: 3, borderColor: "#205642" },
+  ticks: { flexDirection: "row", justifyContent: "space-between", marginTop: -12 },
   repeatSection: { gap: 8 },
   dayGrid: { flexDirection: "row", gap: 6 },
   dayBtn: {

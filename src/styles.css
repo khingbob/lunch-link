@@ -2759,3 +2759,16 @@ button:disabled {
   margin: 10px 0;
 }
 .registration-flow .preference-options .category-chip { border-radius: 22px; }
+
+@media (max-width: 410px) {
+  .topbar { padding-inline: 12px; gap: 6px; }
+  .topbar-left, .topbar-actions { gap: 6px; }
+  .mobile-brand { font-size: 19px; }
+  .campus-switch span { max-width: 25vw; }
+}
+@media (max-width: 354px) {
+  .topbar { padding-inline: 8px; }
+  .mobile-brand { font-size: 17px; }
+  .topbar-actions { gap: 3px; }
+  .campus-switch span { max-width: 22vw; }
+}

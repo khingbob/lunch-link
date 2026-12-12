@@ -57,6 +57,8 @@ function SearchableChipPicker({
     : [...new Set([...LANGUAGES, ...selected])].filter((name, index) =>
         term ? name.toLowerCase().includes(term) : expanded || index < 7 || selected.includes(name));
   const custom = normalize([query])[0];
+  const canAdd = custom && (!suggestions.length ||
+    (interests && !suggestions.some(item => item.toLowerCase() === custom.toLowerCase())));
 
   function choose(value: string) {
     const exists = selected.some(item => item.toLowerCase() === value.toLowerCase());
@@ -95,14 +97,15 @@ function SearchableChipPicker({
         {suggestions.map(item => (
           <Option
             key={item}
-            label={item}
+            label={interests && expanded && item === category ? `All of ${item}` : item}
             checked={selected.some(s => s.toLowerCase() === item.toLowerCase())}
             onPress={() => choose(item)}
           />
         ))}
-        {!suggestions.length && (custom ? (
+        {canAdd && (
           <Option label={`Add ${custom}`} checked={false} onPress={() => choose(custom)} />
-        ) : <Text style={styles.description}>{emptyHint}</Text>)}
+        )}
+        {!suggestions.length && !canAdd && <Text style={styles.description}>{emptyHint}</Text>}
       </View>
       {!term && (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
@@ -124,7 +127,7 @@ const STEPS = [
 export function InterestOptions({ selected, onChange }: { selected: string[]; onChange: (items: string[]) => void }) {
   return (
     <SearchableChipPicker interests selected={selected} placeholder="Search or add an interest"
-      emptyHint="Enter an interest name." showAllLabel="Show all interests"
+      emptyHint="Enter an interest name." showAllLabel="Browse by topic"
       showFewerLabel="Back to suggestions" normalize={normalizeInterests} onChange={onChange}/>
   );
 }

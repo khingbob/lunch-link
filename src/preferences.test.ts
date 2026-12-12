@@ -42,7 +42,7 @@ describe("registration preferences UI", () => {
     }));
     expect(chips).toContain('aria-label="Search or add an interest"');
     expect(chips).toContain("Formula Student");
-    expect(chips).toContain("Show all interests");
+    expect(chips).toContain("Browse by topic");
 
     const selector = renderToStaticMarkup(createElement(MensaSelector, {
       selected: "Mensa Weihenstephan",

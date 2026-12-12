@@ -49,7 +49,9 @@ function SearchableChips({
     : [...new Set([...LANGUAGES, ...selected])].filter((name, index) =>
         term ? name.toLowerCase().includes(term) : expanded || index < 7 || selected.includes(name));
   const custom = normalize([query])[0];
-  const options = suggestions.length ? suggestions : custom ? [custom] : [];
+  const canAdd = custom && (!suggestions.length ||
+    (interests && !suggestions.some(item => item.toLowerCase() === custom.toLowerCase())));
+  const options = canAdd ? [...suggestions, custom] : suggestions;
 
   function choose(name: string) {
     const chosen = selected.some((item) => item.toLowerCase() === name.toLowerCase());
@@ -94,7 +96,7 @@ function SearchableChips({
               onClick={() => choose(name)}
             >
               {picked && <Check size={14} aria-hidden="true" />}
-              {suggestions.length ? name : `Add ${name}`}
+              {canAdd && name === custom ? `Add ${name}` : name}
             </button>
           );
         })}
@@ -143,7 +145,7 @@ export function InterestOptions({ selected, onChange }: {
       searchLabel="Search or add an interest"
       groupLabel="Lunch interests"
       emptyHint="Enter an interest name."
-      showAllLabel="Show all interests"
+      showAllLabel="Browse by topic"
       showFewerLabel="Back to suggestions"
       normalize={normalizeInterests}
       onChange={onChange}

@@ -1103,7 +1103,7 @@ export default function App() {
           onClick={() => navigate("campus")}
         >
           <MapPin size={19} />
-          Table map
+          {venue.hasTableMap ? "Table map" : "Garching table map"}
         </button>
         <button
           className="nav-item"

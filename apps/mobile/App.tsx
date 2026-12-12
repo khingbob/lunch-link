@@ -159,6 +159,20 @@ function LunchLink() {
       }}/>
   );
 
+  if (editingTime) return (
+    <ScrollView contentContainerStyle={s.body}>
+      <BreakPicker
+        day={day}
+        current={hours}
+        weeklyHours={weeklyHours}
+        matches={matches}
+        onApplyDay={applyDayBreak}
+        onSaveWeekly={saveWeeklyBreaks}
+        onClose={() => setEditingTime(false)}
+      />
+    </ScrollView>
+  );
+
   const chosenInterests = preferences.interests?.length ? preferences.interests : preferences.topics;
 
   return (
@@ -178,17 +192,6 @@ function LunchLink() {
                   press={() => { setDay(date); setPassed([]); setEditingTime(false); }}/>
               ))}
             </View>
-            {editingTime && (
-              <BreakPicker
-                day={day}
-                current={hours}
-                weeklyHours={weeklyHours}
-                matches={matches}
-                onApplyDay={applyDayBreak}
-                onSaveWeekly={saveWeeklyBreaks}
-                onClose={() => setEditingTime(false)}
-              />
-            )}
           </>
         )}
         {tab === "For you" && (feature ? (
