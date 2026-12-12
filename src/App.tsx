@@ -50,7 +50,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  lastMinute, surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsWindow, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
@@ -557,6 +557,14 @@ export default function App() {
   const [choosingDate, setChoosingDate] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [weeklyFirst, setWeeklyFirst] = useState(false);
+  const [soon, setSoon] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!(modal === "explore")) { setSoon(false); return; }
+    if (!soon) return;
+    const timer = setInterval(() => setNow(new Date()), 10000);
+    return () => clearInterval(timer);
+  }, [soon, modal === "explore"]);
   const [mood, setMood] = useState<Mood>();
   const [passed, setPassed] = useState<string[]>([]);
   const [expand, setExpand] = useState<"map" | "people">();
@@ -969,6 +977,7 @@ export default function App() {
     if (modal === "create" || modal === "edit") toast.dismiss();
     if (modal) popupRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [modal, selected, isJoined, isHost, showingSign, detailView]);
+  const starting = soon ? lastMinute(matches, now) : [];
   const modalTitles: Record<Exclude<Modal, null>, string> = {
     create: "Make room for a new connection.",
     edit: "Edit your lunch",
@@ -1884,6 +1893,12 @@ export default function App() {
                   if (extra) openDetails(extra.lobby);
                   else toast("No new topics fit this break. Try another time.");
                 }}><Sparkles size={16}/> Surprise me</button>
+                <button aria-expanded={soon} className="button secondary full-width"
+                  onClick={() => { setNow(new Date()); setSoon(!soon); }}>Last-minute lunch</button>
+                {soon && (starting.length ? starting.map(lunch =>
+                  <button className="text-button" key={lunch.id} onClick={() => openDetails(lunch)}>
+                    {lunch.time} · {lunch.title}
+                  </button>) : <p role="status">No open lunches start here in the next 15 minutes.</p>)}
                 <div className="category-filters" role="group" aria-label="Social mood">
                   {[undefined, ...MOODS].map(value => (
                     <button className={value === mood ? "category-chip selected" : "category-chip"}

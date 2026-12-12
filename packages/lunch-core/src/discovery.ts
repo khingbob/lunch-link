@@ -47,3 +47,17 @@ export function surprisePick(matches: Match[], date: string, window: TimeWindow 
     match.lobby.id !== currentId && !passed.includes(match.lobby.id));
   return options[Math.floor(random() * options.length)];
 }
+
+// Compare campus wall times even when a student’s phone is set to a different zone.
+export function lastMinute(matches: Match[], now = new Date()) {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "medium", hourCycle: "h23",
+  }).formatToParts(now);
+  const number = (key: string) => parts.find(part => part.type === key)?.value;
+  const campus = Date.parse(number("year") + "-" + number("month") + "-" + number("day") +
+    "T" + number("hour") + ":" + number("minute") + ":" + number("second") + "Z") + now.getMilliseconds();
+  return matches.map(m => m.lobby).filter(l => {
+    const delta = Date.parse(l.date + "T" + l.time + ":00Z") - campus;
+    return delta >= 0 && delta <= 15 * 60_000;
+  }).sort((a,b) => a.time.localeCompare(b.time));
+}

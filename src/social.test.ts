@@ -29,3 +29,14 @@ it("offers an unfamiliar topic without relaxing availability, venue or language"
   expect(surprisePick(matches, dateKey(), { start:"12:00", end:"13:00" }, [], "lunch-1")).toBeUndefined();
   expect(surprisePick(matches, dateKey(), null, ["lunch-4"], "lunch-1")).toBeUndefined();
 });
+
+import { lastMinute } from "./model";
+it("shows starts in the next 15 minutes on campus, including boundaries and excluding past times", () => {
+  const { lobbies } = restoreDemo(null);
+  const match = recommendLunches(lobbies, { languages: [], topics: [] }, DEMO_USER.id)[0];
+  const options = ["12:15", "12:16", "11:59", "12:00"].map(time =>
+    ({ ...match, lobby: { ...match.lobby, date: "2026-07-14", time } }));
+  expect(lastMinute(options, new Date("2026-07-14T10:00:00Z")).map(l => l.time)).toEqual(["12:00","12:15"]);
+  expect(lastMinute(options, new Date("2026-07-14T10:00:01Z")).map(l => l.time)).toEqual(["12:15"]);
+  expect(lastMinute(options, new Date("2026-07-15T10:00:00Z"))).toEqual([]);
+});

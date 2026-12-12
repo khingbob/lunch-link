@@ -4,7 +4,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  surprisePick, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  lastMinute, surprisePick, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsWindow, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   type Lobby, type TimeWindow, type WeeklyHours,
@@ -41,9 +41,17 @@ function LunchLink() {
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
+  const [exploring, setExploring] = useState(false);
+  const [soon, setSoon] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!(exploring)) { setSoon(false); return; }
+    if (!soon) return;
+    const timer = setInterval(() => setNow(new Date()), 10000);
+    return () => clearInterval(timer);
+  }, [soon, exploring]);
   const [mood, setMood] = useState<Mood>();
   const [again, setAgain] = useState(false);
-  const [exploring, setExploring] = useState(false);
   const [passed, setPassed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [code, setCode] = useState("");
@@ -56,6 +64,7 @@ function LunchLink() {
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && (!hours || fitsWindow(l, hours)));
   const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends });
+  const starting = soon ? lastMinute(matches, now) : [];
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
   const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa), matches, passed);
@@ -219,6 +228,12 @@ function LunchLink() {
                 if (extra) { setExploring(false); open(extra.lobby); }
                 else Alert.alert("No new topics fit this break", "Try another time.");
               }}/>
+              <Action kind="outline" label={soon ? "Hide last-minute lunches" : "Last-minute lunch"}
+                press={() => { setNow(new Date()); setSoon(!soon); }}/>
+              {soon && (starting.length ? starting.map(lunch =>
+                <Action key={lunch.id} label={lunch.time + " · " + lunch.title}
+                  press={() => { setExploring(false); open(lunch); }}/>) :
+                <Text style={s.note}>No open lunches start here in the next 15 minutes.</Text>)}
               <Text style={s.note}>Choose a mood to put matching groups first.</Text>
               <View style={s.row}>
                 {[undefined, ...MOODS].map(value => <Action key={value ?? "any"} label={value ?? "Any mood"}
