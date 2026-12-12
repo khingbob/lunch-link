@@ -1,3 +1,4 @@
+import { Roulette } from "./Roulette";
 import {
   useEffect,
   useRef,
@@ -83,6 +84,7 @@ type Modal =
   | "profile"
   | "hours"
   | "friends"
+  | "roulette"
   | "explore"
   | "mensa"
   | "cancel"
@@ -978,6 +980,7 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    roulette: "Lunch Roulette",
     explore: "Explore lunches",
     mensa: "Choose your Mensa",
     hours: "When are you free?",
@@ -997,6 +1000,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
+    roulette: "Meet two people who are free at the same time.",
     explore: "Choose a mood to put matching groups first.",
     mensa: "Discovery and hosting focus on this campus Mensa. Your existing bookings stay in My lunches.",
     hours: "Drag the ends to fit your break. Lunch takes 45 minutes.",
@@ -1867,8 +1871,14 @@ export default function App() {
               <HoursEditor matches={matches} hours={state.weeklyHours} onSave={saveHours}
                 date={day} current={availability} onDay={setBreak} weeklyFirst={weeklyFirst} />
             )}
+            {modal === "roulette" && <Roulette state={state} date={day} hours={availability}
+              onCancel={() => setModal("explore")} onConfirm={lunch => {
+                setState({ ...state, lobbies: [lunch, ...state.lobbies] });
+                openDetails(lunch);
+              }}/>}
             {modal === "explore" && (
               <div className="explore-options">
+                <button className="button primary full-width" onClick={() => setModal("roulette")}>Lunch Roulette</button>
                 <button className="button secondary full-width" onClick={() => {
                   const extra = surprisePick(matches, day, availability, passed, featured?.id);
                   if (extra) openDetails(extra.lobby);

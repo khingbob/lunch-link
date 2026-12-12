@@ -1,3 +1,4 @@
+import { Roulette } from "./Roulette";
 import { useEffect, useState } from "react";
 import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
@@ -36,7 +37,7 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
@@ -152,6 +153,13 @@ function LunchLink() {
       />
     </>
   );
+  if (form === "roulette") return <Roulette state={state} date={day} hours={hours}
+    onCancel={back} onConfirm={lunch => {
+      setState({ ...state, lobbies: [lunch, ...lobbies] });
+      setForm(null);
+      setExploring(false);
+      open(lunch);
+    }}/>;
   if (form === "host") return (
     <HostLunch date={day} start={suggestedStart(lobbies, day, hours) ?? "12:00"}
       language={preferences.languages[0] ?? "English"} location={activeMensa} lobbies={lobbies} onCancel={back}
@@ -205,6 +213,7 @@ function LunchLink() {
           <View style={s.stack}>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
+              <Action kind="primary" label="Lunch Roulette" press={() => setForm("roulette")}/>
               <Action kind="outline" label="Surprise me" press={() => {
                 const extra = surprisePick(matches, day, hours, passed, feature?.id);
                 if (extra) { setExploring(false); open(extra.lobby); }
