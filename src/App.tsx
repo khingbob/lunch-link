@@ -24,7 +24,6 @@ import {
   Coffee,
   Compass,
   Copy,
-  ExternalLink,
   Globe2,
   GraduationCap,
   Heart,
@@ -59,6 +58,7 @@ import {
   LUNCH_TIMES,
   STORAGE_KEY,
   assertNoOverlap,
+  assertTableFree,
   createLobby,
   dateKey,
   fitsWindow,
@@ -68,6 +68,7 @@ import {
   joinLobby,
   leaveLobby,
   nearestOpening,
+  occupiedTables,
   recommendLunches,
   restoreDemo,
   suggestedStart,
@@ -84,6 +85,7 @@ import {
 } from "./model";
 import { LanguageOptions, PreferenceForm } from "./PreferenceForm";
 import { LunchPicks, Meetup, TableSign } from "./LunchPicks";
+import { TableExplorer, TableLocator, TablePicker, type TableChoice } from "./TableMap";
 
 type Match = ReturnType<typeof recommendLunches>[number];
 
@@ -193,7 +195,6 @@ function LobbyCard({
   match,
   onSave,
   onOpen,
-  onJoin,
 }: {
   lobby: Lobby;
   conflict: boolean;
@@ -202,7 +203,6 @@ function LobbyCard({
   match?: Match;
   onSave: () => void;
   onOpen: () => void;
-  onJoin: () => void;
 }) {
   const Icon = categoryIcons[lobby.category];
   const joined = lobby.members.some((member) => member.id === user?.id);
@@ -252,7 +252,7 @@ function LobbyCard({
       </div>
       <div className="card-location">
         <MapPin size={14} />
-        <span>Mensa Garching</span>
+        <span>Mensa Garching · Table {lobby.tableNumber}</span>
         {lobby.visibility === "private" && (
           <span className="private-tag">
             <LockKeyhole size={11} /> Invite only
@@ -269,7 +269,7 @@ function LobbyCard({
         <button
           className={`join-button ${joined ? "joined" : ""}`}
           disabled={(full || conflict) && !joined && !past}
-          onClick={joined || past ? onOpen : onJoin}
+          onClick={onOpen}
         >
           {past ? "Past lunch" : joined ? (
             <>
@@ -330,6 +330,7 @@ function LunchForm({
   lunch,
   lobbies,
   initialDate = dateKey(),
+  initialTable,
   initialTopic,
   availability = null,
   defaultLanguage,
@@ -338,6 +339,7 @@ function LunchForm({
   lunch?: Lobby;
   lobbies: Lobby[];
   initialDate?: string;
+  initialTable?: TableChoice;
   initialTopic?: Category;
   availability?: TimeWindow | null;
   defaultLanguage?: string;
@@ -347,13 +349,18 @@ function LunchForm({
   const [visibility, setVisibility] = useState(lunch?.visibility ?? "public");
   const [error, setError] = useState("");
   const [languages, setLanguages] = useState(lunch?.languages ?? [defaultLanguage ?? "English"]);
-  const [date, setDate] = useState(lunch?.date ?? initialDate);
-  const start = lunch?.time ?? suggestedStart(lobbies, date, availability);
+  const [date, setDate] = useState(lunch?.date ?? initialTable?.date ?? initialDate);
+  const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, availability) ?? "");
+  const [choice, setChoice] = useState(lunch?.tableNumber ?? initialTable?.tableNumber);
+  const occupied = occupiedTables(lobbies, { date, time: start, id: lunch?.id });
+  const tableNumber = choice && !occupied.has(choice) ? choice : undefined;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     try {
+      if (!tableNumber) throw new Error("Select a free table on the map.");
       const input: NewLobby = {
+        tableNumber,
         title: String(data.get("title")),
         description: String(data.get("description")),
         category: data.get("category") as Category,
@@ -412,13 +419,17 @@ function LunchForm({
             name="date"
             min={dateKey()}
             value={date}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => {
+              const nextDate = event.target.value;
+              setDate(nextDate);
+              if (!lunch) setStart(suggestedStart(lobbies, nextDate, availability) ?? "");
+            }}
             required
           />
         </label>
         <label>
           Start time
-          <select key={date} name="time" defaultValue={start ?? ""} required>
+          <select name="time" value={start} onChange={(event) => setStart(event.target.value)} required>
             {!start && <option value="" disabled>Choose a time</option>}
             {LUNCH_TIMES.map((time) => (
               <option key={time} value={time}>
@@ -429,14 +440,10 @@ function LunchForm({
         </label>
       </div>
       {!start && <p className="muted-note">Your bookings fill this window. Pick another time or date.</p>}
-      <div className="fixed-location">
-        <MapPin size={20} />
-        <div>
-          <strong>Mensa Garching</strong>
-          <span>Boltzmannstra&szlig;e 19, Garching</span>
-        </div>
-        <span className="badge">Pilot location</span>
-      </div>
+      <TablePicker selected={tableNumber} occupied={occupied} onSelect={(number) => {
+        setChoice(number);
+        setError("");
+      }} />
       <div className="capacity-row">
         <div>
           <label htmlFor="capacity">Seats at your table</label>
@@ -524,6 +531,7 @@ export default function App() {
     }
   });
   const [view, setView] = useState<View>("discover");
+  const [initialTable, setInitialTable] = useState<TableChoice>();
   const [modal, setModal] = useState<Modal>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [category, setCategory] = useState<Category | "All lunches">(
@@ -614,6 +622,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   function openCreate() {
+    setInitialTable(undefined);
     setModal("create");
   }
   function openDetails(lobby: Lobby) {
@@ -691,7 +700,7 @@ export default function App() {
       setSelectedId(lobby.id);
       setModal("detail");
       toast.success("You're at the table!", {
-        description: `${friendlyDate(lobby.date)}, ${lobby.time} at Mensa Garching.`,
+        description: `${friendlyDate(lobby.date)}, ${lobby.time} · Table ${lobby.tableNumber}, Mensa Garching.`,
       });
     } catch (issue) {
       toast.error((issue as Error).message);
@@ -702,6 +711,7 @@ export default function App() {
     const lunch = original
       ? updateLobby(original, input, state.user)
       : createLobby(input, state.user);
+    assertTableFree(state.lobbies, lunch);
     const scheduleChanged =
       !original || original.date !== lunch.date || original.time !== lunch.time;
     if (scheduleChanged)
@@ -780,8 +790,8 @@ export default function App() {
       `DTSTART;TZID=Europe/Berlin:${stamp}`,
       `DTEND;TZID=Europe/Berlin:${end}`,
       `SUMMARY:${escape(lobby.title)}`,
-      "LOCATION:Mensa Garching - Boltzmannstrasse 19",
-      `DESCRIPTION:${escape(`${lobby.description}\nMeet by the main entrance. No reserved table is guaranteed.`)}`,
+      `LOCATION:Mensa Garching - 1. OG - Table ${lobby.tableNumber} - Boltzmannstrasse 19`,
+      `DESCRIPTION:${escape(`${lobby.description}\nDemo table ${lobby.tableNumber}. Meet by the main stairs if occupied.`)}`,
       "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");
@@ -919,9 +929,9 @@ export default function App() {
       "The conversations that caught your eye.",
     ],
     campus: [
-      "A FAMILIAR PLACE. A FEW NEW FACES.",
-      "Meet you at the Mensa",
-      "Your little corner of the Garching campus.",
+      "FIRST FLOOR · 1. OG",
+      "Mensa Garching",
+      "Select a numbered table to find a group or host a lunch.",
     ],
   };
   const [eyebrow, title, subtitle] = titles[view];
@@ -963,7 +973,7 @@ export default function App() {
     detail: selected
       ? `${friendlyDate(selected.date)} at ${selected.time}–${timeEnd(selected.time)}`
       : "Details for this lunch.",
-    sign: "Show this sign to your lunch group at the main entrance.",
+    sign: "Show this sign to your lunch group at the table.",
     invite: "Enter the code your host shared with you.",
     pilot: "Small-group lunches at Mensa Garching.",
     feedback: "Share feedback about this prototype.",
@@ -1101,7 +1111,7 @@ export default function App() {
           onClick={() => navigate("campus")}
         >
           <MapPin size={19} />
-          The meeting spot
+          Table map
         </button>
         <button
           className="nav-item"
@@ -1230,13 +1240,16 @@ export default function App() {
                 </h1>
                 <p className="page-subtitle">{subtitle}</p>
               </div>
-              <button
-                className="button primary create-button"
-                onClick={openCreate}
-              >
-                <Plus size={18} />
-                Create lunch
-              </button>
+              <div className="heading-actions">
+                {view === "discover" && (
+                  <button className="button secondary" onClick={() => navigate("campus")}>
+                    <MapPin size={16} /> Table map
+                  </button>
+                )}
+                <button className="button primary create-button" onClick={openCreate}>
+                  <Plus size={18} /> Create lunch
+                </button>
+              </div>
             </div>
             {view === "discover" && (
               <LunchPicks
@@ -1251,72 +1264,15 @@ export default function App() {
               />
             )}
             {view === "campus" ? (
-              <section className="campus-page">
-                <div className="campus-photo">
-                  <img
-                    src="/lunch-friends.jpg"
-                    alt="People gathered around a shared lunch table"
-                  />
-                  <span>
-                    <MapPin size={17} />
-                    Mensa Garching
-                  </span>
-                </div>
-                <div className="campus-info">
-                  <span className="badge">OUR FIRST MEETING SPOT</span>
-                  <h2>
-                    A familiar place to find
-                    <br />a few unfamiliar faces.
-                  </h2>
-                  <p>
-                    Right in the heart of campus. Meet your lunch group by the
-                    main entrance, then find a table together.
-                  </p>
-                  <div className="campus-facts">
-                    <span>
-                      <MapPin />
-                      Boltzmannstra&szlig;e 19, 85748 Garching
-                    </span>
-                    <span>
-                      <Clock3 />
-                      Lunch meetups: 11:00 - 14:00
-                    </span>
-                    <span>
-                      <GraduationCap />
-                      Garching-Forschungszentrum, U6
-                    </span>
-                    <span>
-                      <Users />
-                      No reserved tables during the pilot
-                    </span>
-                  </div>
-                  <a
-                    className="button primary"
-                    href="https://www.google.com/maps/search/?api=1&query=Mensa+Garching+Boltzmannstrasse+19"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Get directions
-                    <ExternalLink size={16} />
-                  </a>
-                </div>
-                <div className="campus-bottom">
-                  <Heart size={25} />
-                  <div>
-                    <h3>Different places. One shared table.</h3>
-                    <p>
-                      Every background and field of study is welcome here.
-                    </p>
-                  </div>
-                  <button
-                    className="text-button"
-                    onClick={() => navigate("discover")}
-                  >
-                    Find your table
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              </section>
+              <TableExplorer
+                lobbies={state.lobbies}
+                initialDay={day}
+                onOpen={openDetails}
+                onCreate={(choice) => {
+                  setInitialTable(choice);
+                  setModal("create");
+                }}
+              />
             ) : (
               <div
                 className={`content-layout ${view !== "discover" ? "secondary-layout" : ""}`}
@@ -1587,7 +1543,6 @@ export default function App() {
                           match={view === "discover" ? matchesById.get(lobby.id) : undefined}
                           onSave={() => save(lobby.id)}
                           onOpen={() => openDetails(lobby)}
-                          onJoin={() => join(lobby)}
                           conflict={hasOverlap(state.lobbies, lobby, [DEMO_USER.id])}
                         />
                       ))}
@@ -1718,7 +1673,7 @@ export default function App() {
                         </span>
                         <span>
                           <MapPin size={13} />
-                          Mensa Garching
+                          Table {upcoming[0].tableNumber} · 1. OG
                         </span>
                         <span className="upcoming-link">
                           See who's coming
@@ -1869,6 +1824,7 @@ export default function App() {
             {modal === "create" && (
               <LunchForm
                 lobbies={state.lobbies}
+                initialTable={initialTable}
                 initialDate={view === "discover" ? day : today}
                 initialTopic={view === "discover" && category !== "All lunches" ? category : state.preferences?.topics[0]}
                 availability={availability}
@@ -1886,6 +1842,7 @@ export default function App() {
             )}
             {modal === "detail" && selected && (
               <div className="lobby-detail">
+                <TableLocator key={selected.id} lunch={selected} />
                 {isJoined && !isPast && (
                   <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
                 )}
@@ -1952,23 +1909,6 @@ export default function App() {
                       </strong>
                     </span>
                   </span>
-                </div>
-                <div className="meetup-note">
-                  <MapPin size={18} />
-                  <p>
-                    Meet by the <strong>main Mensa entrance</strong>, then find
-                    a table together. There are no reserved tables during this
-                    pilot.
-                  </p>
-                  <a
-                    href="https://www.google.com/maps/search/?api=1&query=Mensa+Garching+Boltzmannstrasse+19"
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Open Mensa Garching in maps"
-                    title="Open in maps"
-                  >
-                    <ExternalLink size={17} />
-                  </a>
                 </div>
                 <div className="detail-members">
                   <h3>
@@ -2071,7 +2011,7 @@ export default function App() {
                         "This table is full"
                       ) : (
                         <>
-                          Take a seat
+                          Join table {selected.tableNumber}
                           <ArrowRight size={17} />
                         </>
                       )}
@@ -2191,7 +2131,7 @@ export default function App() {
                 </div>
                 <p className="muted-note">
                   There is no reserved seating or Mensa partnership in place.
-                  Meet at the main entrance and choose a table together. This is
+                  Use the demo table map to find your group. This is
                   a local demo, not an official TUM service.
                 </p>
                 <div className="about-footer">

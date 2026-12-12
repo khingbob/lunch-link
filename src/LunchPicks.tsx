@@ -70,10 +70,10 @@ export function LunchPicks({ plans, matches, alternative, onAdjust, onOpen, onSi
               <h2 key={lunch.id}>{lunch.title}</h2>
               <div className="pick-facts">
                 <span><Clock3 size={15} />{lunch.time}–{timeEnd(lunch.time)}</span>
-                <span><MapPin size={15} />{lunch.location}</span>
+                <span><MapPin size={15} />{lunch.location} · Table {lunch.tableNumber}</span>
                 {match && <span>{seats} {seats === 1 ? "seat" : "seats"} left</span>}
               </div>
-              <p className="pick-reason">{match ? reason(match) : "Meet your group at the main entrance."}</p>
+              <p className="pick-reason">{match ? reason(match) : "Find your group on the first floor."}</p>
             </div>
             <div className="pick-actions">
               <button className="button" onClick={() => onOpen(lunch)}>
@@ -134,18 +134,18 @@ function signFor(id: string) {
   let hash = 0;
   for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
   const sign = signs[hash % signs.length];
-  return { ...sign, label: `${sign.name} ${10 + (hash % 90)}` };
+  return sign;
 }
 
 export function TableSign({ lunch, onBack }: { lunch: Lobby; onBack: () => void }) {
-  const { icon: Icon, label, paper, ink } = signFor(lunch.id);
+  const { icon: Icon, paper, ink } = signFor(lunch.id);
   return (
     <div className="table-sign" style={{ backgroundColor: paper, color: ink }}>
       <p>LunchLink · Mensa Garching</p>
       <Icon aria-hidden="true" strokeWidth={1.6} />
-      <strong>{label}</strong>
+      <strong>Table {lunch.tableNumber}</strong>
       <p>{friendlyDate(lunch.date)} · {lunch.time}–{timeEnd(lunch.time)}</p>
-      <p>Hold this up at the main entrance so your group can find you.</p>
+      <p>Hold this up so your group can spot you.</p>
       <button className="button" onClick={onBack}><ArrowLeft size={16} /> Back to lunch</button>
     </div>
   );
@@ -202,12 +202,12 @@ const questions: Record<Category, string[]> = {
 export function Meetup({ lunch, onSign }: { lunch: Lobby; onSign: () => void }) {
   const [index, setIndex] = useState(0);
   const prompts = questions[lunch.category];
-  const { icon: Icon, paper, ink, label } = signFor(lunch.id);
+  const { icon: Icon, paper, ink, name } = signFor(lunch.id);
   return (
     <div className="meetup">
       <button className="meetup-sign" onClick={onSign} aria-label="Show table sign">
         <span style={{ backgroundColor: paper, color: ink }}><Icon size={28} /></span>
-        <span><strong>{label}</strong>Show table sign</span>
+        <span><strong>{name} · Table {lunch.tableNumber}</strong>Show table sign</span>
         <ChevronRight size={18} />
       </button>
       <div className="starter">
