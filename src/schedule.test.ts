@@ -59,11 +59,17 @@ describe("lunch time editor", () => {
     expect(hours).toEqual({ 1: noon, 2: late, 3: noon, 0: late });
   });
 
-  it("starts with quick choices and shows weekly day selection only on request", () => {
+  it("offers two labelled, keyboard-accessible handles and keeps weekly settings optional", () => {
     const render = (weeklyFirst: boolean) => renderToStaticMarkup(createElement(HoursEditor, {
       hours, matches: [], date: dateKey(), current: null, onDay() {}, onSave() {}, weeklyFirst,
     }));
     const day = render(false);
+    expect(day.match(/type="range"/g)).toHaveLength(2);
+    expect(day).toContain('aria-label="Free from"');
+    expect(day).toContain('aria-label="Finish by"');
+    expect(day).toContain('aria-valuetext="11:00"');
+    expect(day).toContain('aria-valuetext="14:00"');
+    expect(day).not.toContain("<select");
     expect(day).toContain("Any time");
     expect(day).toContain("No matching lunches in this break.");
     expect(day).toContain("12:00–13:00");
