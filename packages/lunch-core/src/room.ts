@@ -1,7 +1,9 @@
 import type { Lobby, Member } from "./lunch";
 
 export type RoomRequest = {
-  op: "open" | "get" | "join" | "leave" | "cancel" | "arrival" | "send" | "wait" | "withdraw" | "release" | "acceptFriend" | "edit";
+  op: "open" | "get" | "join" | "leave" | "cancel" | "arrival" | "send" | "wait" | "withdraw" | "release" | "acceptFriend" | "edit" | "again";
+  target?: string;
+  selected?: boolean;
   client: string;
   code?: string;
   lunch?: Lobby;
@@ -20,4 +22,6 @@ export type RoomReply = {
   reserved?: boolean;
   cancelled?: boolean;
   chatEnded?: boolean;
+  picks?: string[];
+  mutual?: string[];
 };

@@ -599,7 +599,7 @@ export default function App() {
   const today = dateKey();
   const availability = lunchHours(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
-  const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast.error(message));
+  const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast.error(message), modal === "friends");
   useEffect(() => {
     if (modal === "detail" && !selected) setModal(null);
   }, [modal, selected]);
@@ -1998,7 +1998,7 @@ export default function App() {
                   onRespond={answerInvite} />
                 <details className="group-names">
                   <summary>Lunch again?</summary>
-                  <LunchAgain state={state} onChange={setState}/>
+                  <LunchAgain rooms={rooms} state={state} onChange={setState}/>
                 </details>
                 <section className="detail-members">
                   <h3>Your friends</h3>

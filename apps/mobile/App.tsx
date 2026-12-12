@@ -67,7 +67,7 @@ function LunchLink() {
   const hours = lunchHours(state, day);
   const days = lunchDates(state.timetable, day);
   const selected = lobbies.find(l => l.id === selectedId);
-  const rooms = useRooms(state, setState, selected, message => Alert.alert("LunchLink", message));
+  const rooms = useRooms(state, setState, selected, message => Alert.alert("LunchLink", message), again && tab === "Profile");
   useEffect(() => {
     const offer = rooms.offered;
     if (offer && !selected) Alert.alert("Seat offered", offer.title, [
@@ -345,7 +345,7 @@ function LunchLink() {
             <Text style={s.note}>{preferences.languages.join(", ") || "All languages"} · {chosenInterests.join(", ") || "All interests"}</Text>
             <Action kind="outline" label="Edit Mensa & preferences" press={() => setForm("preferences")}/>
             <Action kind="outline" label={again ? "Hide private choices" : "Lunch again?"} press={() => setAgain(!again)}/>
-            {again && <LunchAgain state={state} onChange={setState}/>}
+            {again && <LunchAgain rooms={rooms} state={state} onChange={setState}/>}
             <Text style={s.h2}>Past lunch mates</Text>
             {mates.map(mate => {
               const friend = friends.includes(mate.id);

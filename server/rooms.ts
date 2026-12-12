@@ -16,6 +16,7 @@ type Room = {
   messages: RoomReply["messages"];
   endsAt: number;
   queue: string[];
+  picks: Map<string, Set<string>>;
 };
 
 function member(value: Member): Member {
@@ -47,7 +48,7 @@ function openRoom(input: Lobby, code: string, client: string): Room {
   const lunch = createLobby(details(input), host);
   const room: Room = {
     lunch, guests: new Map(), cancelled: false, statuses: new Map(),
-    messages: [], endsAt: lunchEnd(lunch), queue: [],
+    messages: [], endsAt: lunchEnd(lunch), queue: [], picks: new Map(),
   };
   lunch.id = input.id;
   lunch.inviteCode = code;
@@ -141,6 +142,8 @@ export function createRooms(now = Date.now) {
         if (guest) {
           room.lunch = leaveLobby(lunch, guest.id);
           room.statuses.delete(guest.id);
+          room.picks.delete(guest.id);
+          for (const choices of room.picks.values()) choices.delete(guest.id);
         }
         break;
       case "arrival":
@@ -150,6 +153,19 @@ export function createRooms(now = Date.now) {
           room.statuses.set(guest.id, input.status);
         } else throw new Error("Choose an arrival status.");
         break;
+      case "again": {
+        if (!chatEnded) throw new Error("Choose who to meet again after lunch.");
+        const { target, selected } = input;
+        if (!joined || !guest || !target || target === guest.id || typeof selected !== "boolean" ||
+          !target.startsWith("guest-") || !lunch.members.some(m => m.id === target)) {
+          throw new Error("Choose another attendee.");
+        }
+        const choices = room.picks.get(guest.id) ?? new Set<string>();
+        if (selected) choices.add(target);
+        else choices.delete(target);
+        room.picks.set(guest.id, choices);
+        break;
+      }
       case "send": {
         if (!joined || !guest) throw new Error("Join this lunch to send a message.");
         if (chatEnded) throw new Error("Lunch has ended. The group chat is closed.");
@@ -163,6 +179,7 @@ export function createRooms(now = Date.now) {
         if (lunch.host.id !== guest?.id) throw new Error("Only the host can cancel lunch.");
         room.cancelled = true;
         room.statuses.clear();
+        room.picks.clear();
         room.queue.length = 0;
         room.messages.length = 0;
         break;
@@ -174,9 +191,11 @@ export function createRooms(now = Date.now) {
     const attending = !room.cancelled && room.lunch.members.some(m => m.id === guest?.id);
     const statuses = attending ? Object.fromEntries([...room.statuses].map(([id, status]) =>
       [id === guest?.id ? DEMO_USER.id : id, status])) : {};
+    const picks = attending && chatEnded && guest ? [...(room.picks.get(guest.id) ?? [])] : [];
+    const mutual = picks.filter(id => guest && room.picks.get(id)?.has(guest.id));
     const { position, offered, reserved } = seats(room, client);
     return {
-      position, offered, reserved,
+      position, offered, reserved, picks, mutual,
       lunch: { ...room.lunch, host: local(room.lunch.host), members: room.lunch.members.map(local) },
       cancelled: room.cancelled, statuses, chatEnded: chatEnded || room.cancelled,
       messages: attending ? room.messages.map(m => m.name === guest?.name ? { ...m, name: "You" } : m) : [],

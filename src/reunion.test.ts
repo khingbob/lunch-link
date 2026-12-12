@@ -10,16 +10,16 @@ const [sample] = demo.lobbies;
 const [sophie, daniel, amina] = sample.members;
 
 describe("Lunch again?", () => {
-  it("includes each shared lunch mate once, from the end of lunch in local time", () => {
+  it("includes each shared lunch mate once, from the end of lunch in campus time", () => {
     const today = { ...sample, date: "2026-04-14", time: "12:00", members: [DEMO_USER, sophie, amina] };
     const previous = { ...today, date: "2026-04-13", members: [DEMO_USER, sophie] };
     const future = { ...today, date: "2026-04-15", members: [DEMO_USER, daniel] };
     const unrelated = { ...previous, members: [daniel, amina] };
     const state = { ...demo, lobbies: [previous, today, future, unrelated] };
-    const before = new Date(2026, 3, 14, 12, 44, 59);
+    const before = new Date("2026-04-14T10:44:59Z");
     expect(reunionChoices(state, before).map(row => row.member)).toEqual([sophie]);
     expect(toggleReunion(state, amina.id, before)).toBe(state);
-    const ended = reunionChoices(state, new Date(2026, 3, 14, 12, 45));
+    const ended = reunionChoices(state, new Date("2026-04-14T10:45:00Z"));
     expect(ended.map(row => row.member)).toEqual([sophie, amina]);
     expect(ended.every(row => row.date === today.date)).toBe(true);
   });

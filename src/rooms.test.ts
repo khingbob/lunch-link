@@ -174,3 +174,25 @@ it("applies host edits while preserving canonical membership, code and offers", 
   expect(remote.lunch.members.at(-1)).toEqual(DEMO_USER);
   expect(remote.lunch.capacity).toBe(3);
 });
+
+it("keeps a shared reunion pick private until both attendees select each other after lunch", () => {
+  let now = Date.parse("2099-12-18T10:00:00Z");
+  const request = createRooms(() => now);
+  const code = request({ op: "open", lunch, client: host }).lunch.inviteCode;
+  const second = request({ op: "join", client: other, code }).lunch;
+  const get = (client: string) => request({ op: "get", client, code });
+  const guestId = get(host).lunch.members[1].id;
+  const pick = (client: string, target: string, selected = true) => request({ op: "again", client, code, target, selected });
+  expect(() => pick(host, guestId)).toThrow(/after lunch/i);
+  now = Date.parse("2099-12-18T11:45:00Z");
+  expect(() => pick("outsider", guestId)).toThrow();
+  expect(() => pick(other, guestId)).toThrow();
+  const baseline = get(other);
+  expect(pick(host, guestId).picks).toEqual([guestId]);
+  expect(get(other)).toEqual(baseline);
+  expect(pick(other, second.host.id).mutual).toEqual([second.host.id]);
+  expect(get(host).mutual).toEqual([guestId]);
+  expect(get("outsider").mutual).toEqual([]);
+  expect(pick(host, guestId, false).mutual).toEqual([]);
+  expect(get(other).mutual).toEqual([]);
+});

@@ -2,6 +2,7 @@ import type * as React from "react";
 import { attending, type Demo } from "./bookings";
 import { dateKey, type Lobby } from "./lunch";
 import type { RoomRequest, RoomReply } from "./room";
+import { lunchEnd } from "./chat";
 import { isLocalInvite } from "./qr";
 
 export function canRelease(lunch: Lobby) {
@@ -39,7 +40,7 @@ export type Rooms = ReturnType<ReturnType<typeof makeUseRooms>>;
 // Each renderer supplies its own React runtime. Only the roster and device ID persist.
 export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: string, newId: () => string) {
   return function useRooms(state: Demo, update: React.Dispatch<React.SetStateAction<Demo>>,
-    active: Lobby | undefined, notify: (message: string) => void) {
+    active: Lobby | undefined, notify: (message: string) => void, checkReunions = false) {
     const [device] = useState(() => state.deviceId || newId());
     const [replies, setReplies] = useState<Record<string, RoomReply>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -98,7 +99,8 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
 
     const waiting = state.lobbies.filter(l => l.waitlist && l.date >= dateKey());
     const offered = waiting.find(l => l.waitlist?.offered);
-    const watched = [...new Set([activeCode, ...waiting.map(l => l.inviteCode)])].filter(Boolean).join(",");
+    const completed = checkReunions ? state.lobbies.filter(l => shared(l) && attending(l) && lunchEnd(l) <= Date.now()) : [];
+    const watched = [...new Set([activeCode, ...waiting.map(l => l.inviteCode), ...completed.map(l => l.inviteCode)])].filter(Boolean).join(",");
     useEffect(() => {
       if (!watched || !state.user) return;
       let stopped = false;
@@ -149,6 +151,6 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
       return true;
     }
-    return { offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
+    return { replies, offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
   };
 }
