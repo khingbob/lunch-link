@@ -7,8 +7,9 @@ import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-nati
 import { uuid } from "expo";
 import {
   lastMinute, surprisePick, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
-  getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsWindow, joinSeries, lunchMeeting, lunchRound, matchReason,
+  getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
+  withTimetable, lunchDates, lunchHours, hoursLabel,
   type Lobby, type TimeWindow, type WeeklyHours,
 } from "@lunchlink/core";
 import { BreakPicker } from "./BreakPicker";
@@ -26,7 +27,6 @@ const useRooms = makeUseRooms({ useEffect, useRef, useState }, service, () => uu
 const tabs = ["For you", "Search", "My lunches", "Profile"] as const;
 type Tab = typeof tabs[number];
 const generateHex = (bytes: number) => uuid.v4().replace(/-/g, "").slice(0, bytes * 2);
-const windowLabel = (hours: TimeWindow | null) => hours ? hours.start + "–" + hours.end : "Any time";
 
 export default function App() {
   return (
@@ -64,7 +64,8 @@ function LunchLink() {
   const [editingTime, setEditingTime] = useState(false);
   const activeMensa = userMensa(preferences);
   const venue = mensaInfo(activeMensa);
-  const hours = activeBreak(state, day);
+  const hours = lunchHours(state, day);
+  const days = lunchDates(state.timetable, day);
   const selected = lobbies.find(l => l.id === selectedId);
   const rooms = useRooms(state, setState, selected, message => Alert.alert("LunchLink", message));
   useEffect(() => {
@@ -75,9 +76,9 @@ function LunchLink() {
   }, [rooms.offered?.id]);
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const booking = mine.find(l => l.location === activeMensa && l.date === day && (!hours || fitsWindow(l, hours)));
+  const booking = mine.find(l => l.location === activeMensa && l.date === day && fitsHours(l, hours));
   const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends });
-  const starting = soon ? lastMinute(matches, now) : [];
+  const starting = soon ? lastMinute(matches, now).filter(l => fitsHours(l, state.timetable[l.date] ?? null)) : [];
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
   const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa), matches, passed);
@@ -162,6 +163,7 @@ function LunchLink() {
       {header}
       <Preferences
         initial={preferences ?? undefined}
+        availability={lunchHours(state, dateKey())}
         lobbies={lobbies}
         userId={DEMO_USER.id}
         friends={friends}
@@ -184,7 +186,8 @@ function LunchLink() {
       open(lunch);
     }}/>;
   if (form === "host") return (
-    <HostLunch date={day} start={suggestedStart(lobbies, day, hours) ?? "12:00"}
+    <HostLunch date={day} start={suggestedStart(lobbies, day, hours) ?? ""}
+      days={days} windowFor={date => lunchHours(state, date)}
       language={preferences.languages[0] ?? "English"} location={activeMensa} lobbies={lobbies} onCancel={back}
       onSubmit={(input, frequency) => {
         const created = createSeries(lobbies, input, DEMO_USER, frequency, generateHex);
@@ -198,10 +201,16 @@ function LunchLink() {
   );
 
   if (editingTime) return (
-    <ScrollView contentContainerStyle={s.body}>
+    <ScrollView contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
       <BreakPicker
         day={day}
-        current={hours}
+        current={activeBreak(state, day)}
+        timetable={{ saved: state.timetable, onApply: changes => {
+          setState(withTimetable(state, changes));
+          if (changes) setDay(Object.keys(changes).sort()[0]);
+          setPassed([]);
+          setEditingTime(false);
+        } }}
         weeklyHours={weeklyHours}
         matches={matches}
         onApplyDay={applyDayBreak}
@@ -221,15 +230,18 @@ function LunchLink() {
         {(tab === "For you" || tab === "Search") && (
           <>
             <View style={s.row}>
-              <Text style={s.h2}>{tab === "Search" ? `Search · ${venue.shortName}` : venue.name}</Text>
-              <Action label={windowLabel(hours) + "  ▾"} press={() => setEditingTime(!editingTime)}/>
+              <View style={s.stack}>
+                <Text style={s.h2}>{tab === "Search" ? `Search · ${venue.shortName}` : venue.name}</Text>
+                {days.length > 3 && <Text style={s.note}>{friendlyDate(day)} · Swipe dates below</Text>}
+              </View>
+              <Action label={hoursLabel(hours) + "  ▾"} press={() => setEditingTime(!editingTime)}/>
             </View>
-            <View style={s.row}>
-              {[0, 1, 2].map(n => dateKey(n)).map(date => (
+            <ScrollView horizontal contentContainerStyle={[s.inline, { flexGrow: 1, justifyContent: "space-between" }]}>
+              {days.map(date => (
                 <Action key={date} kind="outline" label={friendlyDate(date)} selected={day === date}
                   press={() => { setDay(date); setPassed([]); setEditingTime(false); }}/>
               ))}
-            </View>
+            </ScrollView>
           </>
         )}
         {tab === "For you" && (
@@ -290,12 +302,17 @@ function LunchLink() {
         ) : (
           <>
             <Text style={s.title}>No match this time</Text>
-            <Text style={s.text}>Try a different lunch break or browse all groups at {venue.name}.</Text>
-            <Action kind="primary" label="Browse all" press={() => {
-              applyDayBreak(null);
-              setQuery("");
-              switchTab("Search");
-            }}/>
+            {state.timetable[day] ? <>
+              <Text style={s.text}>No groups fit your timetable. Try another date or adjust your break.</Text>
+              <Action kind="primary" label="Adjust break" press={() => setEditingTime(true)} />
+            </> : <>
+              <Text style={s.text}>Try a different lunch break or browse all groups at {venue.name}.</Text>
+              <Action kind="primary" label="Browse all" press={() => {
+                applyDayBreak(null);
+                setQuery("");
+                switchTab("Search");
+              }}/>
+            </>}
           </>
         ))}
         {tab === "Search" && (

@@ -1,8 +1,8 @@
 import { invitationLunch, type FriendInvite } from "./invitations";
 import { seriesDates } from "./series";
-import { restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
+import { restoreTimetable, restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
 import {
-  assignDemoTables, dateKey, DEFAULT_MENSA, DEMO_USER, fitsWindow, hasOverlap, initialState,
+  assignDemoTables, dateKey, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
   LUNCH_ENDS, LUNCH_TIMES, MENSAS, type Category, type Lobby, type Mensa, type TimeWindow,
   restoreState,
 } from "./lunch";
@@ -36,7 +36,7 @@ const futureTables: { title: string; category: Category; description: string; ta
 ];
 
 export function restoreDemo(raw: string | null) {
-  const state = restoreState(raw) as ReturnType<typeof restoreState> & { dayBreaks?: DayBreaks; weeklyHours?: WeeklyHours; invitations?: FriendInvite[] };
+  const state = restoreState(raw) as ReturnType<typeof restoreState> & { timetable?: ReturnType<typeof restoreTimetable>; dayBreaks?: DayBreaks; weeklyHours?: WeeklyHours; invitations?: FriendInvite[] };
   const today = dateKey();
   // Keep dated examples while they are relevant, including saved and attended lunches.
   state.lobbies = state.lobbies.filter((lobby) =>
@@ -103,13 +103,13 @@ export function restoreDemo(raw: string | null) {
       });
     }
   }
-  return { ...state, invitations, dayBreaks: restoreDayBreaks(state.dayBreaks, state.availability), weeklyHours: restoreHours(state.weeklyHours), lobbies: assignDemoTables(state.lobbies) };
+  return { ...state, invitations, timetable: restoreTimetable(state.timetable), dayBreaks: restoreDayBreaks(state.dayBreaks, state.availability), weeklyHours: restoreHours(state.weeklyHours), lobbies: assignDemoTables(state.lobbies) };
 }
 
-export function suggestedStart(lobbies: Lobby[], date: string, availability: TimeWindow | null) {
-  const window = availability?.date === date ? availability : null;
+export function suggestedStart(lobbies: Lobby[], date: string, availability: LunchHours) {
+  const window = Array.isArray(availability) || availability?.date === date ? availability : null;
   const free = LUNCH_TIMES.filter((time) =>
-    (!window || fitsWindow({ date, time }, window)) &&
+    fitsHours({ date, time }, window) &&
     !hasOverlap(lobbies, { date, time }, [DEMO_USER.id]),
   );
   return !window && free.includes("12:00") ? "12:00" : free[0];

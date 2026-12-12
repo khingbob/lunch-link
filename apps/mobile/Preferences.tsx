@@ -3,11 +3,12 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import {
   CATEGORIES, DEFAULT_MENSA, interestChoices, LANGUAGES, MENSAS, dateKey, mensaInfo,
   normalizeInterests, normalizeLanguages, recommendLunches, userMensa,
-  type Category, type Lobby, type Mensa, type Preferences as PreferencesType,
+  type Category, type LunchHours, type Lobby, type Mensa, type Preferences as PreferencesType,
 } from "@lunchlink/core";
 
 type Props = {
   initial?: PreferencesType;
+  availability?: LunchHours;
   lobbies: Lobby[];
   userId: string;
   friends: readonly string[];
@@ -132,7 +133,7 @@ export function InterestOptions({ selected, onChange }: { selected: string[]; on
   );
 }
 
-export function Preferences({ initial, lobbies, userId, friends, onSave, onCancel }: Props) {
+export function Preferences({ initial, availability, lobbies, userId, friends, onSave, onCancel }: Props) {
   const [step, setStep] = useState(0);
   const [mensa, setMensa] = useState<Mensa>(initial ? userMensa(initial) : DEFAULT_MENSA);
   const [languages, setLanguages] = useState(initial?.languages ?? []);
@@ -145,7 +146,7 @@ export function Preferences({ initial, lobbies, userId, friends, onSave, onCance
     lobbies,
     { mensa, languages, topics, interests },
     userId,
-    { today, friends },
+    { today, availability, friends },
   ).filter(match => match.lobby.date === today).length;
   const venue = mensaInfo(mensa);
 

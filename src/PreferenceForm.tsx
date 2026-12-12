@@ -16,7 +16,7 @@ import {
   type Lobby,
   type Mensa,
   type Preferences,
-  type TimeWindow,
+  type LunchHours,
 } from "./model";
 
 function SearchableChips({
@@ -198,7 +198,7 @@ export function PreferenceForm({
   lobbies: Lobby[];
   userId: string;
   friends: string[];
-  availability: TimeWindow | null;
+  availability: LunchHours;
   onSave: (preferences: Preferences) => void;
   onBack: () => void;
 }) {

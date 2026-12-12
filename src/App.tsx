@@ -56,11 +56,12 @@ import {
 import {
   lastMinute, surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
-  assertNoOverlap, assertTableFree, dateKey, fitsWindow, friendlyDate, getPastLunchMates,
+  assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries, seriesDates,
   seriesFrom, type Frequency, activeBreak, withWeeklyBreaks, withDayBreak, type WeeklyHours, respondInvite, sendInvite,
+  withTimetable, lunchDates, lunchHours, hoursLabel, type LunchHours,
   type FriendInvite, browseOrder, lunchRound, type Match,
 } from "./model";
 import { InterestOptions, LanguageOptions, MensaSelector, PreferenceForm } from "./PreferenceForm";
@@ -323,7 +324,7 @@ function LunchForm({
   initialDate?: string;
   initialTable?: TableChoice;
   initialTopic?: Category;
-  windowFor: (date: string) => TimeWindow | null;
+  windowFor: (date: string) => LunchHours;
   defaultLanguage?: string;
   onSubmit: (input: NewLobby, frequency: Frequency) => void;
 }) {
@@ -440,7 +441,7 @@ function LunchForm({
           </select>
         </label>
       </div>
-      {!start && <p className="muted-note">Your bookings fill this window. Pick another time or date.</p>}
+      {!start && <p className="muted-note">No free lunch slot. Pick a different date or choose a time manually.</p>}
       {!lunch && <FrequencyPicker value={frequency} onChange={(value) => {
         setFrequency(value);
         setError("");
@@ -596,7 +597,7 @@ export default function App() {
   const activeMensa = userMensa(state.preferences);
   const venue = mensaInfo(activeMensa);
   const today = dateKey();
-  const availability = activeBreak(state, day);
+  const availability = lunchHours(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
   const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast.error(message));
   useEffect(() => {
@@ -622,7 +623,7 @@ export default function App() {
   const friends = pastMates.filter(({ id }) => state.friends.includes(id));
   const otherPastMates = pastMates.filter(({ id }) => !state.friends.includes(id));
   const isFiltered = Boolean(query.trim()) || (
-    view === "search" && (regularOnly || friendsOnly || seatsOnly || category !== "All lunches" || availability !== null)
+    view === "search" && (regularOnly || friendsOnly || seatsOnly || category !== "All lunches" || (availability !== null && !Array.isArray(availability)))
   );
 
   useEffect(() => {
@@ -772,7 +773,7 @@ export default function App() {
     setCategory("All lunches");
     if (view === "search") {
       setSort("default");
-      setBreak(null);
+      if (!state.timetable[day]) setBreak(null);
     }
   }
   function browse() {
@@ -938,7 +939,7 @@ export default function App() {
         lobby.location === activeMensa &&
         lobby.date === day &&
         (category === "All lunches" || lobby.category === category) &&
-        (!availability || fitsWindow(lobby, availability)) &&
+        fitsHours(lobby, availability) &&
         (!regularOnly || lobby.series) &&
         (!friendsOnly || lobby.members.some(member => state.friends.includes(member.id))) &&
         (!seatsOnly || (!lobby.reserved && lobby.members.length < lobby.capacity)),
@@ -976,10 +977,10 @@ export default function App() {
   const booking = upcoming.find(lobby =>
     lobby.location === activeMensa &&
     lobby.date === day &&
-    (!availability || fitsWindow(lobby, availability)),
+    fitsHours(lobby, availability),
   );
   const featured = booking ?? round.pick?.lobby;
-  const alternative = availability && !featured ?
+  const alternative = availability && !Array.isArray(availability) && !featured ?
     nearestOpening(matches.map(({ lobby }) => lobby).filter(lobby => !passed.includes(lobby.id)), availability) : undefined;
   const titles = {
     discover: booking ? "Your lunch" : "Picked for you",
@@ -1008,7 +1009,7 @@ export default function App() {
     if (modal === "create" || modal === "edit") toast.dismiss();
     if (modal) popupRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [modal, selected, isJoined, isHost, showingSign, detailView]);
-  const starting = soon ? lastMinute(matches, now) : [];
+  const starting = soon ? lastMinute(matches, now).filter(l => fitsHours(l, state.timetable[l.date] ?? null)) : [];
   const modalTitles: Record<Exclude<Modal, null>, string> = {
     create: "Make room for a new connection.",
     edit: "Edit your lunch",
@@ -1063,7 +1064,7 @@ export default function App() {
             lobbies={state.lobbies}
             userId={state.user?.id ?? DEMO_USER.id}
             friends={state.friends}
-            availability={activeBreak(state, today)}
+            availability={lunchHours(state, today)}
             onSave={enterDemo}
             onBack={() => {
               setRegistering(false);
@@ -1292,7 +1293,7 @@ export default function App() {
                     <CalendarDays size={16}/>
                     <select aria-label="Lunch day" value={day} onChange={e =>
                       e.target.value === "custom" ? setChoosingDate(true) : chooseDay(e.target.value)}>
-                      {[...new Set([today, dateKey(1), dateKey(2), day])].map(date =>
+                      {lunchDates(state.timetable, day).map(date =>
                         <option key={date} value={date}>{friendlyDate(date)}</option>)}
                       <option value="custom">Pick a date</option>
                     </select>
@@ -1303,7 +1304,7 @@ export default function App() {
                 ) : (
                   <button onClick={() => editHours()} aria-label="Lunch hours">
                     <Clock3 size={16}/>
-                    {availability ? `${availability.start}–${availability.end}` : "Any time"}
+                    {hoursLabel(availability)}
                     <ChevronDown size={14}/>
                   </button>
                 )}
@@ -1516,7 +1517,7 @@ export default function App() {
                 initialTable={initialTable}
                 initialDate={view === "discover" || view === "search" ? day : today}
                 initialTopic={view === "search" && category !== "All lunches" ? category : state.preferences?.topics[0]}
-                windowFor={date => activeBreak(state, date)}
+                windowFor={date => lunchHours(state, date)}
                 defaultLanguage={state.preferences?.languages[0]}
                 onSubmit={submitLunch}
               />
@@ -1525,7 +1526,7 @@ export default function App() {
               <LunchForm
                 key={selected.id}
                 lunch={selected}
-                windowFor={date => activeBreak(state, date)}
+                windowFor={date => lunchHours(state, date)}
                 lobbies={state.lobbies}
                 onSubmit={(input, frequency) => submitLunch(input, frequency, selected)}
               />
@@ -1946,7 +1947,13 @@ export default function App() {
             )}
             {modal === "hours" && (
               <HoursEditor matches={matches} hours={state.weeklyHours} onSave={saveHours}
-                date={day} current={availability} onDay={setBreak} weeklyFirst={weeklyFirst} />
+                date={day} current={activeBreak(state, day)} onDay={setBreak} weeklyFirst={weeklyFirst}
+                timetable={{ saved: state.timetable, onApply: changes => {
+                  setState(current => withTimetable(current, changes));
+                  chooseDay(changes ? Object.keys(changes).sort()[0] : day);
+                  setModal(null);
+                  toast.success(changes ? "Timetable breaks saved." : "Timetable cleared. Manual hours restored.");
+                } }} />
             )}
             {modal === "roulette" && <Roulette state={state} date={day} hours={availability}
               onCancel={() => setModal("explore")} onConfirm={lunch => {

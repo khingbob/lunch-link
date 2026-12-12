@@ -6,6 +6,8 @@ import {
   type TimeWindow, applyHours, groupHours, weekdays, type WeeklyHours, matchesOn, type Match,
   type Frequency, BREAK_MARKS, MIN_BREAK_STEPS, breakSlot, adjustBreakWindow,
 } from "./model";
+import { Timetable } from "./Timetable";
+import type { TimetableOptions } from "../packages/lunch-core/src/timetable";
 import "./schedule.css";
 
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -33,13 +35,14 @@ function normalizeSelectedWindow(value: TimeWindow | null): TimeWindow | null {
   return { start: value.start, end: value.end };
 }
 
-export function HoursEditor({ hours, onSave, date, current, onDay, matches, weeklyFirst = false }: {
+export function HoursEditor({ hours, onSave, date, current, onDay, matches, timetable, weeklyFirst = false }: {
   hours: WeeklyHours;
   onSave: (hours: WeeklyHours, appliedDays: number[]) => void;
   date: string;
   current: TimeWindow | null;
   matches: Match[];
   onDay: (window: TimeWindow | null) => void;
+  timetable?: TimetableOptions;
   weeklyFirst?: boolean;
 }) {
   const groups = groupHours(hours);
@@ -57,7 +60,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
   const endSlot = value ? Math.max(MIN_BREAK_STEPS, breakSlot(value.end)) : BREAK_MARKS.length - 1;
   const count = matchesOn(matches, date, value).length;
 
-  return (
+  const manual = (
     <form className="hours-editor" onSubmit={(event) => {
       event.preventDefault();
       if (weekly) onSave(applyHours(hours, selected, value), selected);
@@ -178,10 +181,11 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
         </div>
       )}
       <button className="button primary full-width" type="submit" disabled={weekly && !selected.length}>
-        <Check size={16}/> {weekly ? selected.length ? `${value ? "Save" : "Clear"} for ${dayLabel(selected)}` : "Select days" : "Show lunches"}
+        <Check size={16}/> {weekly ? selected.length ? `${value ? "Save" : "Clear"} for ${dayLabel(selected)}` : "Select days" : timetable?.saved[date] ? "Use manual hours for this day" : "Show lunches"}
       </button>
     </form>
   );
+  return timetable ? <Timetable date={date} {...timetable}>{manual}</Timetable> : manual;
 }
 
 function shortDate(date: string) {

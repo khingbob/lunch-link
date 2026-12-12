@@ -1,4 +1,5 @@
-import { dateKey, LUNCH_ENDS, LUNCH_TIMES, validWindow, type TimeWindow } from "./lunch";
+import type { TimetableBreaks } from "./timetable";
+import { dateKey, LUNCH_ENDS, LUNCH_TIMES, validWindow, type LunchHours, type TimeWindow } from "./lunch";
 
 export const BREAK_MARKS = [...LUNCH_TIMES, ...LUNCH_ENDS.slice(-3)] as const;
 export const MIN_BREAK_STEPS = 3;
@@ -81,7 +82,7 @@ export function applyHours(hours: WeeklyHours, days: number[], window: TimeWindo
 }
 
 export type DayBreaks = Record<string, TimeWindow | null>;
-type Schedule = { dayBreaks: DayBreaks; weeklyHours: WeeklyHours; availability: TimeWindow | null };
+type Schedule = { timetable: TimetableBreaks; dayBreaks: DayBreaks; weeklyHours: WeeklyHours; availability: TimeWindow | null };
 
 export function restoreDayBreaks(raw: DayBreaks | undefined, legacy: TimeWindow | null): DayBreaks {
   const today = dateKey();
@@ -98,9 +99,48 @@ export function activeBreak(schedule: Pick<Schedule, "dayBreaks" | "weeklyHours"
   return date in schedule.dayBreaks ? schedule.dayBreaks[date] : hoursFor(date, schedule.weeklyHours);
 }
 
+export function restoreTimetable(raw: TimetableBreaks | undefined): TimetableBreaks {
+  const clean: TimetableBreaks = {};
+  const today = dateKey();
+  for (const [date, windows] of Object.entries(raw ?? {})) {
+    if (date < today || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const parsed = new Date(date);
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) continue;
+    if (!Array.isArray(windows) || !windows.every(w => w && validWindow(w))) continue;
+    clean[date] = windows.map(({ start, end }) => ({ date, start, end }));
+  }
+  return clean;
+}
+
+// Keep hand-edited hours underneath imports so clearing the timetable is reversible.
+export function withTimetable<T extends Schedule>(state: T, changes: TimetableBreaks | null) {
+  const timetable: TimetableBreaks = changes ? restoreTimetable({ ...state.timetable, ...changes }) : {};
+  return { ...state, timetable };
+}
+
+export function lunchHours(schedule: Schedule, date: string): LunchHours {
+  return schedule.timetable[date] ?? activeBreak(schedule, date);
+}
+
+export function hoursLabel(hours: LunchHours): string {
+  if (!hours) return "Any time";
+  if (Array.isArray(hours)) {
+    if (!hours.length) return "No break";
+    if (hours.length > 1) return hours.length + " breaks";
+    return hoursLabel(hours[0]);
+  }
+  return hours.start + "–" + hours.end;
+}
+
+export function lunchDates(timetable: TimetableBreaks, selected: string) {
+  return [...new Set([dateKey(), dateKey(1), dateKey(2), selected, ...Object.keys(timetable)])].sort();
+}
+
 export function withDayBreak<T extends Schedule>(state: T, date: string, value: TimeWindow | null) {
   const dayBreaks = { ...state.dayBreaks, [date]: value && { ...value, date } };
-  return { ...state, dayBreaks, availability: dayBreaks[dateKey()] ?? null };
+  const timetable = { ...state.timetable };
+  delete timetable[date];
+  return { ...state, timetable, dayBreaks, availability: dayBreaks[dateKey()] ?? null };
 }
 
 export function withWeeklyBreaks<T extends Schedule>(state: T, weeklyHours: WeeklyHours, applied: number[]) {

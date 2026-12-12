@@ -1,13 +1,13 @@
 import type { Demo } from "./bookings";
 import {
-  assertNoOverlap, createLobby, dateKey, DEMO_USER, fitsWindow, hasOverlap, LUNCH_TIMES,
-  normalizeLanguages, userMensa, type Lobby, type Member, type Mensa, type TimeWindow,
+  assertNoOverlap, createLobby, dateKey, DEMO_USER, fitsHours, fitsWindow, hasOverlap, LUNCH_TIMES,
+  normalizeLanguages, userMensa, type Lobby, type Member, type Mensa, type LunchHours,
 } from "./lunch";
 
 export type RouletteProps = {
   state: Demo;
   date: string;
-  hours: TimeWindow | null;
+  hours: LunchHours;
   onConfirm: (lunch: Lobby) => void;
   onCancel: () => void;
 };
@@ -47,8 +47,8 @@ const breaks = [
   { start: "12:30", end: "14:00", languages: ["English", "German"], interests: ["Cycling", "Making new friends"] },
 ];
 
-export function rouletteGroups(state: Demo, date: string, hours: TimeWindow | null): Group[] {
-  if (!state.user || !state.preferences || date < dateKey() || (hours?.date && hours.date !== date)) return [];
+export function rouletteGroups(state: Demo, date: string, hours: LunchHours): Group[] {
+  if (!state.user || !state.preferences || date < dateKey()) return [];
   const location = userMensa(state.preferences);
   const languages = normalizeLanguages(state.preferences.languages);
   if (!languages.length) languages.push("English", "German");
@@ -58,7 +58,7 @@ export function rouletteGroups(state: Demo, date: string, hours: TimeWindow | nu
     return { ...profile, member: { id: `roulette-${name}`, name, avatar: 0 } };
   });
   const starts = LUNCH_TIMES.filter(time =>
-    (!hours || fitsWindow({ date, time }, { ...hours, date })) &&
+    fitsHours({ date, time }, hours) &&
     !hasOverlap(state.lobbies, { date, time }, [DEMO_USER.id]),
   );
   const groups: Group[] = [];

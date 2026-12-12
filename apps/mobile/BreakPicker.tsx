@@ -4,6 +4,8 @@ import {
   BREAK_MARKS, MIN_BREAK_STEPS, adjustBreakWindow, breakSlot, applyHours, friendlyDate, groupHours, matchesOn, stepBreakBound,
   weekdays, type Match, type TimeWindow, type WeeklyHours,
 } from "@lunchlink/core";
+import { Timetable } from "./Timetable";
+import type { TimetableOptions } from "../../packages/lunch-core/src/timetable";
 import { Action, s } from "./ui";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -34,6 +36,7 @@ function normalizeWindow(value: TimeWindow | null): TimeWindow | null {
 export function BreakPicker({
   day,
   current,
+  timetable,
   weeklyHours,
   matches,
   onApplyDay,
@@ -42,6 +45,7 @@ export function BreakPicker({
 }: {
   day: string;
   current: TimeWindow | null;
+  timetable: TimetableOptions;
   weeklyHours: WeeklyHours;
   matches: Match[];
   onApplyDay: (window: TimeWindow | null) => void;
@@ -79,12 +83,8 @@ export function BreakPicker({
     });
   }
 
-  return (
+  const manual = (
     <View style={styles.sheet}>
-      <View style={s.row}>
-        <Text style={s.h2}>When are you free?</Text>
-        <Action label="Close" press={onClose} />
-      </View>
       <Text style={s.note}>{friendlyDate(day)} · Drag the ends or tap + and −. Lunch takes 45 minutes.</Text>
       <View style={styles.adjustBox}>
         {(["start", "end"] as const).map(bound => {
@@ -200,7 +200,7 @@ export function BreakPicker({
 
       <Action
         kind="primary"
-        label={repeat ? (selectedDays.length ? `${draft ? "Save" : "Clear"} for ${dayListLabel(selectedDays)}` : "Choose at least one day") : "Show lunches"}
+        label={repeat ? (selectedDays.length ? `${draft ? "Save" : "Clear"} for ${dayListLabel(selectedDays)}` : "Choose at least one day") : timetable.saved[day] ? "Use manual hours for this day" : "Show lunches"}
         press={() => {
           if (repeat) {
             if (!selectedDays.length) return;
@@ -210,6 +210,16 @@ export function BreakPicker({
           }
         }}
       />
+    </View>
+  );
+
+  return (
+    <View style={styles.sheet}>
+      <View style={s.row}>
+        <Text style={s.h2}>When are you free?</Text>
+        <Action label="Close" press={onClose} />
+      </View>
+      <Timetable date={day} {...timetable}>{manual}</Timetable>
     </View>
   );
 }

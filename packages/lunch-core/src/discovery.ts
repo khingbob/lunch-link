@@ -1,10 +1,10 @@
-import { fitsWindow, type Lobby, type recommendLunches, type TimeWindow } from "./lunch";
+import { fitsHours, type Lobby, type recommendLunches, type LunchHours } from "./lunch";
 
 export type Match = ReturnType<typeof recommendLunches>[number];
 
-export function matchesOn(matches: Match[], date: string, window: TimeWindow | null) {
+export function matchesOn(matches: Match[], date: string, window: LunchHours) {
   return matches.filter(({ lobby }) => lobby.date === date &&
-    (!window || fitsWindow(lobby, { ...window, date })));
+    fitsHours(lobby, window));
 }
 
 // A pass affects suggestions, never membership or search visibility.
@@ -17,7 +17,7 @@ export function browseOrder(lobbies: Lobby[], matches: Match[], passed: string[]
   return [...lobbies].sort((a, b) => rank(a) - rank(b));
 }
 
-export function lunchRound(matches: Match[], date: string, window: TimeWindow | null, passed: string[]) {
+export function lunchRound(matches: Match[], date: string, window: LunchHours, passed: string[]) {
   const available = matchesOn(matches, date, window).filter(({ lobby }) => !passed.includes(lobby.id));
   const total = Math.min(3, passed.length + available.length);
   // Let the final suggestion broaden the topic after two familiar picks were passed.
@@ -40,7 +40,7 @@ export function matchReason(match: Match) {
   return reasons.slice(0, 2).join(" · ") || `${match.lobby.host.name} has room at the table`;
 }
 
-export function surprisePick(matches: Match[], date: string, window: TimeWindow | null,
+export function surprisePick(matches: Match[], date: string, window: LunchHours,
   passed: string[], currentId?: string, random = Math.random) {
   const options = matchesOn(matches, date, window).filter(match =>
     !match.topicMatch && !match.sharedInterests.length &&

@@ -354,6 +354,15 @@ export function fitsWindow(lobby: Pick<Lobby, "date" | "time">, window: TimeWind
     lobby.time >= window.start && timeEnd(lobby.time) <= window.end;
 }
 
+// null means unrestricted. An empty timetable day has no 45-minute opening.
+export type LunchHours = TimeWindow | TimeWindow[] | null;
+
+export function fitsHours(lunch: Pick<Lobby, "date" | "time">, hours: LunchHours): boolean {
+  if (hours === null) return true;
+  if (Array.isArray(hours)) return hours.some(window => fitsHours(lunch, window));
+  return fitsWindow(lunch, { date: lunch.date, ...hours });
+}
+
 export function dateKey(offset = 0): string {
   const date = new Date();
   date.setDate(date.getDate() + offset);
@@ -731,7 +740,7 @@ export function recommendLunches(
   userId: string,
   { today = dateKey(), availability = null, friends = [] }: {
     today?: string;
-    availability?: TimeWindow | null;
+    availability?: LunchHours;
     friends?: readonly string[];
   } = {},
 ) {
@@ -747,13 +756,12 @@ export function recommendLunches(
   }
   const pastMateIds = new Set(getPastLunchMates(lobbies, userId, today).map((member) => member.id));
   const friendIds = new Set(friends.filter((id) => pastMateIds.has(id)));
-  const todayWindow = availability ? { ...availability, date: today } : null;
   return lobbies
     .filter((lobby) =>
       mensaInfo(lobby.location).name === mensa &&
       lobby.visibility === "public" &&
       lobby.date >= today &&
-      (!todayWindow || fitsWindow(lobby, todayWindow)) &&
+      (!availability || (lobby.date === today && fitsHours(lobby, availability))) &&
       lobby.members.length < lobby.capacity && !lobby.reserved && !lobby.waitlist &&
       !lobby.members.some((member) => member.id === userId) &&
       !hasOverlap(lobbies, lobby, [userId]),

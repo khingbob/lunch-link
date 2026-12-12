@@ -4,7 +4,7 @@ import {
   StyleSheet, Text, TextInput, View,
 } from "react-native";
 import {
-  MOODS, CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, LANGUAGES, LUNCH_TIMES,
+  MOODS, CATEGORIES, suggestedStart, type LunchHours, DEMO_USER, friendlyDate, hasOverlap, LANGUAGES, LUNCH_TIMES,
   lunchMeeting, meetingSpotsFor, mensaInfo, occupiedTables, TABLE_NUMBERS, tableZone, timeEnd,
   type Lobby, type Mensa, type NewLobby,
 } from "@lunchlink/core";
@@ -17,6 +17,8 @@ type Frequency = keyof typeof repeats;
 type Props = {
   date: string;
   start: string;
+  days: string[];
+  windowFor: (date: string) => LunchHours;
   language: string;
   location: Mensa;
   lobbies: Lobby[];
@@ -42,12 +44,12 @@ function Chip({ label, selected, onPress }: {
   );
 }
 
-export function HostLunch({ date, start, language, location, lobbies, onCancel, onSubmit }: Props) {
+export function HostLunch({ date, start, days, windowFor, language, location, lobbies, onCancel, onSubmit }: Props) {
   const venue = mensaInfo(location);
   const spots = meetingSpotsFor(venue.name);
   const [draft, setDraft] = useState<NewLobby>({
     mood: MOODS[0], title: "", description: "", category: CATEGORIES[0], tags: [], languages: [language || "English"],
-    date, time: LUNCH_TIMES.includes(start) ? start : "12:00", capacity: 6, visibility: "public",
+    date, time: start, capacity: 6, visibility: "public",
     location: venue.name, meetingSpot: spots[0].name,
   });
   const [frequency, setFrequency] = useState<Frequency>("once");
@@ -56,12 +58,12 @@ export function HostLunch({ date, start, language, location, lobbies, onCancel, 
   const [number, setNumber] = useState("");
   const [error, setError] = useState("");
   const tableNumber = venue.hasTableMap && number.length ? Number(number) : undefined;
-  const dates = [...new Set([dateKey(), dateKey(1), dateKey(2), date])];
   const tableIssue = tableNumber === undefined ? "" :
     !TABLE_NUMBERS.includes(tableNumber) ? `Choose a number from 1 to ${TABLE_NUMBERS.length}.` :
     occupiedTables(lobbies, { ...draft, location: venue.name }).has(tableNumber) ? "This table is in use. Change or remove it." : "";
-  const conflict = hasOverlap(lobbies, draft, [DEMO_USER.id]);
-  const issue = tableIssue || (conflict ? "You already have lunch then. Choose another time." : error);
+  const conflict = !draft.time || hasOverlap(lobbies, draft, [DEMO_USER.id]);
+  const issue = !draft.time ? "No free lunch slot. Pick a different day or choose a time manually." :
+    tableIssue || (conflict ? "You already have lunch then. Choose another time." : error);
 
   function change(patch: Partial<NewLobby>) {
     setDraft(current => ({ ...current, ...patch }));
@@ -147,8 +149,10 @@ export function HostLunch({ date, start, language, location, lobbies, onCancel, 
         </View>
         {picker("Language", draft.languages[0], [...new Set([draft.languages[0], ...LANGUAGES])],
           value => change({ languages: [value] }))}
-        {picker("Day", draft.date, dates, value => change({ date: value }), friendlyDate)}
-        {picker("Time", draft.time, LUNCH_TIMES, time => change({ time }), time => `${time}–${timeEnd(time)}`)}
+        {picker("Day", draft.date, days, value => change({
+          date: value, time: suggestedStart(lobbies, value, windowFor(value)) ?? "",
+        }), friendlyDate)}
+        {picker("Time", draft.time, LUNCH_TIMES, time => change({ time }), time => time ? `${time}–${timeEnd(time)}` : "Choose a time")}
         {picker("Meet at", lunchMeeting({ meetingSpot: draft.meetingSpot, location: venue.name }).name,
           spots.map(spot => spot.name),
           meetingSpot => change({ meetingSpot }))}
