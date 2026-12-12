@@ -42,3 +42,74 @@
 .recap > p {
   margin: 6px 0 12px;
 }
+.recap-toggle {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  background: var(--mint);
+  color: var(--green-dark);
+  font-weight: 700;
+  font-size: 15px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recap-toggle svg:last-child {
+  margin-left: auto;
+}
+.recap-story {
+  margin-top: 8px;
+  padding: 18px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  background-image: repeating-radial-gradient(circle at 100% 100%, transparent 0 16px, #ffffff24 17px 18px);
+}
+.recap-progress, .recap-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.recap-progress span {
+  flex: 1;
+  background: currentColor;
+  height: 3px;
+  border-radius: 4px;
+  opacity: .25;
+}
+.recap-progress span[data-read="true"] {
+  opacity: 1;
+}
+.recap-semester {
+  margin: 14px 0 24px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.recap-story strong {
+  display: block;
+  font: 800 40px/1.1 "Manrope", sans-serif;
+  letter-spacing: -1px;
+}
+.recap-story b {
+  font-size: 20px;
+}
+.recap-story p {
+  margin: 8px 0 20px;
+  font-size: 14px;
+}
+.recap-nav button {
+  min-height: 44px;
+  padding: 6px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+  border-radius: 24px;
+}
+.recap-nav button:disabled {
+  visibility: hidden;
+}
+.recap-nav button:focus-visible {
+  outline-color: currentColor;
+}

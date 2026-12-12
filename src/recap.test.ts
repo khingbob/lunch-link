@@ -48,3 +48,39 @@ describe("Lunch streak", () => {
     expect(html).toContain("someone new");
   });
 });
+
+describe("Lunch Wrapped", () => {
+  it("uses Munich semester boundaries and counts only genuinely new people", () => {
+    const history = [
+      lunch("2026-03-31", sophie),
+      { ...lunch("2026-04-01", sophie, daniel), host: DEMO_USER },
+      lunch("2026-09-30", daniel, amina), lunch("2026-10-01", amina, luca),
+    ];
+    expect(at("2026-09-30T21:59Z", ...history).wrapped).toMatchObject({
+      semester: "Summer 2026", lunches: 2, hosted: 1, people: 3, newPeople: 2, topic: sample.category,
+    });
+    expect(at("2026-09-30T22:00Z", ...history).wrapped).toMatchObject({
+      semester: "Winter 2026/27", lunches: 0, slides: [],
+    });
+    expect(at("2027-01-15T12:00Z", ...history).wrapped).toMatchObject({
+      semester: "Winter 2026/27", lunches: 1, people: 2, newPeople: 1, hosted: 0,
+    });
+  });
+
+  it("uses each lunch once for the top topic and handles ties", () => {
+    const food = { ...lunch("2026-04-03", sophie), category: "Food & culture" as const };
+    const other = lunch("2026-04-02", sophie, amina);
+    const now = "2026-04-10T12:00Z";
+    expect(at(now, food, other).wrapped.topic).toBeNull();
+    const { wrapped } = at(now, food, other, { ...food, id: "third", date: "2026-04-04" });
+    expect(wrapped.topic).toBe(food.category);
+    expect(wrapped.slides.map(s => s.value)).toEqual(["3", "2", food.category]);
+  });
+
+  it("keeps the story collapsed until requested", () => {
+    const html = renderToStaticMarkup(createElement(Recap, { state: demo }));
+    expect(html).toContain("Lunch Wrapped");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("Next");
+  });
+});
