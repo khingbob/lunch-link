@@ -48,6 +48,7 @@ export type Lobby = {
   date: string;
   time: string;
   location: "Mensa Garching";
+  tableNumber: number;
   visibility: "public" | "private";
   inviteCode: string;
   host: Member;
@@ -62,6 +63,7 @@ export type NewLobby = Pick<
   | "capacity"
   | "date"
   | "time"
+  | "tableNumber"
   | "visibility"
 >;
 export type AppState = {
@@ -82,6 +84,46 @@ export const LUNCH_TIMES = Array.from({ length: 10 }, (_, index) =>
   formatTime(11 * 60 + index * 15),
 );
 export const LUNCH_ENDS = LUNCH_TIMES.map(timeEnd);
+export const TABLE_NUMBERS = Array.from({ length: 16 }, (_, index) => index + 1);
+const SAMPLE_TABLES = [10, 7, 3, 14, 5, 12, 8];
+
+export function tableZone(number: number): string {
+  if (number <= 6) return "Food counters";
+  if (number <= 8) return "Courtyard";
+  if (number <= 12) return "Window side";
+  return "Far windows";
+}
+
+type Slot = Pick<Lobby, "date" | "time"> & { id?: string };
+
+function overlaps(lobby: Lobby, slot: Slot) {
+  return lobby.id !== slot.id && lobby.date === slot.date &&
+    slot.time < timeEnd(lobby.time) && lobby.time < timeEnd(slot.time);
+}
+
+export function occupiedTables(lobbies: Lobby[], slot: Slot) {
+  return new Set(lobbies.filter((lobby) => overlaps(lobby, slot)).map((lobby) => lobby.tableNumber));
+}
+
+export function assertTableFree(lobbies: Lobby[], lunch: Lobby) {
+  if (occupiedTables(lobbies, lunch).has(lunch.tableNumber)) {
+    throw new Error(`Table ${lunch.tableNumber} is in use at this time. Choose another table.`);
+  }
+}
+
+// Older sessions predate numbered tables. Keep existing choices when rolling
+// the sample schedule forward and assign a free number to any new conflict.
+export function assignDemoTables(lobbies: Lobby[]): Lobby[] {
+  const assigned: Lobby[] = [];
+  for (const lunch of lobbies) {
+    const taken = occupiedTables(assigned, lunch);
+    const available = TABLE_NUMBERS.filter((number) => !taken.has(number));
+    const tableNumber = available.includes(lunch.tableNumber) ? lunch.tableNumber : available[0];
+    assigned.push({ ...lunch, tableNumber });
+  }
+  return assigned;
+}
+
 const PAST_SAMPLE_ID = "demo-past-1";
 
 function formatTime(minutes: number): string {
@@ -207,6 +249,7 @@ export function initialState(): AppState {
       const inviteCode = `LL-GARCH${index + 1}`;
       return {
         id: `lunch-${index + 1}`,
+        tableNumber: SAMPLE_TABLES[index],
         title, description, category, languages, time, capacity,
         date: dateKey(),
         location: "Mensa Garching",
@@ -267,6 +310,7 @@ export function leaveLobby(lobby: Lobby, userId: string): Lobby {
 }
 
 function validateLunch(input: NewLobby): NewLobby {
+  if (!TABLE_NUMBERS.includes(input.tableNumber)) throw new Error("Choose a numbered table on the map.");
   if (input.title.trim().length < 5 || input.title.trim().length > 70)
     throw new Error("Give your lunch a title between 5 and 70 characters.");
   if (!CATEGORIES.includes(input.category))
@@ -299,15 +343,12 @@ function validateLunch(input: NewLobby): NewLobby {
 
 export function hasOverlap(
   lobbies: Lobby[],
-  lunch: Pick<Lobby, "date" | "time"> & { id?: string },
+  lunch: Slot,
   memberIds: string[],
 ): boolean {
   return lobbies.some(
     (lobby) =>
-      lobby.id !== lunch.id &&
-      lobby.date === lunch.date &&
-      lunch.time < timeEnd(lobby.time) &&
-      lobby.time < timeEnd(lunch.time) &&
+      overlaps(lobby, lunch) &&
       lobby.members.some((member) => memberIds.includes(member.id)),
   );
 }
@@ -473,6 +514,7 @@ export function restoreState(raw: string | null): AppState {
       .filter((lobby) => LUNCH_TIMES.includes(lobby.time))
       .map(({ language, languages, category, ...lobby }): Lobby => {
         const fixture = fixtures.find((item) => item.id === lobby.id);
+        if (!TABLE_NUMBERS.includes(lobby.tableNumber) && fixture) lobby.tableNumber = fixture.tableNumber;
         const date = fixture && fixture.id !== PAST_SAMPLE_ID && lobby.date < fixture.date &&
           !lobby.members.some((member) => member.id === DEMO_USER.id)
           ? fixture.date
@@ -503,7 +545,7 @@ export function restoreState(raw: string | null): AppState {
       ? state.availability : null;
     const friends = selectedOptions(state.friends, getPastLunchMates(lobbies, DEMO_USER.id).map((member) => member.id));
     const preferences = state.preferences ? { languages, topics } : null;
-    return { ...state, lobbies, saved, preferences, availability, friends };
+    return { ...state, lobbies: assignDemoTables(lobbies), saved, preferences, availability, friends };
   } catch {
     return initialState();
   }

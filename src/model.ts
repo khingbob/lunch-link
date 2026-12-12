@@ -1,5 +1,5 @@
 import {
-  dateKey, DEMO_USER, fitsWindow, hasOverlap, initialState, LUNCH_ENDS, LUNCH_TIMES, restoreState,
+  assignDemoTables, dateKey, DEMO_USER, fitsWindow, hasOverlap, initialState, LUNCH_ENDS, LUNCH_TIMES, restoreState,
   type Category, type Lobby, type TimeWindow,
 } from "../packages/lunch-core/src/index";
 
@@ -54,7 +54,7 @@ export function restoreDemo(raw: string | null) {
       });
     }
   }
-  return state;
+  return { ...state, lobbies: assignDemoTables(state.lobbies) };
 }
 
 export function suggestedStart(lobbies: Lobby[], date: string, availability: TimeWindow | null) {

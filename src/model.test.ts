@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   assertNoOverlap,
+  assertTableFree,
+  occupiedTables,
   createLobby,
   dateKey,
   DEMO_INVITE_CODE,
@@ -52,6 +54,7 @@ describe("demo discovery", () => {
 
 const input: NewLobby = {
   title: "Lunch with new friends",
+  tableNumber: 1,
   description: "A relaxed lunch.",
   category: "Just chatting",
   languages: ["English"],
@@ -60,6 +63,47 @@ const input: NewLobby = {
   time: "12:00",
   visibility: "public",
 };
+
+describe("Mensa tables", () => {
+  it("keeps the host’s table through joining, leaving, editing and restoring", () => {
+    const state = initialState();
+    const host = createLobby({ ...input, tableNumber: 16 }, DEMO_USER);
+    const guest = state.lobbies[1].host;
+    const joined = joinLobby(host, guest);
+    expect(joined.tableNumber).toBe(16);
+    expect(leaveLobby(joined, guest.id).tableNumber).toBe(16);
+    const moved = updateLobby(joined, { ...input, tableNumber: 2 }, DEMO_USER);
+    state.lobbies.push(moved);
+    expect(restoreState(JSON.stringify(state)).lobbies.at(-1)).toMatchObject({
+      tableNumber: 2, members: joined.members,
+    });
+  });
+  it.each([0, 17, 1.5])("rejects invalid table %s", (tableNumber) => {
+    expect(() => createLobby({ ...input, tableNumber }, DEMO_USER)).toThrow(/table/i);
+  });
+  it("blocks overlapping groups including invite-only lunches but allows back-to-back lunches and edits", () => {
+    const original = createLobby({ ...input, visibility: "private" }, DEMO_USER);
+    const other = { ...original, id: "another", time: "12:30" };
+    expect(occupiedTables([original], other)).toContain(1);
+    expect(() => assertTableFree([original], other)).toThrow(/table/i);
+    expect(() => assertTableFree([original], { ...other, time: "12:45" })).not.toThrow();
+    expect(() => assertTableFree([original], { ...other, date: dateKey(1) })).not.toThrow();
+    expect(() => assertTableFree([original], original)).not.toThrow();
+  });
+  it("upgrades old sessions without losing bookings or assigning conflicting tables", () => {
+    const state = initialState();
+    state.lobbies[0] = joinLobby(state.lobbies[0], DEMO_USER);
+    const old = state.lobbies.map(({ tableNumber, ...rest }) => rest);
+    const upgraded = restoreDemo(JSON.stringify({ ...state, lobbies: old }));
+    expect(upgraded.lobbies[0].members).toContainEqual(DEMO_USER);
+    for (const lunch of upgraded.lobbies) {
+      expect(lunch.tableNumber).toBeGreaterThanOrEqual(1);
+      expect(lunch.tableNumber).toBeLessThanOrEqual(16);
+      expect(() => assertTableFree(upgraded.lobbies, lunch)).not.toThrow();
+    }
+    expect(restoreDemo(JSON.stringify(upgraded))).toEqual(upgraded);
+  });
+});
 
 describe("lunch membership", () => {
   it("joins once and frees a seat when leaving", () => {
