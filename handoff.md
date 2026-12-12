@@ -1,21 +1,29 @@
 # LunchLink demo handoff
 
-The latest verified prototype code is `ceaf38c` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
+The latest verified prototype code is `3fea181` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
 
 ## Run locally
 
-Use Node 22.13 or later. Run `npm ci` at the repository root and `npm ci --prefix apps/mobile` for native development. Dependencies are locked separately. Run `npm run dev -- --port 5200` for the web demo or `npm start --prefix apps/mobile` for Expo. See [mobile instructions](apps/mobile/README.md) for native builds.
+Use Node 22.13 or later. Run `npm ci` at the repository root and `npm ci --prefix apps/mobile` for native development. Dependencies are locked separately. Run `npm run dev -- --port 5200 --strictPort` for the web demo or `npm start --prefix apps/mobile` for Expo. See [mobile instructions](apps/mobile/README.md) for native builds.
 
 ## What works
 
 - The React and Vite website and Expo SDK 58 React Native app share TypeScript domain logic in `packages/lunch-core/src`. Start in `src/App.tsx` or `apps/mobile/App.tsx`.
 - Try Garching, English and Side projects. Join a weekly lunch, check the meeting landmark, show the group sign and expand the optional table map. Try Lina as a friend, or open the private demo invitation with `LL-GARCH7`.
 - Demo lunches last 45 minutes between 11 and 14. An overlap blocks joining or hosting. Repeat bookings cover four weeks. Hosts can choose a meeting landmark without assigning a table.
-- The web demo uses localStorage. Mobile uses a device-local JSON file. Accounts, invitations, occupancy and directions are simulated. No live student verification, cross-device sync, official floor plan or physical seat reservations.
+- The web demo uses localStorage. Mobile uses a device-local JSON file. Student accounts, sample profiles, directions and physical table occupancy are simulated. The [demo walkthrough](README.md) covers the new features.
+
+## Shared demo sessions
+
+- Run Vite on port 5200. Both clients use `packages/lunch-core/src/useRooms.ts` with the in-memory service in `server/rooms.ts`. QR codes point to one date. Use separate browser profiles or phones to simulate different students. Two tabs with the same storage represent one user.
+- Real devices must join the same code to share a room. Sample groups and Roulette candidates are fictional. Bring a friend reserves a seat for a consenting demo friend. Guests can indicate arrival, chat until the end of lunch and privately choose whom to meet again. The server reveals mutual choices only. Sample student replies are simulated.
+- Waitlists hold seats in order until accepted or declined. Open the full gaming table to simulate a cancellation. Keep the app open for updates. No background push service is configured.
+- Use only fictional data on a trusted LAN. Shared rooms are unauthenticated and disappear on restart. The clients retain their local bookings. Generate a fresh invitation to share again.
+- Timetable import reads up to four weeks of calendar events on the device. It accepts Munich time, floating local times and UTC, including common daily and weekly repeats. Selected free windows override manual hours. The file and class titles stay off the server.
 
 ## Verification at the checkpoint
 
-`npm test` passed 97 tests. `npm run build` and `npm --prefix apps/mobile run typecheck` passed. Thirteen Playwright scenarios passed, including registration, venue switching, range dragging, weekly hours, mobile and desktop map navigation, meeting place edits, booking and invitation flows. Native interactions were checked with mocks. Both `npm --prefix apps/mobile run export:ios` and `npm --prefix apps/mobile run export:android` produced JavaScript bundles. Actual device and emulator testing remains open. Simulator access was blocked in the development sandbox.
+`npm test` passed 149 tests on Node 26.13.0 with npm 11.20.0. `npm run build` and `npm --prefix apps/mobile run typecheck` passed. Playwright verified registration, venue switching, weekly hours, calendar import and clearing, group selection, paired booking, chat, arrival updates, mutual choices and a cancellation with three independent browser sessions. Phone layouts were checked down to 320 CSS pixels. Native interactions were checked with mocks. Both `npm --prefix apps/mobile run export:ios` and `npm --prefix apps/mobile run export:android` produced JavaScript bundles. Actual device and emulator testing remains open. Simulator access was blocked in the development sandbox.
 
 ## Preference redesign
 
