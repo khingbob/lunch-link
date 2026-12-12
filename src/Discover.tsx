@@ -1,0 +1,122 @@
+import { useRef, type ReactNode } from "react";
+import { ArrowRight, Check, Clock3, Globe2, MapPin, ScanFace, Search, Sparkles, Undo2, X } from "lucide-react";
+import { timeEnd, type Lobby } from "./model";
+import { matchReason, type Match } from "./discovery";
+import { cadence } from "./ScheduleControls";
+import "./discover.css";
+
+type Props = {
+  pick?: Match;
+  booking?: Lobby;
+  alternative?: Lobby;
+  total: number;
+  passed: number;
+  faces: ReactNode;
+  onPass: () => void;
+  onUndo: () => void;
+  onSearch: () => void;
+  onOpen: (lunch: Lobby) => void;
+  onJoin: (lunch: Lobby) => void;
+  onSign: (lunch: Lobby) => void;
+  onAdjust: (lunch: Lobby) => void;
+  onPreferences: () => void;
+};
+
+export function Discover({ pick, booking, alternative, total, passed, faces,
+  onPass, onUndo, onSearch, onOpen, onJoin, onSign, onAdjust, onPreferences }: Props) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const lunch = booking ?? pick?.lobby;
+  const seats = lunch && lunch.capacity - lunch.members.length;
+  const browsing = !booking && pick;
+
+  return (
+    <section className="one-pick" aria-label="Lunch recommendations">
+      <div
+        className="feature-lunch"
+        onTouchStart={({ touches }) => {
+          start.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+        }}
+        onTouchEnd={({ changedTouches, touches }) => {
+          const from = start.current;
+          start.current = null;
+          if (!from || !browsing || touches.length) return;
+          const distance = changedTouches[0].clientX - from.x;
+          if (Math.abs(distance) < 70 || Math.abs(distance) < Math.abs(changedTouches[0].clientY - from.y) * 1.5) return;
+          if (distance < 0) onPass();
+          else if (passed) onUndo();
+        }}
+        onTouchCancel={() => { start.current = null; }}
+      >
+        <div className="feature-photo">
+          <img src="/lunch-friends.jpg" alt="" fetchPriority="high" />
+          {lunch && (
+            <button type="button" onClick={() => onOpen(lunch)} aria-label="See who's going">
+              {faces}
+              <span>{lunch.members.length} going{!booking && ` · ${seats} ${seats === 1 ? "seat" : "seats"} left`}</span>
+            </button>
+          )}
+        </div>
+        <div className="feature-body">
+          <div className="feature-status">
+            {booking ? <><Check size={16}/> You’re going</> : browsing ? (
+              <>
+                <span className="round-progress" aria-hidden="true">
+                  {Array.from({ length: total }, (_, i) => <i className={i <= passed ? "filled" : ""} key={i}/>)}
+                </span>
+                Pick {passed + 1} of {total}
+              </>
+            ) : "No match right now"}
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            {lunch ? (
+              <div key={lunch.id} className="feature-intro">
+                <h2>{lunch.title}</h2>
+                <div className="feature-facts">
+                  <span><Clock3 size={16}/>{lunch.time}–{timeEnd(lunch.time)}</span>
+                  <button onClick={() => onOpen(lunch)}><MapPin size={16}/>Table {lunch.tableNumber}</button>
+                  {lunch.series && <span>{cadence[lunch.series.frequency]}</span>}
+                </div>
+                <p className="feature-description">{lunch.description || lunch.category}</p>
+                {browsing && <p className="feature-reason"><Sparkles size={16}/>{matchReason(browsing)}</p>}
+                {booking && <p className="feature-reason"><Globe2 size={16}/>{lunch.languages.join(", ")}</p>}
+              </div>
+            ) : (
+              <>
+                <h2>{alternative ? "A little flexibility?" : "Try another break"}</h2>
+                <p className="feature-description">{alternative
+                  ? `“${alternative.title}” has room at ${alternative.time}, outside your break.`
+                  : "No open tables fit your preferences for this break. Try another time or browse all lunches."}</p>
+              </>
+            )}
+          </div>
+          <div className="feature-actions">
+            {lunch ? booking ? (
+              <>
+                <button className="button secondary" onClick={() => onSign(lunch)}><ScanFace size={18}/> Show table sign</button>
+                <button className="button primary" onClick={() => onOpen(lunch)}>View lunch <ArrowRight size={17}/></button>
+              </>
+            ) : (
+              <>
+                <button className="button secondary" onClick={onPass}><X size={17}/> Pass</button>
+                <button className="button primary" onClick={() => lunch.series ? onOpen(lunch) : onJoin(lunch)}>
+                  {lunch.series ? "Choose dates" : "Join lunch"} <ArrowRight size={17}/>
+                </button>
+              </>
+            ) : (
+              <>
+                {alternative && <button className="button secondary" onClick={() => onAdjust(alternative)}>Try {alternative.time}</button>}
+                <button className="button primary" onClick={onSearch}>Search lunches</button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="feature-links">
+        {browsing && passed > 0 ? (
+          <button onClick={onUndo}><Undo2 size={16}/> Undo pass</button>
+        ) : !booking && <button onClick={onPreferences}>Edit preferences</button>}
+        {lunch && <button onClick={onSearch}><Search size={16}/>{booking ? "Search lunches" : "Skip to search"}</button>}
+      </div>
+    </section>
+  );
+}

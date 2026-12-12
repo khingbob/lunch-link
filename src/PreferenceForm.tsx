@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import {
   CATEGORIES,
   LANGUAGES,
   dateKey,
   normalizeLanguages,
   recommendLunches,
-  timeEnd,
   type Category,
   type Lobby,
   type Preferences,
@@ -87,7 +86,6 @@ export function LanguageOptions({ selected, onChange }: {
 const STEPS = [
   { label: "Languages", title: "What languages do you speak?" },
   { label: "Interests", title: "What do you like talking about?" },
-  { label: "Matches", title: "Your lunch matches" },
 ] as const;
 
 export function PreferenceForm({
@@ -98,7 +96,7 @@ export function PreferenceForm({
   userId: string;
   friends: string[];
   availability: TimeWindow | null;
-  onSave: (preferences: Preferences, browseAll?: boolean, preview?: Lobby) => void;
+  onSave: (preferences: Preferences) => void;
   onBack: () => void;
 }) {
   const [step, setStep] = useState(0);
@@ -157,42 +155,10 @@ export function PreferenceForm({
             </div>
           </>
         )}
-        {step === 2 && (
-          <>
-            <p>{matches.length
-              ? "Here’s what’s open today with your choices."
-              : "No open tables fit these choices today. You can adjust your preferences or browse all tables."}</p>
-            {matches.length > 0 && (
-              <ul className="registration-matches">
-                {matches.slice(0, 3).map(({ lobby, sharedLanguages, topicMatch }) => (
-                  <li key={lobby.id}>
-                    <button
-                      type="button"
-                      aria-label={`View ${lobby.title}`}
-                      onClick={() => onSave({ languages, topics }, false, lobby)}
-                    >
-                      <span className="registration-match-time">
-                        <Clock3 size={15} aria-hidden="true" /> {lobby.time}–{timeEnd(lobby.time)}
-                      </span>
-                      <strong>{lobby.title}</strong>
-                      <small>
-                        {topicMatch ? `Matches your interest in ${lobby.category}` : lobby.category}
-                        {sharedLanguages.length > 0 && ` · ${sharedLanguages.join(", ")}`}
-                      </small>
-                      <ChevronRight size={17} aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
       </section>
-      {step < 2 && (
-        <p className="registration-count" aria-live="polite">
+      <p className="registration-count" aria-live="polite">
           {matches.length} {matches.length === 1 ? "lunch matches" : "lunches match"} your choices today
-        </p>
-      )}
+      </p>
       <div className="registration-actions">
         <button
           type="button"
@@ -204,9 +170,9 @@ export function PreferenceForm({
         <button
           type="button"
           className="button primary"
-          onClick={() => step === 2 ? onSave({ languages, topics }, !preferences && matches.length === 0) : setStep(step + 1)}
+          onClick={() => step === 1 ? onSave({ languages, topics }) : setStep(step + 1)}
         >
-          {step === 0 ? "Continue" : step === 1 ? "Preview matches" : preferences ? "Save preferences" : matches.length ? "See lunches" : "Browse all tables"}
+          {step === 0 ? "Continue" : preferences ? "Save preferences" : "Find my lunch"}
           <ArrowRight size={16} aria-hidden="true" />
         </button>
       </div>

@@ -1,122 +1,9 @@
-import { useRef, useState, type TouchEvent } from "react";
+import { useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Bird, Cherry, ChevronLeft, ChevronRight, Citrus, Clover,
-  Clock3, Fish, Flower2, MapPin, Moon, RefreshCw, ScanFace, Sun,
+  ArrowLeft, Bird, Cherry, ChevronRight, Citrus, Clover,
+  Fish, Flower2, Moon, RefreshCw, Sun,
 } from "lucide-react";
-import { friendlyDate, timeEnd, type Category, type Lobby, type recommendLunches } from "./model";
-
-type Match = ReturnType<typeof recommendLunches>[number];
-
-function reason(match: Match) {
-  const friends = match.friendsAtTable.map(({ name }) => name);
-  const familiar = match.pastLunchMates.map(({ name }) => name);
-  if (friends.length) return `Friends at this table · ${friends.join(", ")}`;
-  if (match.topicMatch) return `One of your interests · ${match.lobby.category}`;
-  if (familiar.length) return `You’ve had lunch with ${familiar.join(" and ")} before`;
-  if (match.sharedLanguages.length) return `Shared languages · ${match.sharedLanguages.join(", ")}`;
-  return `Hosted by ${match.lobby.host.name} · ${match.lobby.category}`;
-}
-
-export function LunchPicks({ plans, matches, alternative, onAdjust, onOpen, onSign, onCreate }: {
-  plans: Lobby[];
-  matches: Match[];
-  alternative?: Lobby;
-  onAdjust: (lunch: Lobby) => void;
-  onOpen: (lunch: Lobby) => void;
-  onSign: (lunch: Lobby) => void;
-  onCreate: () => void;
-}) {
-  const [index, setIndex] = useState(0);
-  const gesture = useRef<{ x: number; y: number } | null>(null);
-  const count = plans.length + matches.length;
-  const position = index < count ? index : 0;
-  const match = position < plans.length ? undefined : matches[position - plans.length];
-  const lunch = plans[position] ?? match?.lobby;
-  const seats = lunch && lunch.capacity - lunch.members.length;
-
-  function move(direction: number) {
-    if (count > 1) setIndex((position + direction + count) % count);
-  }
-
-  function finishGesture(event: TouchEvent<HTMLElement>) {
-    const start = gesture.current;
-    gesture.current = null;
-    if (!start || event.touches.length) return;
-    const end = event.changedTouches[0];
-    const distance = end.clientX - start.x;
-    if (Math.abs(distance) < 48 || Math.abs(distance) <= Math.abs(end.clientY - start.y)) return;
-    move(distance < 0 ? 1 : -1);
-  }
-
-  return (
-    <section
-      className="lunch-banner picks"
-      aria-label="Lunch picks"
-      onTouchStart={({ touches }) => {
-        gesture.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
-      }}
-      onTouchEnd={finishGesture}
-      onTouchCancel={() => { gesture.current = null; }}
-    >
-      <img src="/lunch-friends.jpg" alt="" fetchPriority="high" />
-      <div className="pick-content">
-        {lunch ? (
-          <>
-            <div className="pick-intro" aria-live="polite" aria-atomic="true">
-              <p className="pick-label">
-                {match ? "Picked for you" : "You're going"}
-                <span>·</span> {friendlyDate(lunch.date)}
-              </p>
-              <h2 key={lunch.id}>{lunch.title}</h2>
-              <div className="pick-facts">
-                <span><Clock3 size={15} />{lunch.time}–{timeEnd(lunch.time)}</span>
-                <span><MapPin size={15} />{lunch.location} · Table {lunch.tableNumber}</span>
-                {match && <span>{seats} {seats === 1 ? "seat" : "seats"} left</span>}
-              </div>
-              <p className="pick-reason">{match ? reason(match) : "Find your group on the first floor."}</p>
-            </div>
-            <div className="pick-actions">
-              <button className="button" onClick={() => onOpen(lunch)}>
-                View lunch <ArrowRight size={16} />
-              </button>
-              {!match && (
-                <button className="pick-sign" onClick={() => onSign(lunch)}>
-                  <ScanFace size={18} /> Show table sign
-                </button>
-              )}
-            </div>
-          </>
-        ) : alternative ? (
-          <>
-            <p className="pick-label">Closest opening · {friendlyDate(alternative.date)}</p>
-            <h2>{alternative.title}</h2>
-            <p className="pick-reason">Outside your current break. Change your time to see this lunch.</p>
-            <button className="button" onClick={() => onAdjust(alternative)}>
-              Switch to {alternative.time}–{timeEnd(alternative.time)} <ArrowRight size={16} />
-            </button>
-          </>
-        ) : (
-          <>
-            <h2>Start a table of your own</h2>
-            <p className="pick-reason">No recommendations fit your choices. Invite someone to join you.</p>
-            <button className="button" onClick={onCreate}>Host a lunch <ArrowRight size={16} /></button>
-          </>
-        )}
-      </div>
-      {count > 1 && (
-        <div className="pick-controls">
-          <button aria-label="Previous suggestion" onClick={() => move(-1)}>
-            <ChevronLeft size={20} />
-          </button>
-          <span>{position + 1} / {count}</span>
-          <button aria-label="Next suggestion" onClick={() => move(1)}>
-            <ChevronRight size={20} />
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
+import { friendlyDate, timeEnd, type Category, type Lobby } from "./model";
 
 const signs = [
   { icon: Cherry, name: "Cherry", paper: "#ffccd7", ink: "#781333" },
@@ -210,13 +97,13 @@ export function Meetup({ lunch, onSign }: { lunch: Lobby; onSign: () => void }) 
         <span><strong>{name} · Table {lunch.tableNumber}</strong>Show table sign</span>
         <ChevronRight size={18} />
       </button>
-      <div className="starter">
-        <strong>Conversation starter</strong>
+      <details className="starter">
+        <summary>Conversation starter</summary>
         <div aria-live="polite"><p key={index}>{prompts[index]}</p></div>
         <button onClick={() => setIndex((index + 1) % prompts.length)}>
           <RefreshCw size={14} /> Next question
         </button>
-      </div>
+      </details>
     </div>
   );
 }
