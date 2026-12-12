@@ -122,7 +122,7 @@ function LunchLink() {
     ));
   }
 
-  if (selected) return <LunchDetail lunch={selected} state={state} update={setState} back={back}
+  if (selected) return <LunchDetail lunch={selected} code={code} state={state} update={setState} back={back}
     join={regular => join(selected, regular)} signing={signing} toggleSign={() => setSigning(!signing)}/>;
 
   const header = (

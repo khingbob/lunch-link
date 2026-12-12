@@ -5,11 +5,12 @@ import {
   lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
   type Demo, type Lobby,
 } from "@lunchlink/core";
+import { BringFriend } from "./BringFriend";
 import { TableMap } from "./TableMap";
 import { Action, attempt, People, s } from "./ui";
 
-export function LunchDetail({ lunch, state, update, back, join, signing, toggleSign }: {
-  lunch: Lobby; state: Demo; update: (next: Demo) => void; back: () => void;
+export function LunchDetail({ lunch, code, state, update, back, join, signing, toggleSign }: {
+  lunch: Lobby; code?: string; state: Demo; update: (next: Demo) => void; back: () => void;
   join: (regular: boolean) => void; signing: boolean; toggleSign: () => void;
 }) {
   const [inviting, setInviting] = useState(false);
@@ -80,6 +81,8 @@ export function LunchDetail({ lunch, state, update, back, join, signing, toggleS
       )}
       {!joined ? blocked ? <Text style={s.text}>{blocked}</Text> : (
         <>
+          {lunch.capacity - lunch.members.length >= 2 &&
+            <BringFriend state={state} lunch={lunch} code={code} onJoined={update}/>}
           <Action kind="primary" label={dates.length > 1 ? "Join this date only" : "Join lunch"} press={() => join(false)}/>
           {dates.length > 1 && <Action kind="outline" label={`Join all ${dates.length} dates`} press={() => join(true)}/>}
         </>

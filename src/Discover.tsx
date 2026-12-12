@@ -71,7 +71,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
           <div aria-live="polite" aria-atomic="true">
             {lunch ? (
               <div key={lunch.id} className="feature-intro">
-                <h2>{lunch.title}</h2>
+                <h2><button className="pick-details" onClick={() => onOpen(lunch)}>{lunch.title} <ArrowRight size={18}/></button></h2>
                 <div className="feature-facts">
                   <span><Clock3 size={16}/>{lunch.time}–{timeEnd(lunch.time)}</span>
                   {lunch.tableNumber === undefined ? (

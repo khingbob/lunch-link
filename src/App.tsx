@@ -66,6 +66,7 @@ import { calendarFile } from "./calendar";
 import { cadence, FrequencyPicker, HoursEditor, SeriesSummary } from "./ScheduleControls";
 import { FriendInbox, InviteFriends } from "./FriendInvites";
 
+import { BringFriend } from "./BringFriend";
 import { Discover } from "./Discover";
 
 type View = "discover" | "lunches" | "search" | "campus";
@@ -1553,6 +1554,9 @@ export default function App() {
                     )}
                     {!isJoined && !isPast && (
                       <>
+                        {!conflict && selected.capacity - selected.members.length >= 2 &&
+                          <BringFriend key={selected.id} state={state} lunch={selected} code={inviteCode}
+                            onJoined={next => { setState(next); openDetails(selected); }}/>}
                         {selected.series && <SeriesSummary lunches={remaining}/>}
                         <div className="join-choices">
                           {remaining.length > 1 && (

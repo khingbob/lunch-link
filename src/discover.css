@@ -250,3 +250,4 @@
 }
 
 .feature-description.booked-meeting { display: block; }
+.pick-details { font: inherit; color: inherit; text-align:left; line-height:inherit; letter-spacing:inherit; }
