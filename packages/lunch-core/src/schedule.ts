@@ -1,4 +1,4 @@
-import { validWindow, type TimeWindow } from "../packages/lunch-core/src/index";
+import { validWindow, type TimeWindow } from "./lunch";
 
 export type WeeklyHours = Partial<Record<number, Pick<TimeWindow, "start" | "end">>>;
 export const weekdays = [1, 2, 3, 4, 5, 6, 0];

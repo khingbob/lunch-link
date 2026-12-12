@@ -1,7 +1,8 @@
-import { seriesFrom } from "./series";
+import {
+  seriesFrom, friendlyDate, meetingPoint, timeEnd, type Lobby, type Member, invitationLunch,
+  inviteBlock, type FriendInvite,
+} from "./model";
 import { ArrowRight, Mail, UserPlus } from "lucide-react";
-import { friendlyDate, meetingPoint, timeEnd, type Lobby, type Member } from "../packages/lunch-core/src/index";
-import { invitationLunch, inviteBlock, type FriendInvite } from "./invitations";
 import "./invitations.css";
 
 type InviteProps = {

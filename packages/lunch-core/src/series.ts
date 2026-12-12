@@ -1,7 +1,7 @@
 import {
   assertNoOverlap, assertTableFree, createLobby, friendlyDate, joinLobby,
   type Lobby, type Member, type NewLobby,
-} from "../packages/lunch-core/src/index";
+} from "./lunch";
 
 export type Frequency = "once" | NonNullable<Lobby["series"]>["frequency"];
 
@@ -20,11 +20,11 @@ export function seriesDates(date: string, frequency: Frequency): string[] {
   });
 }
 
-export function createSeries(lobbies: Lobby[], input: NewLobby, host: Member, frequency: Frequency): Lobby[] {
+export function createSeries(lobbies: Lobby[], input: NewLobby, host: Member, frequency: Frequency, generateHex?: (bytes: number) => string): Lobby[] {
   const dates = seriesDates(input.date, frequency);
   if (!dates.length) throw new Error("Choose a valid date.");
   const created = dates.map((date) => {
-    const lunch = createLobby({ ...input, date }, host);
+    const lunch = createLobby({ ...input, date }, host, generateHex);
     try {
       assertTableFree(lobbies, lunch);
       assertNoOverlap(lobbies, lunch, [host.id]);

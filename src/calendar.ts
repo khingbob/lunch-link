@@ -1,4 +1,4 @@
-import { meetingPoint, tablePlace, timeEnd, type Lobby } from "./model";
+import { lunchMeeting, meetingPoint, tablePlace, timeEnd, type Lobby } from "./model";
 
 // Fold calendar content lines by UTF-8 byte count without splitting characters.
 function fold(line: string) {
@@ -55,7 +55,9 @@ function calendarEvent(lobby: Lobby) {
 }
 
 function lunchDirections(lobby: Lobby) {
-  return lobby.tableNumber === undefined
-    ? "Meet by the main stairs on the first floor and find seats together."
-    : `Demo table ${lobby.tableNumber}. ${tablePlace(lobby.tableNumber).directions} Meet by the main stairs if occupied.`;
+  const spot = lunchMeeting(lobby);
+  const next = lobby.tableNumber === undefined
+    ? "Find seats together."
+    : `Then head to demo table ${lobby.tableNumber}. ${tablePlace(lobby.tableNumber).directions}`;
+  return `${spot.directions} ${next}`;
 }

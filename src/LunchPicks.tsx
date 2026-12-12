@@ -3,33 +3,19 @@ import {
   ArrowLeft, Bird, Cherry, ChevronRight, Citrus, Clover,
   Fish, Flower2, Moon, RefreshCw, Sun,
 } from "lucide-react";
-import { friendlyDate, meetingPoint, timeEnd, type Category, type Lobby } from "./model";
+import { friendlyDate, lunchMeeting, signFor, timeEnd, type Category, type Lobby } from "./model";
 
-const signs = [
-  { icon: Cherry, name: "Cherry", paper: "#ffccd7", ink: "#781333" },
-  { icon: Clover, name: "Clover", paper: "#b9f4b0", ink: "#14452f" },
-  { icon: Sun, name: "Sun", paper: "#ffe077", ink: "#582806" },
-  { icon: Moon, name: "Moon", paper: "#d8ccff", ink: "#382072" },
-  { icon: Fish, name: "Fish", paper: "#abe6ff", ink: "#06386b" },
-  { icon: Citrus, name: "Lemon", paper: "#e7f880", ink: "#37460b" },
-  { icon: Bird, name: "Bird", paper: "#a7f6df", ink: "#104349" },
-  { icon: Flower2, name: "Flower", paper: "#ffc397", ink: "#73260e" },
-];
-
-// The same lunch keeps its sign through edits, joins and reloads.
-function signFor(id: string) {
-  let hash = 0;
-  for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  return signs[hash % signs.length];
-}
+const icons = { Cherry, Clover, Sun, Moon, Fish, Lemon: Citrus, Bird, Flower: Flower2 };
 
 export function TableSign({ lunch, onBack }: { lunch: Lobby; onBack: () => void }) {
-  const { icon: Icon, paper, ink } = signFor(lunch.id);
+  const { name, paper, ink } = signFor(lunch.id);
+  const Icon = icons[name];
   return (
     <div className="table-sign" style={{ backgroundColor: paper, color: ink }}>
       <p>LunchLink · Mensa Garching</p>
       <Icon aria-hidden="true" strokeWidth={1.6} />
-      <strong>{meetingPoint(lunch)}</strong>
+      <strong>{lunchMeeting(lunch).name}</strong>
+      <p>1. OG{lunch.tableNumber && <> · <span>Table {lunch.tableNumber}</span></>}</p>
       <p>{friendlyDate(lunch.date)} · {lunch.time}–{timeEnd(lunch.time)}</p>
       <p>Hold this up so your group can spot you.</p>
       <button className="button" onClick={onBack}><ArrowLeft size={16} /> Back to lunch</button>
@@ -88,7 +74,8 @@ const questions: Record<Category, string[]> = {
 export function Meetup({ lunch, onSign }: { lunch: Lobby; onSign: () => void }) {
   const [index, setIndex] = useState(0);
   const prompts = questions[lunch.category];
-  const { icon: Icon, paper, ink, name } = signFor(lunch.id);
+  const { paper, ink, name } = signFor(lunch.id);
+  const Icon = icons[name];
   return (
     <div className="meetup">
       <button className="meetup-sign" onClick={onSign} aria-label="Show table sign">

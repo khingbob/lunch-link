@@ -2674,3 +2674,20 @@ button:disabled {
     animation: registration-enter 200ms var(--ease-out);
   }
 }
+
+.meeting-spot {
+  display: flex;
+  gap: 12px;
+  color: var(--green-dark);
+  margin: 0 0 16px;
+  align-items: flex-start;
+}
+.meeting-spot svg { flex: none; margin-top: 2px; }
+.meeting-spot p, .lobby-form .meeting-hint {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 4px 0 0;
+  color: #53675b;
+}

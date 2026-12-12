@@ -1,5 +1,5 @@
 import { joinSeries, seriesFrom } from "./series";
-import { dateKey, DEMO_USER, hasOverlap, type Lobby, type Member } from "../packages/lunch-core/src/index";
+import { dateKey, DEMO_USER, hasOverlap, type Lobby, type Member } from "./lunch";
 
 export type FriendInvite = {
   lunchId: string;

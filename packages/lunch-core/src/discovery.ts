@@ -1,4 +1,4 @@
-import { fitsWindow, type Lobby, type recommendLunches, type TimeWindow } from "./model";
+import { fitsWindow, type Lobby, type recommendLunches, type TimeWindow } from "./lunch";
 
 export type Match = ReturnType<typeof recommendLunches>[number];
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { dateKey, DEMO_USER, initialState, joinLobby, recommendLunches } from "./model";
-import { lunchRound, matchReason, matchesOn, browseOrder } from "./discovery";
+import {
+  dateKey, DEMO_USER, initialState, joinLobby, recommendLunches, lunchRound, matchReason,
+  matchesOn, browseOrder,
+} from "./model";
 
 const today = dateKey();
 const user = DEMO_USER.id;

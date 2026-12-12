@@ -49,46 +49,24 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  CATEGORIES,
-  DEMO_INVITE_CODE,
-  DEMO_USER,
-  LUNCH_TIMES,
-  STORAGE_KEY,
-  assertNoOverlap,
-  assertTableFree,
-  dateKey,
-  fitsWindow,
-  friendlyDate,
-  getPastLunchMates,
-  hasOverlap,
-  leaveLobby,
-  nearestOpening,
-  occupiedTables,
-  recommendLunches,
-  restoreDemo,
-  suggestedStart,
-  timeEnd,
-  updateLobby,
-  type Category,
-  type Lobby,
-  type Member,
-  type NewLobby,
-  type Preferences,
-  type TimeWindow,
+  CATEGORIES, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, MEETING_SPOTS, lunchMeeting,
+  meetingPoint, type MeetingSpot, STORAGE_KEY, assertNoOverlap, assertTableFree, dateKey,
+  fitsWindow, friendlyDate, getPastLunchMates, hasOverlap, leaveLobby, nearestOpening,
+  occupiedTables, recommendLunches, restoreDemo, suggestedStart, timeEnd, updateLobby,
+  type Category, type Lobby, type Member, type NewLobby, type Preferences, type TimeWindow,
+  createSeries, joinSeries, seriesDates, seriesFrom, type Frequency, hoursFor,
+  type WeeklyHours, respondInvite, sendInvite, type FriendInvite, browseOrder, lunchRound,
+  type Match,
 } from "./model";
 import { LanguageOptions, PreferenceForm } from "./PreferenceForm";
 import { Meetup, TableSign } from "./LunchPicks";
 import { TableExplorer, TableLocator, TablePicker, type TableChoice } from "./TableMap";
 
 import { calendarFile } from "./calendar";
-import { createSeries, joinSeries, seriesDates, seriesFrom, type Frequency } from "./series";
 import { cadence, FrequencyPicker, HoursEditor, SeriesSummary } from "./ScheduleControls";
-import { hoursFor, type WeeklyHours } from "./schedule";
 import { FriendInbox, InviteFriends } from "./FriendInvites";
-import { respondInvite, sendInvite, type FriendInvite } from "./invitations";
 
 import { Discover } from "./Discover";
-import { browseOrder, lunchRound, type Match } from "./discovery";
 
 type View = "discover" | "lunches" | "search" | "campus";
 type Modal =
@@ -241,7 +219,7 @@ function LobbyCard({
       </div>
       <div className="card-location">
         <MapPin size={14} />
-        <span>{lobby.location}{lobby.tableNumber && ` · Table ${lobby.tableNumber}`}</span>
+        <span>{joined ? meetingPoint(lobby) : lobby.location}</span>
         {lobby.visibility === "private" && (
           <span className="private-tag">
             <LockKeyhole size={11} /> Invite only
@@ -345,6 +323,7 @@ function LunchForm({
   const dates = seriesDates(date, frequency);
   const windowFor = (day: string) => availability?.date === day ? availability : hoursFor(day, weeklyHours);
   const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "");
+  const [meetingSpot, setMeetingSpot] = useState<MeetingSpot>(lunchMeeting(lunch ?? {}).name);
   const [tableNumber, setTableNumber] = useState(lunch?.tableNumber ?? initialTable?.tableNumber);
   const occupied = new Set(dates.flatMap(day =>
     [...occupiedTables(lobbies, { date: day, time: start, id: lunch?.id })],
@@ -354,7 +333,7 @@ function LunchForm({
     const data = new FormData(event.currentTarget);
     try {
       const input: NewLobby = {
-        tableNumber,
+        tableNumber, meetingSpot,
         title: String(data.get("title")),
         description: String(data.get("description")),
         category: data.get("category") as Category,
@@ -439,6 +418,13 @@ function LunchForm({
         setError("");
       }} dates={dates} />}
       {lunch?.series && <p className="muted-note">Changes apply to this date only.</p>}
+      <label>
+        Meeting place · 1. OG
+        <select name="meetingSpot" value={meetingSpot} onChange={event => setMeetingSpot(event.target.value as MeetingSpot)}>
+          {MEETING_SPOTS.map(spot => <option key={spot.name}>{spot.name}</option>)}
+        </select>
+        <small className="meeting-hint">{lunchMeeting({ meetingSpot }).directions}</small>
+      </label>
       <div className="capacity-row">
         <div>
           <label htmlFor="capacity">Group size</label>
@@ -1464,6 +1450,15 @@ export default function App() {
                 )}
                 {(detailView === "Overview" || !isJoined || isPast) && (
                   <>
+                    {!isPast && (
+                      <div className="meeting-spot">
+                        <MapPin size={20} aria-hidden="true"/>
+                        <div>
+                          <strong>Meet at {lunchMeeting(selected).name} · 1. OG</strong>
+                          <p>{lunchMeeting(selected).directions}</p>
+                        </div>
+                      </div>
+                    )}
                     {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
                     {isJoined && !isPast && (
                       <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />

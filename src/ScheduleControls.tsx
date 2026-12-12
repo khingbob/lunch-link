@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { CalendarDays, Check, Pencil, Repeat2 } from "lucide-react";
-import { DEMO_USER, friendlyDate, meetingPoint, LUNCH_TIMES, LUNCH_ENDS, timeEnd, type Lobby, type TimeWindow } from "./model";
-import { applyHours, groupHours, weekdays, type WeeklyHours } from "./schedule";
-import { matchesOn, type Match } from "./discovery";
-import { type Frequency } from "./series";
+import {
+  DEMO_USER, friendlyDate, meetingPoint, LUNCH_TIMES, LUNCH_ENDS, timeEnd, type Lobby,
+  type TimeWindow, applyHours, groupHours, weekdays, type WeeklyHours, matchesOn, type Match,
+  type Frequency,
+} from "./model";
 import "./schedule.css";
 
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

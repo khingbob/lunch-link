@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createLobby, DEMO_USER, type NewLobby } from "../packages/lunch-core/src/index";
-import { createSeries, joinSeries, seriesDates, seriesFrom } from "./series";
+import {
+  createLobby, DEMO_USER, type NewLobby, createSeries, joinSeries, seriesDates, seriesFrom,
+} from "./model";
 
 const lunch: NewLobby = {
   title: "Friday catch-up",

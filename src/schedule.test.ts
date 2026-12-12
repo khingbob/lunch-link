@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dateKey, DEMO_USER, restoreDemo, suggestedStart } from "./model";
+import {
+  dateKey, DEMO_USER, restoreDemo, suggestedStart, applyHours, groupHours, hoursFor,
+  seriesFrom, joinSeries,
+} from "./model";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HoursEditor } from "./ScheduleControls";
-import { applyHours, groupHours, hoursFor } from "./schedule";
-import { seriesFrom, joinSeries } from "./series";
 
 describe("saved lunch hours", () => {
   const hours = { 1: { start: "12:15", end: "13:15" }, 2: { start: "11:00", end: "12:00" } };

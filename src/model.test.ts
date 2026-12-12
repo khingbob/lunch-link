@@ -1,29 +1,11 @@
-import { createSeries } from "./series";
-import { describe, expect, it } from "vitest";
 import {
-  assertNoOverlap,
-  assertTableFree,
-  tablePlace, TABLE_NUMBERS, TABLE_ZONES,
-  occupiedTables,
-  createLobby,
-  dateKey,
-  DEMO_INVITE_CODE,
-  DEMO_USER,
-  getPastLunchMates,
-  initialState,
-  joinLobby,
-  leaveLobby,
-  normalizeLanguages,
-  nearestOpening,
-  recommendLunches,
-  restoreState,
-  restoreDemo,
-  suggestedStart,
-  timeEnd,
-  updateLobby,
-  validWindow,
+  createSeries, assertNoOverlap, assertTableFree, tablePlace, TABLE_NUMBERS, TABLE_ZONES,
+  occupiedTables, createLobby, dateKey, DEMO_INVITE_CODE, DEMO_USER, getPastLunchMates,
+  initialState, joinLobby, leaveLobby, normalizeLanguages, nearestOpening, recommendLunches,
+  restoreState, restoreDemo, suggestedStart, timeEnd, updateLobby, validWindow,
   type NewLobby,
 } from "./model";
+import { describe, expect, it } from "vitest";
 
 describe("demo discovery", () => {
   it("suggests the smallest time adjustment, keeping recommendation order for ties", () => {
@@ -348,4 +330,26 @@ describe("local persistence", () => {
       expect(restoreState(raw).lobbies).toHaveLength(initialState().lobbies.length);
     },
   );
+});
+
+describe("meeting landmarks", () => {
+  it("defaults older bookings to a known landmark, independent of the table", () => {
+    const raw = initialState();
+    const lobbies = raw.lobbies.map(lunch => ({ ...lunch, meetingSpot: "Unknown" }));
+    expect(restoreState(JSON.stringify({ ...raw, lobbies })).lobbies[0].meetingSpot).toBe("Main stairs");
+    expect(createLobby(input, DEMO_USER).meetingSpot).toBe("Main stairs");
+  });
+  it("keeps the landmark through repeat bookings, reloads and table changes", () => {
+    let count = 0;
+    const series = createSeries([], { ...input, meetingSpot: "Courtyard" }, DEMO_USER, "weekly",
+      bytes => String(++count).padStart(bytes * 2, "0"));
+    expect(series[0].inviteCode).toBe("LL-00000002");
+    const saved = restoreDemo(JSON.stringify({ ...initialState(), lobbies: series }));
+    for (const lunch of series) {
+      expect(saved.lobbies.find(item => item.id === lunch.id)?.meetingSpot).toBe("Courtyard");
+    }
+    const moved = updateLobby(series[0], { ...input, meetingSpot: "Windows", tableNumber: undefined }, DEMO_USER);
+    expect(moved.meetingSpot).toBe("Windows");
+    expect(moved.tableNumber).toBeUndefined();
+  });
 });

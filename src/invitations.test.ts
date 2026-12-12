@@ -2,8 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InviteFriends, FriendInbox } from "./FriendInvites";
 import { describe, expect, it } from "vitest";
-import { dateKey, DEMO_USER, initialState, type Lobby } from "../packages/lunch-core/src/index";
-import { respondInvite, sendInvite, type FriendInvite } from "./invitations";
+import {
+  dateKey, DEMO_USER, initialState, type Lobby, respondInvite, sendInvite, type FriendInvite,
+} from "./model";
 
 const [sample] = initialState().lobbies;
 const [sophie, daniel] = sample.members;

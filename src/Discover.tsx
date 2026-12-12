@@ -1,7 +1,8 @@
 import { useRef, type ReactNode } from "react";
 import { ArrowRight, Check, Clock3, Globe2, MapPin, ScanFace, Search, Sparkles, Undo2, X } from "lucide-react";
-import { timeEnd, type Lobby } from "./model";
-import { matchReason, type Match } from "./discovery";
+import {
+  lunchMeeting, timeEnd, type Lobby, matchReason, type Match,
+} from "./model";
 import { cadence } from "./ScheduleControls";
 import "./discover.css";
 
@@ -74,13 +75,15 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
                 <div className="feature-facts">
                   <span><Clock3 size={16}/>{lunch.time}–{timeEnd(lunch.time)}</span>
                   {lunch.tableNumber === undefined ? (
-                    <span><MapPin size={16}/>{booking ? "Main stairs · 1. OG" : lunch.location}</span>
+                    <span><MapPin size={16}/>{lunch.location}</span>
                   ) : (
                     <button onClick={() => onOpen(lunch, "map")}><MapPin size={16}/>Table {lunch.tableNumber}</button>
                   )}
                   {lunch.series && <span>{cadence[lunch.series.frequency]}</span>}
                 </div>
-                <p className="feature-description">{lunch.description || lunch.category}</p>
+                {booking ? (
+                  <p className="feature-description"><strong>Meet at {lunchMeeting(lunch).name} · 1. OG</strong><br/>{lunchMeeting(lunch).directions}</p>
+                ) : <p className="feature-description">{lunch.description || lunch.category}</p>}
                 {browsing && <p className="feature-reason"><Sparkles size={16}/>{matchReason(browsing)}</p>}
                 {booking && <p className="feature-reason"><Globe2 size={16}/>{lunch.languages.join(", ")}</p>}
               </div>
