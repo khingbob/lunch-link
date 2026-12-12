@@ -181,6 +181,10 @@ export function HostLunch({ date, start, language, location, lobbies, onCancel, 
             );
           })}
         </View>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{checked: !!draft.newcomers}}
+          onPress={() => change({ newcomers: !draft.newcomers })} style={s.row}>
+          <Text style={s.action}>{draft.newcomers ? "☑" : "☐"}  Welcome first-timers</Text>
+        </Pressable>
         <View style={s.options}>
           <Chip label="Open to all" selected={draft.visibility === "public"}
             onPress={() => change({ visibility: "public" })} />

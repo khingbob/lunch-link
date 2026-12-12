@@ -63,6 +63,7 @@ export function LunchDetail({ lunch, state, update, back, join, signing, toggleS
       </View>
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
       {venue.hasTableMap && lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
+      {!joined && lunch.newcomers && <Text style={s.note}>Your host welcomes first-timers.</Text>}
       <People lunch={lunch}/>
       <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
       {!!lunch.tags?.length && <Text style={s.note}>Interests: {lunch.tags.join(", ")}</Text>}

@@ -183,6 +183,7 @@ export type Lobby = {
   title: string;
   description: string;
   category: Category;
+  newcomers?: boolean;
   tags?: string[];
   languages: Language[];
   capacity: number;
@@ -201,6 +202,7 @@ export type NewLobby = Pick<
   | "title"
   | "description"
   | "category"
+  | "newcomers"
   | "tags"
   | "languages"
   | "capacity"
@@ -452,6 +454,7 @@ export function initialState(): AppState {
         id: `lunch-${index + 1}`,
         meetingSpot: index === 1 ? "Courtyard" : index === 4 ? "Windows" : "Main stairs",
         tableNumber: SAMPLE_TABLES[index],
+        newcomers: index === 0 || index === 2,
         title, description, category, tags, languages, time, capacity,
         date: dateKey(),
         location: "Mensa Garching",
@@ -540,6 +543,7 @@ export function initialState(): AppState {
     const members = Array.from({ length: count }, (_, pos) => people[(index + pos) % people.length]);
     lobbies.push({
       id,
+      newcomers: index % 3 === 0,
       location,
       meetingSpot,
       title,

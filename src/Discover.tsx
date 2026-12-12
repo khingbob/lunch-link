@@ -64,7 +64,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces,
                 <span className="round-progress" aria-hidden="true">
                   {Array.from({ length: total }, (_, i) => <i className={i <= passed ? "filled" : ""} key={i}/>)}
                 </span>
-                Pick {passed + 1} of {total}
+                Pick {passed + 1} of {total}{pick.lobby.newcomers && <span> · First-timer friendly</span>}
               </>
             ) : "No match right now"}
           </div>

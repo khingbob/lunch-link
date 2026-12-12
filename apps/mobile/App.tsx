@@ -110,6 +110,7 @@ function LunchLink() {
         style={({ pressed }) => [s.item, pressed && s.pressed]}>
         <Text style={s.kicker}>{friendlyDate(lunch.date)} · {lunch.time} {lunch.series && " · " + lunch.series.frequency}</Text>
         <Text style={s.h2}>{lunch.title}</Text>
+        {lunch.newcomers && !attending(lunch) && <Text style={s.note}>First-timer friendly</Text>}
         <Text style={s.note}>{attending(lunch)
           ? `${lunch.location} · Meet by the ${lunchMeeting(lunch).name.toLowerCase()} · ${mensaInfo(lunch.location).floor}`
           : `${lunch.languages.join(", ")} · ${lunch.capacity - lunch.members.length}${lunch.capacity - lunch.members.length === 1 ? " seat left" : " seats left"}`}</Text>
@@ -203,6 +204,7 @@ function LunchLink() {
               <Text style={s.text}>{booking ? `Meet by the ${lunchMeeting(booking).name.toLowerCase()} · ${mensaInfo(booking.location).floor}` : feature.description || feature.category}</Text>
               <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick)}</Text>
             </View>
+            {!booking && feature.newcomers && <Text style={s.note}>First-timer friendly</Text>}
             <People lunch={feature}/>
             {booking ? <Action kind="primary" label="View lunch" press={() => open(booking)}/> : (
               <>

@@ -200,6 +200,7 @@ function LobbyCard({
           </span>
           {lobby.category}
         </span>
+        {lobby.newcomers && <small className="welcome-note">First-timer friendly</small>}
       </div>
       <button className="card-title" onClick={onOpen}>
         {lobby.title}
@@ -343,6 +344,7 @@ function LunchForm({
         description: String(data.get("description")),
         category: data.get("category") as Category,
         tags,
+        newcomers: data.has("newcomers"),
         languages,
         date: String(data.get("date")),
         time: String(data.get("time")),
@@ -439,6 +441,7 @@ function LunchForm({
         </select>
         <small className="meeting-hint">{lunchMeeting({ meetingSpot, location: venue.name }).directions}</small>
       </label>
+      <label className="host-welcome"><input type="checkbox" name="newcomers" defaultChecked={lunch?.newcomers}/> Welcome first-timers</label>
       <div className="capacity-row">
         <div>
           <label htmlFor="capacity">Group size</label>
@@ -1522,6 +1525,7 @@ export default function App() {
                         </details>
                       </>
                     )}
+                    {!isJoined && selected.newcomers && <p className="welcome-note">First time? Your host welcomes newcomers.</p>}
                     {!isJoined && selected.description && <p className="lunch-note">{selected.description}</p>}
                     {!isJoined && !!selected.tags?.length && (
                       <p className="muted-note">Interests: {selected.tags.join(", ")}</p>

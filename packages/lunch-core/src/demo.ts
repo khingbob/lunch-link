@@ -47,6 +47,7 @@ export function restoreDemo(raw: string | null) {
   for (const fixture of fixtures) {
     const existing = state.lobbies.find((lobby) => lobby.id === fixture.id);
     if (existing) {
+      existing.newcomers ??= fixture.newcomers;
       if (!existing.tags && fixture.tags) existing.tags = fixture.tags;
     } else if (fixture.location !== DEFAULT_MENSA) {
       state.lobbies.push(fixture);
