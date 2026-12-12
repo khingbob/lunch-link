@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-nati
 import { uuid } from "expo";
 import {
   attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
-  getPastLunchMates, hoursFor, joinSeries, lunchMeeting, lunchRound, matchReason,
+  getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsWindow, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   type Lobby, type TimeWindow, type WeeklyHours,
 } from "@lunchlink/core";
@@ -43,14 +43,13 @@ function LunchLink() {
   const [query, setQuery] = useState("");
   const [code, setCode] = useState("");
   const [editingTime, setEditingTime] = useState(false);
-  const [overrides, setOverrides] = useState<Record<string, TimeWindow | null>>({});
   const activeMensa = userMensa(preferences);
   const venue = mensaInfo(activeMensa);
-  const hours = day in overrides ? overrides[day] : hoursFor(day, weeklyHours);
+  const hours = activeBreak(state, day);
   const selected = lobbies.find(l => l.id === selectedId);
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const booking = mine.find(l => l.location === activeMensa && l.date === day);
+  const booking = mine.find(l => l.location === activeMensa && l.date === day && (!hours || fitsWindow(l, hours)));
   const matches = recommendLunches(lobbies, preferences ?? { languages: [], topics: [] }, DEMO_USER.id, { friends });
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
@@ -90,18 +89,12 @@ function LunchLink() {
     });
   }
   function applyDayBreak(value: TimeWindow | null) {
-    setOverrides({ ...overrides, [day]: value });
+    setState(withDayBreak(state, day, value));
     setEditingTime(false);
     setPassed([]);
   }
   function saveWeeklyBreaks(nextWeekly: WeeklyHours, selectedDays: number[]) {
-    const nextOverrides = { ...overrides };
-    for (const key of Object.keys(nextOverrides)) {
-      const weekday = new Date(key + "T12:00:00").getDay();
-      if (selectedDays.includes(weekday)) delete nextOverrides[key];
-    }
-    setState({ ...state, weeklyHours: nextWeekly });
-    setOverrides(nextOverrides);
+    setState(withWeeklyBreaks(state, nextWeekly, selectedDays));
     setEditingTime(false);
     setPassed([]);
   }
@@ -145,6 +138,7 @@ function LunchLink() {
         onSave={value => {
           setState({ ...state, user: DEMO_USER, preferences: value });
           setForm(null);
+          setQuery("");
           setPassed([]);
           setTab("For you");
         }}
@@ -232,7 +226,7 @@ function LunchLink() {
             <Text style={s.title}>No match this time</Text>
             <Text style={s.text}>Try a different lunch break or browse all groups at {venue.name}.</Text>
             <Action kind="primary" label="Browse all" press={() => {
-              setOverrides({ ...overrides, [day]: null });
+              applyDayBreak(null);
               setQuery("");
               switchTab("Search");
             }}/>

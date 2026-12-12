@@ -55,7 +55,7 @@ import {
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries, seriesDates,
-  seriesFrom, type Frequency, hoursFor, type WeeklyHours, respondInvite, sendInvite,
+  seriesFrom, type Frequency, activeBreak, withWeeklyBreaks, withDayBreak, type WeeklyHours, respondInvite, sendInvite,
   type FriendInvite, browseOrder, lunchRound, type Match,
 } from "./model";
 import { InterestOptions, LanguageOptions, MensaSelector, PreferenceForm } from "./PreferenceForm";
@@ -301,8 +301,7 @@ function LunchForm({
   initialDate = dateKey(),
   initialTable,
   initialTopic,
-  availability = null,
-  weeklyHours = {},
+  windowFor,
   defaultLanguage,
   onSubmit,
 }: {
@@ -312,8 +311,7 @@ function LunchForm({
   initialDate?: string;
   initialTable?: TableChoice;
   initialTopic?: Category;
-  availability?: TimeWindow | null;
-  weeklyHours?: WeeklyHours;
+  windowFor: (date: string) => TimeWindow | null;
   defaultLanguage?: string;
   onSubmit: (input: NewLobby, frequency: Frequency) => void;
 }) {
@@ -327,7 +325,6 @@ function LunchForm({
   const [date, setDate] = useState(lunch?.date ?? initialTable?.date ?? initialDate);
   const [frequency, setFrequency] = useState<Frequency>("once");
   const dates = seriesDates(date, frequency);
-  const windowFor = (day: string) => availability?.date === day ? availability : hoursFor(day, weeklyHours);
   const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "");
   const [meetingSpot, setMeetingSpot] = useState<MeetingSpot>(lunchMeeting({ meetingSpot: lunch?.meetingSpot, location: venue.name }).name);
   const [tableNumber, setTableNumber] = useState(venue.hasTableMap ? (lunch?.tableNumber ?? initialTable?.tableNumber) : undefined);
@@ -567,11 +564,7 @@ export default function App() {
   const activeMensa = userMensa(state.preferences);
   const venue = mensaInfo(activeMensa);
   const today = dateKey();
-  const [otherWindow, setOtherWindow] = useState<TimeWindow | null>(null);
-  const customWindow = day === today ? state.availability : otherWindow;
-  const weeklyWindow = hoursFor(day, state.weeklyHours);
-  const override = customWindow?.date === day ? customWindow : null;
-  const availability = override?.start === "11:00" && override.end === "14:00" ? null : override ?? weeklyWindow;
+  const availability = activeBreak(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
   const myLunches = state.lobbies.filter((lobby) =>
     lobby.members.some((member) => member.id === state.user?.id),
@@ -703,20 +696,8 @@ export default function App() {
     setWeeklyFirst(weekly);
     setModal("hours");
   }
-  function saveHours(weeklyHours: WeeklyHours) {
-    const changed = (date: string) => {
-      const before = hoursFor(date, state.weeklyHours);
-      const after = hoursFor(date, weeklyHours);
-      return before?.start !== after?.start || before?.end !== after?.end;
-    };
-    const todayWeekday = new Date(today + "T12:00:00").getDay();
-    const clearTodayOverride = Boolean(weeklyHours[todayWeekday]) || changed(today);
-    setState(current => ({
-      ...current,
-      weeklyHours,
-      availability: clearTodayOverride ? null : current.availability,
-    }));
-    if (otherWindow?.date && changed(otherWindow.date)) setOtherWindow(null);
+  function saveHours(weeklyHours: WeeklyHours, appliedDays: number[]) {
+    setState(current => withWeeklyBreaks(current, weeklyHours, appliedDays));
     setPassed([]);
     setModal(null);
     toast.success(Object.keys(weeklyHours).length ? "Weekly hours saved." : "Weekly hours cleared.");
@@ -730,13 +711,14 @@ export default function App() {
     }));
     setPassed([]);
     setModal(null);
+    setQuery("");
+    setCategory("All lunches");
+    setRegularOnly(false);
+    setFriendsOnly(false);
     toast.success(`Switched to ${mensa}.`);
   }
   function setBreak(value: TimeWindow | null) {
-    const next = value ? { ...value, date: day } :
-      weeklyWindow ? { date: day, start: "11:00", end: "14:00" } : null;
-    if (day === today) setState(current => ({ ...current, availability: next }));
-    else setOtherWindow(next);
+    setState(current => withDayBreak(current, day, value));
     setPassed([]);
     setModal(null);
   }
@@ -1002,7 +984,7 @@ export default function App() {
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
     mensa: "Discovery and hosting focus on this campus Mensa. Your existing bookings stay in My lunches.",
-    hours: "Adjust today’s break or repeat it on chosen weekdays.",
+    hours: "Drag the ends to fit your break. Lunch takes 45 minutes.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
     cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
     leave: "Your seat will become available again.",
@@ -1022,7 +1004,7 @@ export default function App() {
             lobbies={state.lobbies}
             userId={state.user?.id ?? DEMO_USER.id}
             friends={state.friends}
-            availability={state.availability ?? hoursFor(today, state.weeklyHours)}
+            availability={activeBreak(state, today)}
             onSave={enterDemo}
             onBack={() => {
               setRegistering(false);
@@ -1045,7 +1027,7 @@ export default function App() {
           </div>
           <h1>Find someone to have lunch with.</h1>
           <p>
-            Discover a small, welcoming lunch group at your TUM Mensa, or
+            Discover a small, welcoming lunch group at your campus Mensa, or
             invite others to your own table.
           </p>
           <button
@@ -1472,8 +1454,7 @@ export default function App() {
                 initialTable={initialTable}
                 initialDate={view === "discover" || view === "search" ? day : today}
                 initialTopic={view === "search" && category !== "All lunches" ? category : state.preferences?.topics[0]}
-                availability={view === "discover" || view === "search" ? availability ?? override : state.availability}
-                weeklyHours={state.weeklyHours}
+                windowFor={date => activeBreak(state, date)}
                 defaultLanguage={state.preferences?.languages[0]}
                 onSubmit={submitLunch}
               />
@@ -1482,6 +1463,7 @@ export default function App() {
               <LunchForm
                 key={selected.id}
                 lunch={selected}
+                windowFor={date => activeBreak(state, date)}
                 lobbies={state.lobbies}
                 onSubmit={(input, frequency) => submitLunch(input, frequency, selected)}
               />
@@ -1818,7 +1800,7 @@ export default function App() {
                     <Leaf size={20} />
                   </span>
                   <div>
-                    <strong>A fresh start in Garching.</strong>
+                    <strong>Welcome to {venue.name}.</strong>
                     <p>
                       The first chapter of LunchLink starts with a few new faces
                       and a lunch break.

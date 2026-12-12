@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dateKey, DEMO_USER, restoreDemo, suggestedStart, applyHours, groupHours, hoursFor,
-  seriesFrom, joinSeries, recommendLunches, BREAK_MARKS, adjustBreakWindow, stepBreakBound,
+  activeBreak, withDayBreak, withWeeklyBreaks, seriesFrom, joinSeries, recommendLunches, BREAK_MARKS, adjustBreakWindow, stepBreakBound,
 } from "./model";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -93,4 +93,20 @@ describe("lunch time editor", () => {
     expect(markup).toContain('aria-valuetext="13:00"');
     expect(markup).toContain("1 lunch fits your preferences and schedule.");
   });
+});
+
+it("retains one-off breaks across dates and reloads until that weekday is edited", () => {
+  const today = dateKey();
+  const tomorrow = dateKey(1);
+  const weekday = new Date(today + "T12:00:00").getDay();
+  const noon = { start: "12:00", end: "13:00" };
+  const week = applyHours({}, [weekday], noon);
+  const demo = { ...restoreDemo(null), weeklyHours: week };
+  const edited = withDayBreak(withDayBreak(demo, today, null), tomorrow, noon);
+  const restored = restoreDemo(JSON.stringify(edited));
+  expect(activeBreak(restored, today)).toBeNull();
+  expect(activeBreak(restored, tomorrow)).toMatchObject(noon);
+  const unrelated = withWeeklyBreaks(restored, week, [(weekday + 3) % 7]);
+  expect(activeBreak(unrelated, today)).toBeNull();
+  expect(activeBreak(withWeeklyBreaks(unrelated, week, [weekday]), today)).toMatchObject(noon);
 });

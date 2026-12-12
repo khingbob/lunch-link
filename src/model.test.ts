@@ -3,7 +3,7 @@ import {
   occupiedTables, createLobby, dateKey, DEMO_INVITE_CODE, DEMO_USER, getPastLunchMates,
   initialState, joinLobby, leaveLobby, normalizeLanguages, normalizeInterests, nearestOpening,
   recommendLunches, restoreState, restoreDemo, suggestedStart, timeEnd, updateLobby, validWindow,
-  MENSAS, DEFAULT_MENSA, userMensa, meetingSpotsFor, INTEREST_CATALOG,
+  MENSAS, DEFAULT_MENSA, userMensa, meetingSpotsFor, INTEREST_CATALOG, interestChoices,
   type NewLobby,
 } from "./model";
 import { describe, expect, it } from "vitest";
@@ -470,4 +470,13 @@ describe("searchable interests and ranking", () => {
     expect(ranked[2].topicMatch).toBe(true);
     expect(ranked[2].sharedInterests).toEqual([]);
   });
+});
+
+it("offers varied suggestions and searchable custom interests across every topic", () => {
+  expect(new Set(INTEREST_CATALOG.map(i => i.name)).size).toBeGreaterThanOrEqual(54);
+  expect(new Set(interestChoices([], "").map(name => INTEREST_CATALOG.find(i => i.name === name)?.category)).size).toBe(9);
+  expect(interestChoices([], "tech")).toContain("Tech & ideas");
+  expect(interestChoices(["Urban gardening"], "")[0]).toBe("Urban gardening");
+  expect(interestChoices([], "", "Gaming")).toContain("Chess & strategy");
+  expect(interestChoices([], "music")).toContain("Live music & concerts");
 });

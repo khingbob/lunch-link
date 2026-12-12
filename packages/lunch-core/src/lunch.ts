@@ -48,8 +48,43 @@ export const INTEREST_CATALOG = [
   { name: "Podcasts & documentaries", category: "Books & film" },
   { name: "Casual coffee chat", category: "Just chatting" },
   { name: "Making new friends", category: "Just chatting" },
+  { name: "Software development", category: "Tech & ideas" },
+  { name: "Formula Student", category: "Campus life" },
+  { name: "Exchange semesters", category: "Campus life" },
+  { name: "Skiing & snowboarding", category: "Outdoors" },
+  { name: "Camping", category: "Outdoors" },
+  { name: "Tennis & padel", category: "Sports" },
+  { name: "Vegetarian cooking", category: "Food & culture" },
+  { name: "Street food", category: "Food & culture" },
+  { name: "Console games", category: "Gaming" },
+  { name: "Esports", category: "Gaming" },
+  { name: "Playing instruments", category: "Arts & music" },
+  { name: "Dance", category: "Arts & music" },
+  { name: "Anime & manga", category: "Books & film" },
+  { name: "TV shows", category: "Books & film" },
+  { name: "Pets", category: "Just chatting" },
+  { name: "Life in Munich", category: "Just chatting" },
+  { name: "Weekend plans", category: "Just chatting" },
+  { name: "Moving abroad", category: "Just chatting" },
 ] as const satisfies readonly { name: string; category: Category }[];
 export const INTERESTS = INTEREST_CATALOG.map((item) => item.name);
+
+const featuredInterests = [
+  "Side projects", "Hiking & Alps", "Board games", "Coffee & cafés", "Running",
+  "Student clubs", "Photography", "Book club", "Making new friends",
+] as const satisfies readonly (typeof INTERESTS)[number][];
+
+export function interestChoices(selected: string[], query: string, category?: Category) {
+  const term = query.trim().toLowerCase();
+  if (term) {
+    const matches = INTEREST_CATALOG.filter(item =>
+      item.name.toLowerCase().includes(term) || item.category.toLowerCase().includes(term));
+    return [...new Set([...selected, ...CATEGORIES].filter(value => value.toLowerCase().includes(term))
+      .concat(matches.map(item => item.name)))];
+  }
+  if (category) return [category, ...INTEREST_CATALOG.filter(item => item.category === category).map(item => item.name)];
+  return [...new Set([...selected, ...featuredInterests])];
+}
 
 export const MENSAS = [
   {
@@ -645,7 +680,7 @@ function interestParts(interest: string): string[] {
 }
 
 function containsWholeTerm(haystack: string, term: string) {
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(term)}(?![\\p{L}\\p{N}])`, "iu");
+  const pattern = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(term)}(?![\\p{L}\\p{N}])`, "iu");
   return pattern.test(haystack);
 }
 

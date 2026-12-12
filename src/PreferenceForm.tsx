@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, MapPin } from "lucide-react";
 import {
   CATEGORIES,
   DEFAULT_MENSA,
-  INTEREST_CATALOG,
+  interestChoices,
   LANGUAGES,
   MENSAS,
   dateKey,
@@ -19,12 +19,9 @@ import {
   type TimeWindow,
 } from "./model";
 
-type ChipOption = { label: string; searchText?: string };
-
 function SearchableChips({
   selected,
-  catalog,
-  initialCount,
+  interests = false,
   searchLabel,
   groupLabel,
   emptyHint,
@@ -34,8 +31,7 @@ function SearchableChips({
   onChange,
 }: {
   selected: string[];
-  catalog: readonly ChipOption[];
-  initialCount: number;
+  interests?: boolean;
   searchLabel: string;
   groupLabel: string;
   emptyHint: string;
@@ -47,23 +43,13 @@ function SearchableChips({
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
   const term = query.trim().toLowerCase();
-  const catalogNames = catalog.map((item) => item.label);
-  const allItems: ChipOption[] = [
-    ...catalog,
-    ...selected
-      .filter((item) => !catalogNames.some((name) => name.toLowerCase() === item.toLowerCase()))
-      .map((label) => ({ label })),
-  ];
-  const suggestions = term
-    ? allItems.filter((item) =>
-        item.label.toLowerCase().includes(term) ||
-        (item.searchText?.toLowerCase().includes(term) ?? false),
-      )
-    : allItems.filter((item, index) =>
-        expanded || index < initialCount || selected.some((s) => s.toLowerCase() === item.label.toLowerCase()),
-      );
+  const [category, setCategory] = useState<Category>("Tech & ideas");
+  const suggestions = interests
+    ? interestChoices(selected, term, expanded ? category : undefined)
+    : [...new Set([...LANGUAGES, ...selected])].filter((name, index) =>
+        term ? name.toLowerCase().includes(term) : expanded || index < 7 || selected.includes(name));
   const custom = normalize([query])[0];
-  const options = suggestions.length ? suggestions.map((item) => item.label) : custom ? [custom] : [];
+  const options = suggestions.length ? suggestions : custom ? [custom] : [];
 
   function choose(name: string) {
     const chosen = selected.some((item) => item.toLowerCase() === name.toLowerCase());
@@ -89,6 +75,12 @@ function SearchableChips({
           }
         }}
       />
+      {interests && expanded && !term && (
+        <select aria-label="Browse interests by topic" value={category}
+          onChange={event => setCategory(event.target.value as Category)}>
+          {CATEGORIES.map(topic => <option key={topic}>{topic}</option>)}
+        </select>
+      )}
       <div className="category-filters" role="group" aria-label={groupLabel}>
         {options.map((name) => {
           const picked = selected.some((item) => item.toLowerCase() === name.toLowerCase());
@@ -129,8 +121,6 @@ export function LanguageOptions({ selected, onChange }: {
   return (
     <SearchableChips
       selected={selected}
-      catalog={LANGUAGES.map((label) => ({ label }))}
-      initialCount={7}
       searchLabel="Search or add a language"
       groupLabel="Languages"
       emptyHint="Enter a language name."
@@ -142,11 +132,6 @@ export function LanguageOptions({ selected, onChange }: {
   );
 }
 
-const INTEREST_OPTIONS: ChipOption[] = INTEREST_CATALOG.map((item) => ({
-  label: item.name,
-  searchText: item.category,
-}));
-
 export function InterestOptions({ selected, onChange }: {
   selected: string[];
   onChange: (interests: string[]) => void;
@@ -154,13 +139,12 @@ export function InterestOptions({ selected, onChange }: {
   return (
     <SearchableChips
       selected={selected}
-      catalog={INTEREST_OPTIONS}
-      initialCount={10}
+      interests
       searchLabel="Search or add an interest"
       groupLabel="Lunch interests"
       emptyHint="Enter an interest name."
       showAllLabel="Show all interests"
-      showFewerLabel="Show fewer interests"
+      showFewerLabel="Back to suggestions"
       normalize={normalizeInterests}
       onChange={onChange}
     />
@@ -198,7 +182,6 @@ export function MensaSelector({
               {active && <Check size={16} aria-hidden="true" />}
             </div>
             <span>{venue.campus} · {venue.address}</span>
-            <small>{venue.hasTableMap ? "Meeting spots & 96-table demo map" : `Meeting spots (${venue.floor})`}</small>
           </button>
         );
       })}
@@ -256,7 +239,7 @@ export function PreferenceForm({
         <h1 id="registration-heading" ref={heading} tabIndex={-1}>{STEPS[step].title}</h1>
         {step === 0 && (
           <>
-            <p>Discovery and hosting will focus on this Mensa. You can switch any time.</p>
+            <p>We’ll show you lunches here. Switch anytime.</p>
             <MensaSelector selected={mensa} onSelect={setMensa} />
           </>
         )}
@@ -268,7 +251,7 @@ export function PreferenceForm({
         )}
         {step === 2 && (
           <>
-            <p>Search or add your interests. Matching lunches rank higher in your results.</p>
+            <p>Pick a few or add your own. We’ll show closer matches first.</p>
             <InterestOptions selected={interests} onChange={setInterests} />
           </>
         )}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
-  CATEGORIES, DEFAULT_MENSA, INTEREST_CATALOG, LANGUAGES, MENSAS, dateKey, mensaInfo,
+  CATEGORIES, DEFAULT_MENSA, interestChoices, LANGUAGES, MENSAS, dateKey, mensaInfo,
   normalizeInterests, normalizeLanguages, recommendLunches, userMensa,
   type Category, type Lobby, type Mensa, type Preferences as PreferencesType,
 } from "@lunchlink/core";
@@ -14,12 +14,6 @@ type Props = {
   onSave: (preferences: PreferencesType) => void;
   onCancel?: () => void;
 };
-
-type ChipOption = { label: string; searchText?: string };
-
-function toggle<T>(values: T[], item: T) {
-  return values.includes(item) ? values.filter(value => value !== item) : [...values, item];
-}
 
 function Option({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
   return (
@@ -37,8 +31,7 @@ function Option({ label, checked, onPress }: { label: string; checked: boolean; 
 
 function SearchableChipPicker({
   selected,
-  catalog,
-  initialCount,
+  interests = false,
   placeholder,
   emptyHint,
   showAllLabel,
@@ -47,8 +40,7 @@ function SearchableChipPicker({
   onChange,
 }: {
   selected: string[];
-  catalog: readonly ChipOption[];
-  initialCount: number;
+  interests?: boolean;
   placeholder: string;
   emptyHint: string;
   showAllLabel: string;
@@ -59,18 +51,11 @@ function SearchableChipPicker({
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
   const term = query.trim().toLowerCase();
-  const catalogNames = catalog.map(item => item.label);
-  const allItems: ChipOption[] = [
-    ...catalog,
-    ...selected
-      .filter(item => !catalogNames.some(name => name.toLowerCase() === item.toLowerCase()))
-      .map(label => ({ label })),
-  ];
-  const suggestions = allItems.filter((item, index) =>
-    term
-      ? item.label.toLowerCase().includes(term) || (item.searchText?.toLowerCase().includes(term) ?? false)
-      : expanded || index < initialCount || selected.some(s => s.toLowerCase() === item.label.toLowerCase()),
-  );
+  const [category, setCategory] = useState<Category>("Tech & ideas");
+  const suggestions = interests
+    ? interestChoices(selected, term, expanded ? category : undefined)
+    : [...new Set([...LANGUAGES, ...selected])].filter((name, index) =>
+        term ? name.toLowerCase().includes(term) : expanded || index < 7 || selected.includes(name));
   const custom = normalize([query])[0];
 
   function choose(value: string) {
@@ -95,17 +80,24 @@ function SearchableChipPicker({
         onChangeText={setQuery}
         returnKeyType="done"
         onSubmitEditing={() => {
-          const choice = suggestions.length === 1 ? suggestions[0].label : !suggestions.length && custom;
+          const choice = suggestions.length === 1 ? suggestions[0] : !suggestions.length && custom;
           if (choice && !selected.some(item => item.toLowerCase() === choice.toLowerCase())) choose(choice);
         }}
       />
+      {interests && expanded && !term && (
+        <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.categories}>
+          {CATEGORIES.map(topic => (
+            <Option key={topic} label={topic} checked={topic === category} onPress={() => setCategory(topic)}/>
+          ))}
+        </ScrollView>
+      )}
       <View style={styles.options}>
         {suggestions.map(item => (
           <Option
-            key={item.label}
-            label={item.label}
-            checked={selected.some(s => s.toLowerCase() === item.label.toLowerCase())}
-            onPress={() => choose(item.label)}
+            key={item}
+            label={item}
+            checked={selected.some(s => s.toLowerCase() === item.toLowerCase())}
+            onPress={() => choose(item)}
           />
         ))}
         {!suggestions.length && (custom ? (
@@ -124,15 +116,18 @@ function SearchableChipPicker({
 }
 
 const STEPS = [
-  { label: "Mensa", title: "Which Mensa do you eat at?", body: "Discovery and hosting will focus on this Mensa. You can change it any time." },
+  { label: "Mensa", title: "Which Mensa do you eat at?", body: "We’ll show you lunches here. Switch anytime." },
   { label: "Languages", title: "Which languages do you speak?", body: "Choose the languages you’re comfortable chatting in. Leave this blank to see every language." },
   { label: "Interests", title: "What do you enjoy talking about?", body: "Search or add interests. Matching lunches appear first in your results." },
 ] as const;
 
-const INTEREST_OPTIONS: ChipOption[] = INTEREST_CATALOG.map(item => ({
-  label: item.name,
-  searchText: item.category,
-}));
+export function InterestOptions({ selected, onChange }: { selected: string[]; onChange: (items: string[]) => void }) {
+  return (
+    <SearchableChipPicker interests selected={selected} placeholder="Search or add an interest"
+      emptyHint="Enter an interest name." showAllLabel="Show all interests"
+      showFewerLabel="Back to suggestions" normalize={normalizeInterests} onChange={onChange}/>
+  );
+}
 
 export function Preferences({ initial, lobbies, userId, friends, onSave, onCancel }: Props) {
   const [step, setStep] = useState(0);
@@ -213,8 +208,6 @@ export function Preferences({ initial, lobbies, userId, friends, onSave, onCance
       {step === 1 && (
         <SearchableChipPicker
           selected={languages}
-          catalog={LANGUAGES.map(label => ({ label }))}
-          initialCount={7}
           placeholder="Search or add a language"
           emptyHint="Enter a language name."
           showAllLabel="Show all languages"
@@ -224,20 +217,7 @@ export function Preferences({ initial, lobbies, userId, friends, onSave, onCance
         />
       )}
 
-      {step === 2 && (
-        <SearchableChipPicker
-          selected={interests}
-          catalog={INTEREST_OPTIONS}
-          initialCount={10}
-          placeholder="Search or add an interest"
-          emptyHint="Enter an interest name."
-          showAllLabel="Show all interests"
-          showFewerLabel="Show fewer interests"
-          normalize={normalizeInterests}
-          onChange={setInterests}
-        />
-      )}
-
+      {step === 2 && <InterestOptions selected={interests} onChange={setInterests}/>}
       <Text style={styles.count} accessibilityLiveRegion="polite">
         {count} {count === 1 ? "lunch matches" : "lunches match"} your choices at {venue.shortName} today
       </Text>
@@ -291,6 +271,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff", borderColor: "#c5d5c7", color: "#1d392c", borderWidth: 1, borderRadius: 12,
     minHeight: 48, paddingVertical: 10, paddingHorizontal: 14, fontSize: 16, marginBottom: 14,
   },
+  categories: { gap: 6, paddingBottom: 12 },
   options: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 6 },
   option: {
     maxWidth: "100%", minHeight: 44, justifyContent: "center", paddingVertical: 9, paddingHorizontal: 14,

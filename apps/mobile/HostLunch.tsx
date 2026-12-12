@@ -4,10 +4,12 @@ import {
   StyleSheet, Text, TextInput, View,
 } from "react-native";
 import {
-  CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, INTERESTS, LANGUAGES, LUNCH_TIMES,
+  CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, LANGUAGES, LUNCH_TIMES,
   lunchMeeting, meetingSpotsFor, mensaInfo, occupiedTables, TABLE_NUMBERS, tableZone, timeEnd,
   type Lobby, type Mensa, type NewLobby,
 } from "@lunchlink/core";
+
+import { InterestOptions } from "./Preferences";
 
 const repeats = { once: "One time", daily: "Daily", weekly: "Weekly", fortnightly: "Every two weeks" };
 type Frequency = keyof typeof repeats;
@@ -139,21 +141,7 @@ export function HostLunch({ date, start, language, location, lobbies, onCancel, 
             </Text>
           </Pressable>
           {expanded === "Interests" && (
-            <View style={s.options}>
-              {INTERESTS.slice(0, 16).map(tag => {
-                const picked = draft.tags?.includes(tag) ?? false;
-                return (
-                  <Chip
-                    key={tag}
-                    label={tag}
-                    selected={picked}
-                    onPress={() => change({
-                      tags: picked ? (draft.tags ?? []).filter(t => t !== tag) : [...(draft.tags ?? []), tag],
-                    })}
-                  />
-                );
-              })}
-            </View>
+            <InterestOptions selected={draft.tags ?? []} onChange={tags => change({ tags })}/>
           )}
         </View>
         {picker("Language", draft.languages[0], [...new Set([draft.languages[0], ...LANGUAGES])],

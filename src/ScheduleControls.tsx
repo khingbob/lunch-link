@@ -34,7 +34,7 @@ function normalizeSelectedWindow(value: TimeWindow | null): TimeWindow | null {
 
 export function HoursEditor({ hours, onSave, date, current, onDay, matches, weeklyFirst = false }: {
   hours: WeeklyHours;
-  onSave: (hours: WeeklyHours) => void;
+  onSave: (hours: WeeklyHours, appliedDays: number[]) => void;
   date: string;
   current: TimeWindow | null;
   matches: Match[];
@@ -43,7 +43,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
 }) {
   const groups = groupHours(hours);
   const weekday = new Date(date + "T12:00:00").getDay();
-  const initialGroup = groups.find(group => group.days.includes(weekday)) ?? groups[0];
+  const initialGroup = groups.find(group => group.days.includes(weekday)) ?? (weeklyFirst ? groups[0] : undefined);
   const [weekly, setWeekly] = useState(weeklyFirst);
   const [selected, setSelected] = useState<number[]>(initialGroup?.days ?? [weekday]);
   const [value, setValue] = useState<TimeWindow | null>(() => {
@@ -59,7 +59,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
   return (
     <form className="hours-editor" onSubmit={(event) => {
       event.preventDefault();
-      if (weekly) onSave(applyHours(hours, selected, value));
+      if (weekly) onSave(applyHours(hours, selected, value), selected);
       else onDay(value && { ...value, date });
     }}>
       <div className="hours-mode" role="group" aria-label="Repeat">
@@ -169,7 +169,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, week
         <div className="hours-saved">
           <div className="hours-caption">
             <strong>Saved breaks</strong>
-            <button type="button" className="text-button" onClick={() => onSave({})}>Clear week</button>
+            <button type="button" className="text-button" onClick={() => onSave({}, weekdays)}>Clear week</button>
           </div>
           {groups.map(group => (
             <button key={`${group.days.join("-")}-${timeLabel(group.window)}`} type="button" className="hours-group" onClick={() => {

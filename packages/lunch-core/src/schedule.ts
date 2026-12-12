@@ -1,4 +1,4 @@
-import { LUNCH_ENDS, LUNCH_TIMES, validWindow, type TimeWindow } from "./lunch";
+import { dateKey, LUNCH_ENDS, LUNCH_TIMES, validWindow, type TimeWindow } from "./lunch";
 
 export const BREAK_MARKS = [...LUNCH_TIMES, ...LUNCH_ENDS.slice(-3)] as const;
 export const MIN_BREAK_STEPS = 3;
@@ -78,4 +78,35 @@ export function applyHours(hours: WeeklyHours, days: number[], window: TimeWindo
     else delete next[day];
   }
   return next;
+}
+
+export type DayBreaks = Record<string, TimeWindow | null>;
+type Schedule = { dayBreaks: DayBreaks; weeklyHours: WeeklyHours; availability: TimeWindow | null };
+
+export function restoreDayBreaks(raw: DayBreaks | undefined, legacy: TimeWindow | null): DayBreaks {
+  const today = dateKey();
+  const result: DayBreaks = {};
+  if (legacy?.date === today) result[today] = legacy.start === "11:00" && legacy.end === "14:00" ? null : legacy;
+  for (const [date, value] of Object.entries(raw ?? {})) {
+    if (date < today || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (value === null || validWindow(value)) result[date] = value && { start: value.start, end: value.end, date };
+  }
+  return result;
+}
+
+export function activeBreak(schedule: Pick<Schedule, "dayBreaks" | "weeklyHours">, date: string) {
+  return date in schedule.dayBreaks ? schedule.dayBreaks[date] : hoursFor(date, schedule.weeklyHours);
+}
+
+export function withDayBreak<T extends Schedule>(state: T, date: string, value: TimeWindow | null) {
+  const dayBreaks = { ...state.dayBreaks, [date]: value && { ...value, date } };
+  return { ...state, dayBreaks, availability: dayBreaks[dateKey()] ?? null };
+}
+
+export function withWeeklyBreaks<T extends Schedule>(state: T, weeklyHours: WeeklyHours, applied: number[]) {
+  const dayBreaks = { ...state.dayBreaks };
+  for (const date of Object.keys(dayBreaks)) {
+    if (applied.includes(new Date(date + "T12:00:00").getDay())) delete dayBreaks[date];
+  }
+  return { ...state, weeklyHours, dayBreaks, availability: dayBreaks[dateKey()] ?? null };
 }
