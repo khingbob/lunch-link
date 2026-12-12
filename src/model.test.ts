@@ -10,6 +10,7 @@ import {
   joinLobby,
   leaveLobby,
   normalizeLanguages,
+  nearestOpening,
   recommendLunches,
   restoreState,
   restoreDemo,
@@ -21,6 +22,13 @@ import {
 } from "./model";
 
 describe("demo discovery", () => {
+  it("suggests the smallest time adjustment, keeping recommendation order for ties", () => {
+    const [noon, quarterPast, halfPast, , one] = initialState().lobbies;
+    const window = { date: dateKey(), start: "12:45", end: "13:30" };
+    expect(nearestOpening([noon, quarterPast, one], window)).toBe(one);
+    expect(nearestOpening([halfPast, one], window)).toBe(halfPast);
+    expect(nearestOpening([], window)).toBeUndefined();
+  });
   it("adds public tables for both future day shortcuts to existing sessions only once", () => {
     const restored = restoreDemo(JSON.stringify(initialState()));
     for (const date of [dateKey(1), dateKey(2)]) {

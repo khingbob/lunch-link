@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Clock3, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3 } from "lucide-react";
 import {
   CATEGORIES,
   LANGUAGES,
@@ -18,10 +18,12 @@ export function LanguageOptions({ selected, onChange }: {
   onChange: (languages: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const term = query.trim().toLowerCase();
+  const languages = [...new Set([...LANGUAGES, ...selected])];
   const suggestions = term
-    ? LANGUAGES.filter((name) => name.toLowerCase().includes(term))
-    : LANGUAGES.slice(0, 7);
+    ? languages.filter((name) => name.toLowerCase().includes(term))
+    : languages.filter((name, index) => expanded || index < 7 || selected.includes(name));
   const own = normalizeLanguages([query])[0];
   const options = suggestions.length ? suggestions : own ? [own] : [];
 
@@ -51,12 +53,13 @@ export function LanguageOptions({ selected, onChange }: {
       />
       <div className="category-filters" role="group" aria-label="Languages">
         {options.map((name) => {
-          const picked = selected.some((item) => item.toLowerCase() === name.toLowerCase());
+          const picked = selected.includes(name);
           return (
             <button
               key={name}
               type="button"
               className={picked ? "category-chip selected" : "category-chip"}
+              aria-label={picked ? `Remove ${name}` : undefined}
               aria-pressed={picked}
               onClick={() => choose(name)}
             >
@@ -67,20 +70,15 @@ export function LanguageOptions({ selected, onChange }: {
         })}
       </div>
       {term && options.length === 0 && <p className="muted-note">Enter a language name.</p>}
-      {selected.length > 0 && (
-        <div className="category-filters chosen-language" role="group" aria-label="Selected languages">
-          {selected.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="category-chip selected"
-              aria-label={`Remove ${name}`}
-              onClick={() => choose(name)}
-            >
-              {name} <X size={14} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
+      {!term && (
+        <button
+          type="button"
+          className="text-button language-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show fewer languages" : "Show all languages"}
+        </button>
       )}
     </div>
   );
@@ -100,7 +98,7 @@ export function PreferenceForm({
   userId: string;
   friends: string[];
   availability: TimeWindow | null;
-  onSave: (preferences: Preferences, browseAll?: boolean) => void;
+  onSave: (preferences: Preferences, browseAll?: boolean, preview?: Lobby) => void;
   onBack: () => void;
 }) {
   const [step, setStep] = useState(0);
@@ -168,14 +166,21 @@ export function PreferenceForm({
               <ul className="registration-matches">
                 {matches.slice(0, 3).map(({ lobby, sharedLanguages, topicMatch }) => (
                   <li key={lobby.id}>
-                    <div className="registration-match-time">
-                      <Clock3 size={15} aria-hidden="true" /> {lobby.time}–{timeEnd(lobby.time)}
-                    </div>
-                    <strong>{lobby.title}</strong>
-                    <small>
-                      {topicMatch ? `Matches your interest in ${lobby.category}` : lobby.category}
-                      {sharedLanguages.length > 0 && ` · ${sharedLanguages.join(", ")}`}
-                    </small>
+                    <button
+                      type="button"
+                      aria-label={`View ${lobby.title}`}
+                      onClick={() => onSave({ languages, topics }, false, lobby)}
+                    >
+                      <span className="registration-match-time">
+                        <Clock3 size={15} aria-hidden="true" /> {lobby.time}–{timeEnd(lobby.time)}
+                      </span>
+                      <strong>{lobby.title}</strong>
+                      <small>
+                        {topicMatch ? `Matches your interest in ${lobby.category}` : lobby.category}
+                        {sharedLanguages.length > 0 && ` · ${sharedLanguages.join(", ")}`}
+                      </small>
+                      <ChevronRight size={17} aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ul>

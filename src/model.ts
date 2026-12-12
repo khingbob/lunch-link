@@ -1,5 +1,5 @@
 import {
-  dateKey, DEMO_USER, fitsWindow, hasOverlap, initialState, LUNCH_TIMES, restoreState,
+  dateKey, DEMO_USER, fitsWindow, hasOverlap, initialState, LUNCH_ENDS, LUNCH_TIMES, restoreState,
   type Category, type Lobby, type TimeWindow,
 } from "../packages/lunch-core/src/index";
 
@@ -64,4 +64,22 @@ export function suggestedStart(lobbies: Lobby[], date: string, availability: Tim
     !hasOverlap(lobbies, { date, time }, [DEMO_USER.id]),
   );
   return !window && free.includes("12:00") ? "12:00" : free[0];
+}
+
+export function nearestOpening(options: Lobby[], availability: TimeWindow): Lobby | undefined {
+  // Start and end options use the same 45-minute slot index.
+  const first = LUNCH_TIMES.indexOf(availability.start);
+  const last = LUNCH_ENDS.indexOf(availability.end);
+  let nearest: Lobby | undefined;
+  let distance = Infinity;
+  for (const lunch of options) {
+    if (lunch.date !== availability.date) continue;
+    const slot = LUNCH_TIMES.indexOf(lunch.time);
+    const gap = Math.max(first - slot, slot - last, 0);
+    if (gap < distance) {
+      nearest = lunch;
+      distance = gap;
+    }
+  }
+  return nearest;
 }

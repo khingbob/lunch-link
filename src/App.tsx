@@ -64,8 +64,10 @@ import {
   fitsWindow,
   friendlyDate,
   getPastLunchMates,
+  hasOverlap,
   joinLobby,
   leaveLobby,
+  nearestOpening,
   recommendLunches,
   restoreDemo,
   suggestedStart,
@@ -81,6 +83,7 @@ import {
   type TimeWindow,
 } from "./model";
 import { LanguageOptions, PreferenceForm } from "./PreferenceForm";
+import { LunchPicks, Meetup, TableSign } from "./LunchPicks";
 
 type Match = ReturnType<typeof recommendLunches>[number];
 
@@ -89,6 +92,7 @@ type Modal =
   | "create"
   | "edit"
   | "detail"
+  | "sign"
   | "invite"
   | "pilot"
   | "feedback"
@@ -183,6 +187,7 @@ function EmptyState({
 
 function LobbyCard({
   lobby,
+  conflict,
   saved,
   user,
   match,
@@ -191,6 +196,7 @@ function LobbyCard({
   onJoin,
 }: {
   lobby: Lobby;
+  conflict: boolean;
   saved: boolean;
   user: Member | null;
   match?: Match;
@@ -262,7 +268,7 @@ function LobbyCard({
         </div>
         <button
           className={`join-button ${joined ? "joined" : ""}`}
-          disabled={full && !joined && !past}
+          disabled={(full || conflict) && !joined && !past}
           onClick={joined || past ? onOpen : onJoin}
         >
           {past ? "Past lunch" : joined ? (
@@ -271,6 +277,8 @@ function LobbyCard({
             </>
           ) : full ? (
             "Table full"
+          ) : conflict ? (
+            "Time conflict"
           ) : (
             <>
               Join lunch <ArrowRight size={14} />
@@ -278,7 +286,7 @@ function LobbyCard({
           )}
         </button>
       </div>
-      {(matchReason || almostFull) && (
+      {!past && (matchReason || almostFull) && (
         <div className="card-availability">
           <span className="tiny-dot" />
           {matchReason ?? (lobby.capacity - lobby.members.length === 1
@@ -523,6 +531,7 @@ export default function App() {
   );
   const [query, setQuery] = useState("");
   const [day, setDay] = useState(dateKey());
+  const [choosingDate, setChoosingDate] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [startTime, setStartTime] = useState(state.availability?.start ?? "11:00");
@@ -540,6 +549,7 @@ export default function App() {
   const [reportText, setReportText] = useState("");
   const storageWarning = useRef(false);
   const boardRef = useRef<HTMLElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const today = dateKey();
   const availability = state.availability?.date === today ? state.availability : null;
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
@@ -596,6 +606,7 @@ export default function App() {
   }, []);
 
   function navigate(next: View) {
+    setChoosingDate(false);
     if (view !== next) setQuery("");
     if (next === "lunches") setLunchTab("all");
     setView(next);
@@ -609,11 +620,17 @@ export default function App() {
     setSelectedId(lobby.id);
     setModal("detail");
   }
-  function enterDemo(preferences: Preferences, browseAll = false) {
+  function showSign(lobby: Lobby) {
+    toast.dismiss();
+    setSelectedId(lobby.id);
+    setModal("sign");
+  }
+  function enterDemo(preferences: Preferences, browseAll = false, preview?: Lobby) {
     const code = !state.user ? new URLSearchParams(window.location.search).get("invite") : null;
     setInviteCode(code ?? "");
     setInviteError("");
-    setModal(code ? "invite" : null);
+    if (preview && !code) openDetails(preview);
+    else setModal(code ? "invite" : null);
     setRegistering(false);
     setDay(today);
     setSort(browseAll ? "default" : "recommended");
@@ -633,12 +650,17 @@ export default function App() {
   }
   function matchToday(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const lunchWindow = { start: startTime, end: finishBy, date: today };
+    applyWindow(startTime, finishBy);
+  }
+  function applyWindow(start: string, end: string) {
+    const lunchWindow = { start, end, date: today };
     if (!validWindow(lunchWindow)) {
       setWindowError("Choose a window that leaves at least 45 minutes for lunch.");
       return;
     }
     setWindowError("");
+    setStartTime(start);
+    setFinishBy(end);
     setDay(today);
     setSort("recommended");
     setState((current) => ({ ...current, availability: lunchWindow }));
@@ -692,6 +714,7 @@ export default function App() {
     }));
     setSelectedId(lunch.id);
     setModal("detail");
+    setChoosingDate(false);
     setDay(lunch.date);
     setCategory("All lunches");
     setQuery("");
@@ -816,7 +839,7 @@ export default function App() {
     state.lobbies,
     state.preferences ?? { languages: [], topics: [] },
     state.user?.id ?? DEMO_USER.id,
-    { availability: day === today ? availability : null, friends: state.friends },
+    { friends: state.friends },
   );
   const matchesById = new Map(matches.map((match) => [match.lobby.id, match]));
   let visibleLobbies = state.lobbies.filter(
@@ -846,12 +869,13 @@ export default function App() {
     visibleLobbies = visibleLobbies.filter((lobby) =>
       state.saved.includes(lobby.id),
     );
-  if (query.trim())
-    visibleLobbies = visibleLobbies.filter((lobby) =>
-      `${lobby.title} ${lobby.description} ${lobby.category} ${lobby.host.name}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-    );
+  const search = query.trim().toLowerCase();
+  function matchesSearch(lobby: Lobby) {
+    return `${lobby.title} ${lobby.description} ${lobby.category} ${lobby.host.name}`
+      .toLowerCase()
+      .includes(search);
+  }
+  if (search) visibleLobbies = visibleLobbies.filter(matchesSearch);
   if (sort === "earliest")
     visibleLobbies = [...visibleLobbies].sort((first, second) =>
       `${first.date}${first.time}`.localeCompare(
@@ -865,6 +889,19 @@ export default function App() {
         second.members.length -
         (first.capacity - first.members.length),
     );
+  const visibleIds = new Set(visibleLobbies.map(({ id }) => id));
+  const picks = matches.filter(({ lobby }) => visibleIds.has(lobby.id));
+  const plans = upcoming.filter((lobby) =>
+    lobby.date === day && matchesSearch(lobby) &&
+    (category === "All lunches" || lobby.category === category) &&
+    (!availability || day !== today || fitsWindow(lobby, availability)),
+  );
+  const onlyPlans = view === "discover" && !visibleLobbies.length && plans.length > 0;
+  const alternative = view === "discover" && day === today && availability && !visibleLobbies.length && !onlyPlans
+    ? nearestOpening(matches.map(({ lobby }) => lobby).filter((lobby) =>
+        (category === "All lunches" || lobby.category === category) && matchesSearch(lobby),
+      ), availability)
+    : undefined;
   const titles: Record<View, [string, string, string]> = {
     discover: [
       "A LITTLE LUNCH. A LOT OF POSSIBILITY.",
@@ -893,10 +930,23 @@ export default function App() {
   );
   const isHost = selected?.host.id === state.user?.id;
   const isPast = Boolean(selected && selected.date < today);
+  const conflict = selected && !isJoined && hasOverlap(state.lobbies, selected, [DEMO_USER.id]);
+  const showingSign = modal === "sign" && selected && isJoined && !isPast;
+  useEffect(() => {
+    if ((modal === "sign" && !showingSign) ||
+        (modal === "detail" && !selected) ||
+        (modal === "leave" && !isJoined) ||
+        ((modal === "edit" || modal === "cancel") && !isHost)) {
+      setModal(null);
+      return;
+    }
+    if (modal) popupRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [modal, selected, isJoined, isHost, showingSign]);
   const modalTitles: Record<Exclude<Modal, null>, string> = {
     create: "Make room for a new connection.",
     edit: "Edit your lunch",
     detail: selected?.title ?? "Lunch details",
+    sign: "Table sign",
     invite: "There is a seat with your name on it.",
     pilot: "Small tables. A big hello.",
     feedback: "How was your lunch break?",
@@ -913,6 +963,7 @@ export default function App() {
     detail: selected
       ? `${friendlyDate(selected.date)} at ${selected.time}–${timeEnd(selected.time)}`
       : "Details for this lunch.",
+    sign: "Show this sign to your lunch group at the main entrance.",
     invite: "Enter the code your host shared with you.",
     pilot: "Small-group lunches at Mensa Garching.",
     feedback: "Share feedback about this prototype.",
@@ -1188,38 +1239,16 @@ export default function App() {
               </button>
             </div>
             {view === "discover" && (
-              <section
-                className="lunch-banner"
-                aria-label="Lunch together at Garching"
-              >
-                <img
-                  src="/lunch-friends.jpg"
-                  alt="Friends sharing food and conversation around a lunch table"
-                  fetchPriority="high"
-                />
-                <div className="banner-shade" />
-                <div className="banner-copy">
-                  <span className="banner-eyebrow">
-                    <span /> DIFFERENT STORIES. ONE TABLE.
-                  </span>
-                  <h2>
-                    Same campus.
-                    <br />
-                    New connections.
-                  </h2>
-                  <p>Come hungry. Leave a little more connected.</p>
-                </div>
-                <div className="banner-location">
-                  <span className="live-dot" />
-                  <span>The Garching lunch club</span>
-                  <span className="banner-location-divider" />
-                  <Clock3 size={13} />
-                  <span>11 am - 2 pm</span>
-                </div>
-                <span className="banner-corner">
-                  <UtensilsCrossed size={15} /> A seat for everyone.
-                </span>
-              </section>
+              <LunchPicks
+                key={[...plans, ...picks.map(({ lobby }) => lobby)].map(({ id }) => id).join(",")}
+                plans={plans}
+                matches={picks}
+                alternative={alternative}
+                onAdjust={(lobby) => applyWindow(lobby.time, timeEnd(lobby.time))}
+                onOpen={openDetails}
+                onSign={showSign}
+                onCreate={openCreate}
+              />
             )}
             {view === "campus" ? (
               <section className="campus-page">
@@ -1301,14 +1330,14 @@ export default function App() {
                     <div>
                       <h2>
                         {view === "discover"
-                          ? "Good conversations start here"
+                        ? "Explore lunches"
                           : view === "lunches"
                             ? "A little something to look forward to"
                             : "Keep the good ones close"}
                       </h2>
                       <p>
                         {view === "discover"
-                          ? "Pull up a chair. There's someone you'd get along with."
+                            ? "Set a time or choose a topic to narrow your search."
                           : view === "lunches"
                             ? "Your people, your plans, your next lunch break."
                             : "Your next favourite lunch could be right here."}
@@ -1317,7 +1346,7 @@ export default function App() {
                     {view === "discover" && (
                       <span className="today-pill">
                         <span />
-                        {day === "custom" ? "Pick a date" : friendlyDate(day)}
+                        {friendlyDate(day)}
                       </span>
                     )}
                   </div>
@@ -1369,8 +1398,12 @@ export default function App() {
                         <label className="date-filter">
                           <CalendarDays size={16} />
                           <select
-                            value={day}
-                            onChange={(event) => setDay(event.target.value)}
+                            value={choosingDate ? "custom" : day}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setChoosingDate(value === "custom");
+                              if (value !== "custom") setDay(value);
+                            }}
                             aria-label="Lunch day"
                           >
                             <option value={dateKey()}>Today</option>
@@ -1383,7 +1416,6 @@ export default function App() {
                               dateKey(),
                               dateKey(1),
                               dateKey(2),
-                              "custom",
                             ].includes(day) && (
                               <option value={day}>{friendlyDate(day)}</option>
                             )}
@@ -1401,14 +1433,17 @@ export default function App() {
                       </>
                     )}
                   </div>
-                  {day === "custom" && view === "discover" && (
+                  {choosingDate && view === "discover" && (
                     <label className="custom-date">
                       Lunch date
                       <input
                         type="date"
                         min={dateKey()}
                         onChange={(event) => {
-                          if (event.target.value && event.target.validity.valid) setDay(event.target.value);
+                          if (event.target.value && event.target.validity.valid) {
+                            setDay(event.target.value);
+                            setChoosingDate(false);
+                          }
                         }}
                         autoFocus
                       />
@@ -1426,7 +1461,7 @@ export default function App() {
                       </label>
                     </div>
                   )}
-                  {view === "discover" && day === today && (
+                  {view === "discover" && day === today && !choosingDate && (
                     <div className="today-availability">
                       <Clock3 size={16} aria-hidden="true" />
                       <span>
@@ -1447,7 +1482,7 @@ export default function App() {
                       </button>
                     </div>
                   )}
-                  {timePickerOpen && view === "discover" && day === today && (
+                  {timePickerOpen && view === "discover" && day === today && !choosingDate && (
                     <form id="lunch-time-picker" className="advanced-filters lunch-window" onSubmit={matchToday}>
                       <label>
                         From
@@ -1519,11 +1554,12 @@ export default function App() {
                   )}
                   <div className="results-heading">
                     <span>
-                      <b>{visibleLobbies.length}</b>{" "}
-                      {visibleLobbies.length === 1 ? "lobby" : "lobbies"}
-                      {view === "discover"
-                        ? " to make your lunch break"
-                        : " at the table"}
+                      {onlyPlans ? "Your plans" : (
+                        <>
+                          <b>{visibleLobbies.length}</b>{" "}
+                          {visibleLobbies.length === 1 ? "lunch" : "lunches"}
+                        </>
+                      )}
                     </span>
                     <label className="sort-select">
                       <ArrowDownUp size={12} />
@@ -1540,9 +1576,9 @@ export default function App() {
                       <ChevronDown size={12} />
                     </label>
                   </div>
-                  {visibleLobbies.length > 0 ? (
+                  {visibleLobbies.length > 0 || onlyPlans ? (
                     <div className="lobby-grid">
-                      {visibleLobbies.map((lobby) => (
+                      {(onlyPlans ? plans : visibleLobbies).map((lobby) => (
                         <LobbyCard
                           key={lobby.id}
                           lobby={lobby}
@@ -1552,6 +1588,7 @@ export default function App() {
                           onSave={() => save(lobby.id)}
                           onOpen={() => openDetails(lobby)}
                           onJoin={() => join(lobby)}
+                          conflict={hasOverlap(state.lobbies, lobby, [DEMO_USER.id])}
                         />
                       ))}
                     </div>
@@ -1565,25 +1602,33 @@ export default function App() {
                             : Soup
                       }
                       title={
-                        isFiltered
-                          ? "No tables quite like that. Yet."
-                          : view === "saved"
-                            ? "Good things are worth keeping."
-                            : view === "lunches"
-                              ? "Your calendar has room for someone new."
-                              : sort === "recommended"
-                                ? "No matching lunches yet."
-                                : "Be the first at the table."
+                        alternative
+                          ? "Can you shift your break?"
+                          : isFiltered
+                            ? "No tables quite like that. Yet."
+                            : view === "saved"
+                              ? "Good things are worth keeping."
+                              : view === "lunches"
+                                ? "Your calendar has room for someone new."
+                                : "No matching lunches yet."
                       }
                     >
-                      {view === "saved"
-                        ? "Nothing on your shortlist just yet."
-                        : view === "lunches"
-                          ? "No lunch plans yet. Let's change that."
-                          : sort === "recommended"
-                            ? "Browse all tables or try a different lunch window."
-                            : "A fresh conversation could start with you."}
+                      {alternative
+                        ? `${alternative.title} has room at ${alternative.time}.`
+                        : view === "saved"
+                          ? "Nothing on your shortlist just yet."
+                          : view === "lunches"
+                            ? "Try another tab or explore open tables."
+                            : "Browse all tables or try a different lunch window."}
                       <span className="empty-actions">
+                        {alternative && (
+                          <button
+                            className="button secondary"
+                            onClick={() => applyWindow(alternative.time, timeEnd(alternative.time))}
+                          >
+                            Try {alternative.time}–{timeEnd(alternative.time)}
+                          </button>
+                        )}
                         {isFiltered && (
                           <button
                             className="button secondary"
@@ -1592,7 +1637,7 @@ export default function App() {
                             Clear filters
                           </button>
                         )}
-                        {view === "discover" && sort === "recommended" && (
+                        {view === "discover" && sort === "recommended" && !alternative && (
                           <button
                             className="button secondary"
                             onClick={() => {
@@ -1800,7 +1845,8 @@ export default function App() {
         <Dialog.Portal>
           <Dialog.Backdrop className="dialog-backdrop" />
           <Dialog.Popup
-            className={`dialog ${modal === "create" || modal === "edit" || modal === "detail" ? "dialog-wide" : ""}`}
+            ref={popupRef}
+            className={`dialog ${modal === "create" || modal === "edit" || modal === "detail" ? "dialog-wide" : ""} ${showingSign ? "sign-dialog" : ""}`}
           >
             <Dialog.Close
               className="icon-button dialog-close"
@@ -1808,17 +1854,22 @@ export default function App() {
             >
               <X size={20} />
             </Dialog.Close>
-            <div className="dialog-heading">
-              <span className="dialog-kicker">LUNCHLINK CAMPUS CLUB</span>
+            <div className={showingSign ? "sr-only" : "dialog-heading"}>
+              <span className="dialog-kicker">
+                {modal === "detail" && isJoined && !isPast ? "YOU’RE GOING" : "LUNCHLINK CAMPUS CLUB"}
+              </span>
               <Dialog.Title>{modal ? modalTitles[modal] : ""}</Dialog.Title>
               <Dialog.Description className="dialog-description">
                 {modal ? modalDescriptions[modal] : ""}
               </Dialog.Description>
             </div>
+            {showingSign && selected && (
+              <TableSign lunch={selected} onBack={() => openDetails(selected)} />
+            )}
             {modal === "create" && (
               <LunchForm
                 lobbies={state.lobbies}
-                initialDate={view === "discover" && day !== "custom" ? day : today}
+                initialDate={view === "discover" ? day : today}
                 initialTopic={view === "discover" && category !== "All lunches" ? category : state.preferences?.topics[0]}
                 availability={availability}
                 defaultLanguage={state.preferences?.languages[0]}
@@ -1835,6 +1886,9 @@ export default function App() {
             )}
             {modal === "detail" && selected && (
               <div className="lobby-detail">
+                {isJoined && !isPast && (
+                  <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
+                )}
                 <div className="detail-tags">
                   <span
                     className={`topic-label ${categoryClasses[selected.category]}`}
@@ -1959,12 +2013,6 @@ export default function App() {
                   </section>
                 )}
                 {isJoined && !isPast && (
-                  <div className="joined-note">
-                    <CheckCheck size={18} />
-                    <span>You're at this table. Just bring yourself.</span>
-                  </div>
-                )}
-                {isJoined && !isPast && (
                   <div className="invite-box">
                     <label htmlFor="share-code">
                       {selected.visibility === "private"
@@ -1991,7 +2039,7 @@ export default function App() {
                     </small>
                   </div>
                 )}
-                {!isPast && <div className="detail-actions">
+                {!isPast && <div className={isJoined ? "detail-actions" : "detail-actions join-actions"}>
                   {isJoined ? (
                     <>
                       <button
@@ -2016,10 +2064,10 @@ export default function App() {
                   ) : (
                     <button
                       className="button primary full-width"
-                      disabled={selected.members.length >= selected.capacity}
+                      disabled={conflict || selected.members.length >= selected.capacity}
                       onClick={() => join(selected, inviteCode)}
                     >
-                      {selected.members.length >= selected.capacity ? (
+                      {conflict ? "Overlaps another lunch" : selected.members.length >= selected.capacity ? (
                         "This table is full"
                       ) : (
                         <>
