@@ -1,7 +1,7 @@
 import { Chat } from "./Chat";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
 import { InviteQR } from "./InviteQR";
-import { arrivals, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
+import { arrivals, canRelease, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
 import { Roulette } from "./Roulette";
 import {
   useEffect,
@@ -192,7 +192,7 @@ function LobbyCard({
 }) {
   const Icon = categoryIcons[lobby.category];
   const joined = lobby.members.some((member) => member.id === user?.id);
-  const full = lobby.members.length >= lobby.capacity;
+  const full = lobby.reserved || lobby.members.length >= lobby.capacity;
   const almostFull = lobby.capacity - lobby.members.length <= 2 && !full;
   const past = lobby.date < dateKey();
   const friends = match?.friendsAtTable.map((member) => member.name).join(" and ");
@@ -246,15 +246,17 @@ function LobbyCard({
         </div>
         <button
           className={`join-button ${joined ? "joined" : ""}`}
-          disabled={(full || conflict) && !joined && !past}
+          disabled={conflict && !joined && !past && !lobby.waitlist}
           onClick={onOpen}
         >
           {past ? "Past lunch" : joined ? (
             <>
               <Check size={14} /> Joined
             </>
+          ) : lobby.waitlist ? (
+            lobby.waitlist.offered ? "Seat offered" : "Waitlist · #" + lobby.waitlist.position
           ) : full ? (
-            "Table full"
+            "Join waitlist"
           ) : conflict ? (
             "Time conflict"
           ) : (
@@ -341,7 +343,7 @@ function LunchForm({
   const occupied = new Set(dates.flatMap(day =>
     [...occupiedTables(lobbies, { date: day, time: start, id: lunch?.id, location: venue.name })],
   ));
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     try {
@@ -361,7 +363,7 @@ function LunchForm({
         capacity,
         visibility,
       };
-      onSubmit(input, frequency);
+      await onSubmit(input, frequency);
     } catch (issue) {
       setError((issue as Error).message);
     }
@@ -600,6 +602,12 @@ export default function App() {
   useEffect(() => {
     if (modal === "detail" && !selected) setModal(null);
   }, [modal, selected]);
+  useEffect(() => {
+    const offer = rooms.offered;
+    if (offer && state.user) toast("Seat offered · " + offer.title, {
+      action: { label: "View", onClick: () => openDetails(offer) },
+    });
+  }, [rooms.offered?.id]);
   const myLunches = state.lobbies.filter((lobby) =>
     lobby.members.some((member) => member.id === state.user?.id),
   );
@@ -711,11 +719,11 @@ export default function App() {
       toast.error((issue as Error).message);
     }
   }
-  function answerInvite(invite: FriendInvite, accept: boolean, regular = false) {
+  async function answerInvite(invite: FriendInvite, accept: boolean, regular = false) {
     const friend = friends.find(friend => friend.id === invite.friendId);
     if (!friend) return;
     try {
-      setState({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept, regular) });
+      if (!await rooms.book({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept, regular) })) return;
       toast.success(`${friend.name} ${accept ? "joined the table" : "declined the invitation"}.`);
     } catch (issue) {
       toast.error((issue as Error).message);
@@ -798,7 +806,7 @@ export default function App() {
       toast.error((issue as Error).message);
     }
   }
-  function submitLunch(input: NewLobby, frequency: Frequency, original?: Lobby) {
+  async function submitLunch(input: NewLobby, frequency: Frequency, original?: Lobby) {
     if (!state.user) return;
     const created = original ? [updateLobby(original, input, state.user)] :
       createSeries(state.lobbies, input, state.user, frequency);
@@ -808,7 +816,9 @@ export default function App() {
       if (original.date !== lunch.date || original.time !== lunch.time)
         assertNoOverlap(state.lobbies, lunch, lunch.members.map(({ id }) => id));
     }
-    setState((current) => ({
+    if (original && shared(original)) {
+      if (!await rooms.run({ op: "edit", code: original.inviteCode, lunch })) return;
+    } else setState((current) => ({
       ...current,
       lobbies: original
         ? current.lobbies.map((item) => item.id === lunch.id ? lunch : item)
@@ -931,11 +941,11 @@ export default function App() {
         (!availability || fitsWindow(lobby, availability)) &&
         (!regularOnly || lobby.series) &&
         (!friendsOnly || lobby.members.some(member => state.friends.includes(member.id))) &&
-        (!seatsOnly || lobby.members.length < lobby.capacity),
+        (!seatsOnly || (!lobby.reserved && lobby.members.length < lobby.capacity)),
     );
   }
   if (view === "lunches")
-    visibleLobbies = myLunches.filter((lobby) =>
+    visibleLobbies = [...rooms.waiting, ...myLunches].filter((lobby) =>
       lunchTab === "hosting"
         ? lobby.host.id === state.user?.id
         : lunchTab === "upcoming"
@@ -1020,7 +1030,7 @@ export default function App() {
   };
   const modalDescriptions: Record<Exclude<Modal, null>, string> = {
     create: `Pick a topic, time, and seats at ${venue.name}.`,
-    edit: "Changes appear immediately in this browser.",
+    edit: "Changes apply to this lunch date.",
     detail: selected
       ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · ${selected.location}`
       : "Details for this lunch.",
@@ -1087,7 +1097,7 @@ export default function App() {
           </button>
           <p className="demo-landing-note">
             Student project prototype. Try fictional lunches without a TUM
-            account or password. Changes stay in this browser.
+            account or password. Shared lunches use the demo server.
           </p>
         </div>
         <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" fetchPriority="high" />
@@ -1599,7 +1609,27 @@ export default function App() {
                         {selected.description && <p className="lunch-note">{selected.description}</p>}
                       </details>
                     )}
-                    {!isJoined && !isPast && (
+                    {!isJoined && !isPast && (selected.waitlist || selected.reserved || selected.members.length >= selected.capacity) && (
+                      <div className="explore-options">
+                        {selected.waitlist ? <>
+                          <strong role="status">{selected.waitlist.offered ? "A seat is yours if you want it." :
+                            "You’re #" + selected.waitlist.position + " on the waitlist."}</strong>
+                          {selected.waitlist.offered && <button className="button primary full-width" disabled={conflict}
+                            onClick={() => join(selected)}>{conflict ? "Overlaps another lunch" : "Accept seat"}</button>}
+                          <button className="button secondary full-width" onClick={() => rooms.act(selected, { op: "withdraw" })}>
+                            {selected.waitlist.offered ? "Decline seat" : "Leave waitlist"}
+                          </button>
+                          {canRelease(selected) && <button className="text-button" onClick={() => rooms.act(selected, { op: "release" })}>
+                            Simulate a cancellation
+                          </button>}
+                        </> : <>
+                          <p>Full for now. We’ll offer seats in order under My lunches.</p>
+                          <button className="button primary full-width" disabled={conflict}
+                            onClick={() => rooms.act(selected, { op: "wait" })}>{conflict ? "Overlaps another lunch" : "Join waitlist"}</button>
+                        </>}
+                      </div>
+                    )}
+                    {!isJoined && !isPast && !selected.waitlist && !selected.reserved && selected.members.length < selected.capacity && (
                       <>
                         {!conflict && selected.capacity - selected.members.length >= 2 &&
                           <BringFriend key={selected.id} state={state} lunch={selected} code={shared(selected) ? selected.inviteCode : inviteCode}
@@ -1684,7 +1714,7 @@ export default function App() {
                           <CalendarPlus size={16} /> Export {bookedDates.length} dates
                         </button>
                       )}
-                      {isHost && !shared(selected) && (
+                      {isHost && (
                         <button className="button secondary" onClick={() => setModal("edit")}>
                           Edit lunch
                         </button>
@@ -2005,8 +2035,7 @@ export default function App() {
                   </span>
                 </div>
                 <p className="muted-note">
-                  This profile is a demo. Enrollment is not verified. Your lunch
-                  plans and feedback are stored only in this browser.
+                  This profile is a demo. Enrollment is not verified. Shared lunches sync through the demo server. Preferences and feedback stay on this device.
                 </p>
                 <button
                   className="button primary full-width"

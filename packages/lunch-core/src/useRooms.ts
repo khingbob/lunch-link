@@ -1,14 +1,23 @@
 import type * as React from "react";
 import { attending, type Demo } from "./bookings";
-import type { Lobby } from "./lunch";
+import { dateKey, type Lobby } from "./lunch";
 import type { RoomRequest, RoomReply } from "./room";
 import { isLocalInvite } from "./qr";
+
+export function canRelease(lunch: Lobby) {
+  return lunch.waitlist && !lunch.waitlist.offered &&
+    lunch.members.some(m => m.id !== lunch.host.id && !m.id.startsWith("guest-"));
+}
 
 export const arrivals = ["On my way", "I’m here", "5 min late"];
 export const shared = (lunch: Lobby) => lunch.inviteCode.startsWith("LL-R-");
 
 export function mergeRoom(state: Demo, reply: RoomReply): Demo {
-  const { lunch } = reply;
+  const lunch = {
+    ...reply.lunch,
+    waitlist: reply.position ? { position: reply.position, offered: !!reply.offered } : undefined,
+    reserved: reply.reserved || undefined,
+  };
   const local = state.lobbies.find(l => l.id === lunch.id);
   if (reply.cancelled) return {
     ...state, lobbies: state.lobbies.filter(l => l.id !== lunch.id),
@@ -35,14 +44,16 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
     const [replies, setReplies] = useState<Record<string, RoomReply>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const pending = useRef(new Set<string>());
+    const revisions = useRef(new Map<string, number>());
     const activeCode = active && shared(active) ? active.inviteCode : "";
     const reply = replies[activeCode];
 
     async function run(action: Action, quiet = false) {
       const key = action.code ?? action.lunch?.id ?? "";
-      if (quiet && pending.current.has(key)) return;
+      if (pending.current.has(key)) return;
+      const revision = (revisions.current.get(key) ?? 0) + 1;
+      revisions.current.set(key, revision);
       if (!quiet) {
-        if (pending.current.has(key)) return;
         pending.current.add(key);
       }
       const controller = new AbortController();
@@ -53,7 +64,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
           body: JSON.stringify({ ...action, client: device }), signal: controller.signal,
         });
         const data: RoomReply & { error?: string } = await response.json();
-        if (quiet && pending.current.has(key)) return;
+        if (quiet && revisions.current.get(key) !== revision) return;
         if (data.error) throw new Error(data.error);
         if (!response.ok || !data.lunch) throw new Error("Demo server unavailable.");
         const code = data.lunch.inviteCode;
@@ -85,17 +96,20 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
     }
 
+    const waiting = state.lobbies.filter(l => l.waitlist && l.date >= dateKey());
+    const offered = waiting.find(l => l.waitlist?.offered);
+    const watched = [...new Set([activeCode, ...waiting.map(l => l.inviteCode)])].filter(Boolean).join(",");
     useEffect(() => {
-      if (!activeCode) return;
+      if (!watched || !state.user) return;
       let stopped = false;
       let timer: ReturnType<typeof setTimeout>;
       async function refresh() {
-        await run({ op: "get", code: activeCode }, true);
+        await Promise.all(watched.split(",").map(code => run({ op: "get", code }, true)));
         if (!stopped) timer = setTimeout(refresh, 2000);
       }
       void refresh();
       return () => { stopped = true; clearTimeout(timer); };
-    }, [activeCode]);
+    }, [watched, state.user?.id]);
 
     const origin = reply?.origin && isLocalInvite(base) ? reply.origin : base;
     const url = activeCode && reply ? origin + "/?invite=" + activeCode : "";
@@ -111,7 +125,15 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       // Existing local booking rules validate the entire selection before requesting shared seats.
       for (const lunch of next.lobbies.filter(shared)) {
         const previous = state.lobbies.find(l => l.id === lunch.id);
-        if (!previous || attending(previous) || !attending(lunch)) continue;
+        if (!previous || !attending(lunch)) continue;
+        if (attending(previous)) {
+          const friend = lunch.members.find(m => !previous.members.some(p => p.id === m.id));
+          if (!friend) continue;
+          const result = await run({ op: "acceptFriend", code: lunch.inviteCode, friend });
+          if (!result) return false;
+          next = mergeRoom(next, result);
+          continue;
+        }
         const friend = lunch.members.find(m => m.id !== "you" && !previous.members.some(p => p.id === m.id));
         const result = await run({ op: "join", code: lunch.inviteCode, friend });
         if (!result) return false;
@@ -127,6 +149,6 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
       return true;
     }
-    return { run, act, reply, url, connect, book, depart, error: errors[activeCode] };
+    return { offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
   };
 }

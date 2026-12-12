@@ -67,6 +67,12 @@ function LunchLink() {
   const hours = activeBreak(state, day);
   const selected = lobbies.find(l => l.id === selectedId);
   const rooms = useRooms(state, setState, selected, message => Alert.alert("LunchLink", message));
+  useEffect(() => {
+    const offer = rooms.offered;
+    if (offer && !selected) Alert.alert("Seat offered", offer.title, [
+      { text: "Later" }, { text: "View", onPress: () => open(offer) },
+    ]);
+  }, [rooms.offered?.id]);
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && (!hours || fitsWindow(l, hours)));
@@ -134,7 +140,8 @@ function LunchLink() {
         <Text style={s.kicker}>{friendlyDate(lunch.date)} · {lunch.time} {lunch.series && " · " + lunch.series.frequency}</Text>
         <Text style={s.h2}>{lunch.title}</Text>
         {lunch.newcomers && !attending(lunch) && <Text style={s.note}>First-timer friendly</Text>}
-        <Text style={s.note}>{attending(lunch)
+        <Text style={s.note}>{lunch.waitlist ? lunch.waitlist.offered ? "Seat offered" : "Waitlist · #" + lunch.waitlist.position :
+          lunch.reserved ? "Seats held for waitlist" : attending(lunch)
           ? `${lunch.location} · Meet by the ${lunchMeeting(lunch).name.toLowerCase()} · ${mensaInfo(lunch.location).floor}`
           : `${lunch.languages.join(", ")} · ${lunch.capacity - lunch.members.length}${lunch.capacity - lunch.members.length === 1 ? " seat left" : " seats left"}`}</Text>
       </Pressable>
@@ -313,7 +320,7 @@ function LunchLink() {
             {list(results)}
           </>
         )}
-        {tab === "My lunches" && <><Text style={s.title}>My lunches</Text>{list(mine)}</>}
+        {tab === "My lunches" && <><Text style={s.title}>My lunches</Text>{list([...rooms.waiting, ...mine])}</>}
         {tab === "Profile" && (
           <>
             <Text style={s.title}>{DEMO_USER.name}</Text>
@@ -338,7 +345,7 @@ function LunchLink() {
                 </View>
               );
             })}
-            <Text style={s.note}>Demo account · Changes stay on this device.</Text>
+            <Text style={s.note}>Demo account · Shared lunches use the demo server.</Text>
           </>
         )}
       </ScrollView>

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import type { Connect } from "vite";
 import {
-  createLobby, DEMO_USER, joinLobby, leaveLobby, type Lobby, type Member,
+  createLobby, DEMO_USER, joinLobby, leaveLobby, updateLobby, type Lobby, type Member, type NewLobby,
 } from "../packages/lunch-core/src/lunch";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
 import type { RoomRequest, RoomReply } from "../packages/lunch-core/src/room";
@@ -15,6 +15,7 @@ type Room = {
   statuses: Map<string, string>;
   messages: RoomReply["messages"];
   endsAt: number;
+  queue: string[];
 };
 
 function member(value: Member): Member {
@@ -29,26 +30,38 @@ function addGuest(room: Room, client: string) {
   return guest;
 }
 
+// Whitelist the details that hosts can share or edit for a single occurrence.
+function details(input: Lobby): NewLobby {
+  const { title, description, category, languages, tags, mood, newcomers, capacity, date, time,
+    location, tableNumber, meetingSpot, visibility } = input;
+  return { title, description, category, languages, tags, mood, newcomers,
+    capacity, date, time, location, tableNumber, meetingSpot, visibility };
+}
+
 function openRoom(input: Lobby, code: string, client: string): Room {
   if (!input || typeof input.id !== "string" || !input.id || !Array.isArray(input.members) ||
       input.members.length > input.capacity) throw new Error("Invalid lunch.");
   const members = input.members.map(member);
   const host = members.find(m => m.id === input.host?.id);
   if (!host || new Set(members.map(m => m.id)).size !== members.length) throw new Error("Invalid lunch roster.");
-  // Only share the selected date and the fields needed by its participants.
-  const { title, description, category, languages, tags, mood, newcomers, capacity, date, time,
-    location, tableNumber, meetingSpot, visibility } = input;
-  const lunch = createLobby({ title, description, category, languages, tags, mood, newcomers,
-    capacity, date, time, location, tableNumber, meetingSpot, visibility }, host);
+  const lunch = createLobby(details(input), host);
   const room: Room = {
     lunch, guests: new Map(), cancelled: false, statuses: new Map(),
-    messages: [], endsAt: lunchEnd(lunch),
+    messages: [], endsAt: lunchEnd(lunch), queue: [],
   };
   lunch.id = input.id;
   lunch.inviteCode = code;
   lunch.members = members.map(m => m.id === DEMO_USER.id ? addGuest(room, client) : m);
   lunch.host = lunch.members[members.indexOf(host)];
   return room;
+}
+
+function seats(room: Room, client: string) {
+  const free = room.lunch.capacity - room.lunch.members.length;
+  const position = room.queue.indexOf(client) + 1;
+  const offered = position > 0 && position <= free;
+  const available = Math.max(0, free - room.queue.length) + Number(offered);
+  return { position: position || undefined, offered, reserved: free > 0 && !available, available };
 }
 
 // One in-memory store per demo server. Device identifiers never appear in the public roster.
@@ -68,7 +81,7 @@ export function createRooms(now = Date.now) {
     if (!room) throw new Error("Invite unavailable. Ask for a new code.");
     const { lunch } = room;
     const at = now();
-    const chatEnded = at >= room.endsAt || room.cancelled;
+    let chatEnded = at >= room.endsAt || room.cancelled;
     if (chatEnded) room.messages.length = 0;
     let guest = room.guests.get(client);
     const joined = lunch.members.some(m => m.id === guest?.id);
@@ -78,15 +91,50 @@ export function createRooms(now = Date.now) {
       case "open":
       case "get":
         break;
+      case "edit": {
+        if (!guest || !input.lunch || input.lunch.id !== lunch.id) throw new Error("Only the host can edit this lunch.");
+        const updated = updateLobby(lunch, details(input.lunch), guest);
+        if (updated.capacity < Math.min(lunch.capacity, lunch.members.length + room.queue.length)) {
+          throw new Error("Keep enough seats for outstanding offers.");
+        }
+        room.lunch = updated;
+        room.endsAt = lunchEnd(updated);
+        chatEnded = at >= room.endsAt;
+        if (chatEnded) room.messages.length = 0;
+        break;
+      }
+      case "acceptFriend":
       case "join": {
-        if (joined) break;
+        if (op === "join" && joined) break;
+        if (op === "acceptFriend" && (!joined || !input.friend)) throw new Error("Join before inviting a friend.");
         const friend = input.friend && member(input.friend);
         if (friend && (friend.id === DEMO_USER.id || friend.id.startsWith("guest-") ||
             lunch.members.some(m => m.id === friend.id))) throw new Error("Choose another friend.");
-        if (lunch.members.length + (friend ? 2 : 1) > lunch.capacity) throw new Error("This table is full.");
+        const needed = !joined && friend ? 2 : 1;
+        if (lunch.members.length + needed > lunch.capacity) throw new Error("This table is full.");
+        if (seats(room, client).available < needed) throw new Error("Seats are reserved for the waitlist.");
         guest ??= addGuest(room, client);
         const next = joinLobby(lunch, guest, code);
         room.lunch = friend ? joinLobby(next, friend, code) : next;
+        room.queue = room.queue.filter(id => id !== client);
+        break;
+      }
+      case "wait":
+        if (joined) throw new Error("You already joined this lunch.");
+        if (!room.queue.includes(client)) {
+          if (seats(room, client).available) throw new Error("There is an open seat. Join directly.");
+          room.queue.push(client);
+        }
+        break;
+      case "withdraw":
+        room.queue = room.queue.filter(id => id !== client);
+        break;
+      case "release": {
+        const sample = lunch.members.find(m => m.id !== lunch.host.id && !m.id.startsWith("guest-"));
+        if (!room.queue.includes(client) || seats(room, client).offered || !sample) {
+          throw new Error("No demo cancellation available.");
+        }
+        room.lunch = leaveLobby(lunch, sample.id);
         break;
       }
       case "leave":
@@ -115,6 +163,7 @@ export function createRooms(now = Date.now) {
         if (lunch.host.id !== guest?.id) throw new Error("Only the host can cancel lunch.");
         room.cancelled = true;
         room.statuses.clear();
+        room.queue.length = 0;
         room.messages.length = 0;
         break;
       default:
@@ -125,7 +174,9 @@ export function createRooms(now = Date.now) {
     const attending = !room.cancelled && room.lunch.members.some(m => m.id === guest?.id);
     const statuses = attending ? Object.fromEntries([...room.statuses].map(([id, status]) =>
       [id === guest?.id ? DEMO_USER.id : id, status])) : {};
+    const { position, offered, reserved } = seats(room, client);
     return {
+      position, offered, reserved,
       lunch: { ...room.lunch, host: local(room.lunch.host), members: room.lunch.members.map(local) },
       cancelled: room.cancelled, statuses, chatEnded: chatEnded || room.cancelled,
       messages: attending ? room.messages.map(m => m.name === guest?.name ? { ...m, name: "You" } : m) : [],

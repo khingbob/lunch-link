@@ -1,7 +1,7 @@
 import type { Lobby, Member } from "./lunch";
 
 export type RoomRequest = {
-  op: "open" | "get" | "join" | "leave" | "cancel" | "arrival" | "send" | "wait" | "withdraw" | "release";
+  op: "open" | "get" | "join" | "leave" | "cancel" | "arrival" | "send" | "wait" | "withdraw" | "release" | "acceptFriend" | "edit";
   client: string;
   code?: string;
   lunch?: Lobby;

@@ -181,6 +181,8 @@ export type Preferences = {
 export type TimeWindow = { start: string; end: string; date?: string };
 export type Member = { id: string; name: string; avatar: number };
 export type Lobby = {
+  waitlist?: { position: number; offered: boolean };
+  reserved?: boolean;
   id: string;
   series?: { id: string; frequency: "daily" | "weekly" | "fortnightly" };
   title: string;
@@ -752,7 +754,7 @@ export function recommendLunches(
       lobby.visibility === "public" &&
       lobby.date >= today &&
       (!todayWindow || fitsWindow(lobby, todayWindow)) &&
-      lobby.members.length < lobby.capacity &&
+      lobby.members.length < lobby.capacity && !lobby.reserved && !lobby.waitlist &&
       !lobby.members.some((member) => member.id === userId) &&
       !hasOverlap(lobbies, lobby, [userId]),
     )

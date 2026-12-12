@@ -45,3 +45,13 @@ it("preserves the local series, keeps transient chat out of storage and drops ca
   expect(mergeRoom(next,reply)).toBe(next);
   expect(mergeRoom(next,{ ...reply, cancelled: true }).lobbies.some(l => l.id === lunch.id)).toBe(false);
 });
+
+it("restores pending queues and holds seats out of normal recommendations until accepted", () => {
+  const demo = restoreDemo(null);
+  const lunch = { ...demo.lobbies[0], inviteCode: "LL-R-123" };
+  const reply = { lunch, messages: [], statuses: {}, position: 1, offered: true };
+  const pending = restoreDemo(JSON.stringify(mergeRoom(demo,reply)));
+  expect(pending.lobbies.find(l => l.id === lunch.id)?.waitlist).toEqual({ position:1, offered:true });
+  const joined = mergeRoom(pending, { lunch:{...lunch,members:[...lunch.members,DEMO_USER]}, messages:[],statuses:{} });
+  expect(joined.lobbies.find(l => l.id === lunch.id)?.waitlist).toBeUndefined();
+});

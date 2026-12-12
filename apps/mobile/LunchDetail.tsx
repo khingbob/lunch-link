@@ -7,7 +7,7 @@ import {
 } from "@lunchlink/core";
 import { Chat } from "./Chat";
 import { InviteQR } from "./InviteQR";
-import { arrivals, type Rooms } from "../../packages/lunch-core/src/useRooms";
+import { arrivals, canRelease, type Rooms } from "../../packages/lunch-core/src/useRooms";
 import { BringFriend } from "./BringFriend";
 import { TableMap } from "./TableMap";
 import { Action, attempt, People, s } from "./ui";
@@ -102,7 +102,22 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
           ))}
         </View>
       )}
-      {!joined ? blocked ? <Text style={s.text}>{blocked}</Text> : (
+      {!joined && lunch.waitlist ? (
+        <View style={s.stack}>
+          <Text style={s.text}>{lunch.waitlist.offered ? "A seat is yours if you want it." :
+            "You’re #" + lunch.waitlist.position + " on the waitlist."}</Text>
+          {lunch.waitlist.offered && (blocked ? <Text style={s.note}>{blocked}</Text> :
+            <Action label="Accept seat" kind="primary" press={() => join(false)}/>)}
+          <Action label={lunch.waitlist.offered ? "Decline seat" : "Leave waitlist"} kind="outline"
+            press={() => rooms.act(lunch, { op: "withdraw" })}/>
+          {canRelease(lunch) && <Action label="Simulate a cancellation" press={() => rooms.act(lunch, { op: "release" })}/>}
+        </View>
+      ) : !joined && (lunch.reserved || lunch.members.length >= lunch.capacity) && !hasOverlap(state.lobbies, lunch, [DEMO_USER.id]) ? (
+        <View style={s.stack}>
+          <Text style={s.note}>Full for now. We’ll offer seats in order under My lunches.</Text>
+          <Action label="Join waitlist" kind="primary" press={() => rooms.act(lunch, { op: "wait" })}/>
+        </View>
+      ) : !joined ? blocked ? <Text style={s.text}>{blocked}</Text> : (
         <>
           {lunch.capacity - lunch.members.length >= 2 &&
             <BringFriend state={state} lunch={lunch} code={code} onJoined={next => void rooms.book(next)}/>}
@@ -128,7 +143,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
                     <Text style={s.text}>{friend.name}</Text>
                     {invite?.status === "pending" ? [true, false].map(accept => (
                       <Action key={String(accept)} label={accept ? "Accept" : "Decline"} press={() => attempt(() => {
-                        update({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept) });
+                        void rooms.book({ ...state, ...respondInvite(state.lobbies, state.invitations, invite, friend, accept) });
                       })}/>
                     )) : invite || reason ? <Text style={s.note}>{invite?.status ?? reason}</Text> :
                       <Action label="Invite" press={() => attempt(() => update({

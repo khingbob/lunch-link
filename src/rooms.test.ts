@@ -104,3 +104,73 @@ it.each([["2099-12-18", "11:45"], ["2099-07-18", "10:45"]])(
     expect(request({ op: "get", client: host, code }).messages).toEqual([]);
   },
 );
+
+it("offers real cancellations FIFO and holds the offered seat until accepted or declined", () => {
+  const { request, code } = room({ ...lunch, capacity: 2 });
+  const a = "first-in-line";
+  const b = "second-in-line";
+  const get = (client: string) => request({ op: "get", client, code });
+  const wait = (client: string) => request({ op: "wait", client, code });
+  expect(() => wait(a)).toThrow(/open/i);
+  request({ op: "join", client: other, code });
+  expect(() => wait(other)).toThrow(/joined/i);
+  expect(wait(a).position).toBe(1);
+  expect(wait(a).position).toBe(1);
+  expect(wait(b)).toMatchObject({ position: 2, offered: false });
+  expect(get(host).position).toBeUndefined();
+  expect(() => request({ op: "release", client: a, code })).toThrow(/demo/i);
+  request({ op: "leave", client: other, code });
+  expect(get(a)).toMatchObject({ position: 1, offered: true });
+  expect(get(b)).toMatchObject({ position: 2, offered: false, reserved: true });
+  expect(() => request({ op: "join", client: b, code })).toThrow(/reserved/i);
+  expect(() => request({ op: "join", client: "new", code })).toThrow(/reserved/i);
+  expect(request({ op: "withdraw", client: a, code }).position).toBeUndefined();
+  expect(get(b)).toMatchObject({ position: 1, offered: true });
+  const reply = request({ op: "join", client: b, code });
+  expect(reply.lunch.members.at(-1)).toEqual(DEMO_USER);
+  expect(reply.position).toBeUndefined();
+});
+
+it("simulates a seat opening and preserves other offers when two seats open", () => {
+  const seed = initialState().lobbies[5];
+  const { request, code } = room(seed);
+  const a = "waiter1", b = "waiter2";
+  request({ op: "wait", client: a, code });
+  request({ op: "wait", client: b, code });
+  expect(request({ op: "release", client: a, code }).offered).toBe(true);
+  expect(request({ op: "release", client: b, code }).offered).toBe(true);
+  expect(() => request({ op: "join", client: a, code, friend: { ...friend, id: "amy" } })).toThrow(/reserved/i);
+  request({ op: "join", client: a, code });
+  const joined = request({ op: "join", client: b, code });
+  expect(joined.lunch.members).toHaveLength(seed.capacity);
+  expect(joined.lunch.host).toEqual(seed.host);
+});
+
+it("accepts a fictional friend's response only for attendees and respects held seats", () => {
+  const { request, code } = room({ ...lunch, capacity: 2 });
+  const accept = (client: string) => request({ op: "acceptFriend", client, code, friend });
+  expect(() => accept(other)).toThrow(/join/i);
+  request({ op: "join", client: other, code });
+  expect(() => accept(host)).toThrow(/full/i);
+  request({ op: "wait", client: "first", code });
+  request({ op: "leave", client: other, code });
+  expect(() => accept(host)).toThrow(/reserved/i);
+  request({ op: "withdraw", client: "first", code });
+  expect(accept(host).lunch.members).toEqual([DEMO_USER, friend]);
+});
+
+it("applies host edits while preserving canonical membership, code and offers", () => {
+  const { request, code } = room({ ...lunch, capacity: 2 });
+  request({ op: "join", client: other, code });
+  request({ op: "wait", client: "first", code });
+  const edit = (client: string, capacity: number) => request({
+    op: "edit", client, code, lunch: { ...lunch, title: "Meet for pizza", capacity, members: [] },
+  });
+  expect(() => edit(other, 3)).toThrow(/host/i);
+  expect(edit(host, 3).lunch).toMatchObject({ title: "Meet for pizza", inviteCode: code, host: DEMO_USER });
+  expect(request({ op: "get", client: "first", code }).offered).toBe(true);
+  expect(() => edit(host, 2)).toThrow(/offer/i);
+  const remote = request({ op: "get", client: other, code });
+  expect(remote.lunch.members.at(-1)).toEqual(DEMO_USER);
+  expect(remote.lunch.capacity).toBe(3);
+});
