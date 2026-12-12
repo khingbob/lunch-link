@@ -1,4 +1,5 @@
 import { Autopilot, pilotSummary } from "./Autopilot";
+import { useReminderWatch, Reminders } from "./Reminders";
 import { Recap } from "./Recap";
 import { Roulette } from "./Roulette";
 import Constants from "expo-constants";
@@ -76,6 +77,7 @@ function LunchLink() {
       { text: "Later" }, { text: "View", onPress: () => open(offer) },
     ]);
   }, [rooms.offered?.id]);
+  useReminderWatch({ state, onOpen: open });
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && fitsHours(l, hours));
@@ -360,6 +362,7 @@ function LunchLink() {
             <Action kind="outline" label="Edit Mensa & preferences" press={() => setForm("preferences")}/>
             <Action kind="outline" label={again ? "Hide private choices" : "Lunch again?"} press={() => setAgain(!again)}/>
             {again && <LunchAgain rooms={rooms} state={state} onChange={setState}/>}
+            <Reminders state={state} onChange={setState}/>
             <Recap state={state}/>
             <Text style={s.h2}>Past lunch mates</Text>
             {mates.map(mate => {

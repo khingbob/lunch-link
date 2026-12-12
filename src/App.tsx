@@ -1,4 +1,6 @@
 import { Autopilot, pilotSummary } from "./Autopilot";
+import { ReminderWatch, Reminders } from "./Reminders";
+import { alarmMinutes } from "../packages/lunch-core/src/reminders";
 import { Recap } from "./Recap";
 import { Chat } from "./Chat";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
@@ -864,7 +866,7 @@ export default function App() {
     }
   }
   function exportCalendar(lunches: Lobby[]) {
-    const text = calendarFile(lunches);
+    const text = calendarFile(lunches, alarmMinutes(state));
     const url = URL.createObjectURL(
       new Blob([text], { type: "text/calendar;charset=utf-8" }),
     );
@@ -1916,6 +1918,7 @@ export default function App() {
             )}
             {modal === "notifications" && (
               <div className="notifications-content">
+                <Reminders state={state} onChange={setState}/>
                 <span className="notification-label">CAMPUS NOTES</span>
                 <div className="notification-item">
                   <span className="notification-icon">
@@ -2074,6 +2077,7 @@ export default function App() {
                     Tables hosted
                   </span>
                 </div>
+                <Reminders state={state} onChange={setState}/>
                 <Recap state={state}/>
                 <p className="muted-note">
                   This profile is a demo. Enrollment is not verified. Shared lunches sync through the demo server. Preferences and feedback stay on this device.
@@ -2175,6 +2179,7 @@ export default function App() {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
+      {state.user && <ReminderWatch state={state} onOpen={openDetails}/>}
       <Toaster
         position="bottom-right"
         richColors
