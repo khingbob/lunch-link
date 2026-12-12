@@ -169,7 +169,10 @@ export const LANGUAGES = [
   "Vietnamese",
 ] as const;
 export type Language = string;
+export const MOODS = ["Relaxed chat", "Meet new people", "Networking", "Quiet lunch"] as const;
+export type Mood = typeof MOODS[number];
 export type Preferences = {
+  mood?: Mood;
   languages: Language[];
   topics: Category[];
   interests?: string[];
@@ -183,6 +186,7 @@ export type Lobby = {
   title: string;
   description: string;
   category: Category;
+  mood?: Mood;
   newcomers?: boolean;
   tags?: string[];
   languages: Language[];
@@ -202,6 +206,7 @@ export type NewLobby = Pick<
   | "title"
   | "description"
   | "category"
+  | "mood"
   | "newcomers"
   | "tags"
   | "languages"
@@ -454,6 +459,7 @@ export function initialState(): AppState {
         id: `lunch-${index + 1}`,
         meetingSpot: index === 1 ? "Courtyard" : index === 4 ? "Windows" : "Main stairs",
         tableNumber: SAMPLE_TABLES[index],
+        mood: (["Meet new people", "Networking", "Relaxed chat", "Quiet lunch", "Relaxed chat", "Meet new people", "Relaxed chat"] as const)[index],
         newcomers: index === 0 || index === 2,
         title, description, category, tags, languages, time, capacity,
         date: dateKey(),
@@ -543,6 +549,7 @@ export function initialState(): AppState {
     const members = Array.from({ length: count }, (_, pos) => people[(index + pos) % people.length]);
     lobbies.push({
       id,
+      mood: MOODS[index % MOODS.length],
       newcomers: index % 3 === 0,
       location,
       meetingSpot,
@@ -752,12 +759,14 @@ export function recommendLunches(
       lobby,
       sharedLanguages: lobby.languages.filter((language) => preferredLanguages.has(language.toLowerCase())),
       sharedInterests: selectedInterests.filter((interest) => interestMatchesLobby(interest, lobby)),
+      moodMatch: !!preferences.mood && preferences.mood === lobby.mood,
       topicMatch: relatedCategories.has(lobby.category),
       pastLunchMates: lobby.members.filter((member) => pastMateIds.has(member.id)),
       friendsAtTable: lobby.members.filter((member) => friendIds.has(member.id)),
     }))
     .filter((match) => !preferredLanguages.size || match.sharedLanguages.length > 0)
     .sort((first, second) =>
+      Number(second.moodMatch) - Number(first.moodMatch) ||
       second.sharedInterests.length - first.sharedInterests.length ||
       Number(second.topicMatch) - Number(first.topicMatch) ||
       second.friendsAtTable.length - first.friendsAtTable.length ||

@@ -4,7 +4,7 @@ import {
   StyleSheet, Text, TextInput, View,
 } from "react-native";
 import {
-  CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, LANGUAGES, LUNCH_TIMES,
+  MOODS, CATEGORIES, dateKey, DEMO_USER, friendlyDate, hasOverlap, LANGUAGES, LUNCH_TIMES,
   lunchMeeting, meetingSpotsFor, mensaInfo, occupiedTables, TABLE_NUMBERS, tableZone, timeEnd,
   type Lobby, type Mensa, type NewLobby,
 } from "@lunchlink/core";
@@ -46,7 +46,7 @@ export function HostLunch({ date, start, language, location, lobbies, onCancel, 
   const venue = mensaInfo(location);
   const spots = meetingSpotsFor(venue.name);
   const [draft, setDraft] = useState<NewLobby>({
-    title: "", description: "", category: CATEGORIES[0], tags: [], languages: [language || "English"],
+    mood: MOODS[0], title: "", description: "", category: CATEGORIES[0], tags: [], languages: [language || "English"],
     date, time: LUNCH_TIMES.includes(start) ? start : "12:00", capacity: 6, visibility: "public",
     location: venue.name, meetingSpot: spots[0].name,
   });
@@ -126,6 +126,7 @@ export function HostLunch({ date, start, language, location, lobbies, onCancel, 
           placeholderTextColor="#68796f" value={draft.description} multiline maxLength={500}
           onChangeText={description => change({ description })} style={[s.input, s.description]} />
 
+        {picker("Social mood", draft.mood ?? MOODS[0], MOODS, mood => change({ mood }))}
         {picker("Topic", draft.category, CATEGORIES, category => change({ category }))}
         <View style={s.field}>
           <Pressable

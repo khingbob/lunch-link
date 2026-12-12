@@ -53,7 +53,7 @@ export function LunchDetail({ lunch, state, update, back, join, signing, toggleS
     <ScrollView key={joined ? "joined" : "preview"} contentContainerStyle={s.body}>
       <View style={s.row}>
         <Action label="‹ Back" press={back}/>
-        <Text style={s.kicker}>{host ? "You’re hosting" : joined ? "You’re going" : lunch.category}</Text>
+        <Text style={s.kicker}>{host ? "You’re hosting" : joined ? "You’re going" : [lunch.category, lunch.mood].filter(Boolean).join(" · ")}</Text>
       </View>
       <Text accessibilityRole="header" style={s.title}>{lunch.title}</Text>
       <Text style={s.text}>{time} · {lunch.location}</Text>

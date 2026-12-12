@@ -26,6 +26,7 @@ export function lunchRound(matches: Match[], date: string, window: TimeWindow | 
 
 export function matchReason(match: Match) {
   const reasons = [];
+  if (match.moodMatch) reasons.push(`${match.lobby.mood} fits your mood`);
   if (match.sharedInterests.length) reasons.push(`Matches ${match.sharedInterests.slice(0, 2).join(" & ")}`);
   else if (match.topicMatch) reasons.push(`Related topic · ${match.lobby.category}`);
   const friend = match.friendsAtTable[0];

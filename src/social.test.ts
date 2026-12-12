@@ -10,3 +10,12 @@ it("keeps the host's first-timer choice through creation, reload and edit", () =
   expect(restored.newcomers).toBe(true);
   expect(updateLobby(restored, { ...input, newcomers: false }, DEMO_USER).newcomers).toBe(false);
 });
+
+import { recommendLunches, matchReason } from "./model";
+it("prioritizes the requested mood while retaining schedule and language constraints", () => {
+  const state = restoreDemo(null);
+  const picks = recommendLunches(state.lobbies, { languages: ["English"], topics: [], mood: "Networking" }, DEMO_USER.id);
+  expect(picks[0].lobby.mood).toBe("Networking");
+  expect(matchReason(picks[0])).toContain("Networking");
+  expect(picks.every(m => m.sharedLanguages.includes("English"))).toBe(true);
+});

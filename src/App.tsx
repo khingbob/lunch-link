@@ -49,7 +49,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsWindow, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
@@ -81,6 +81,7 @@ type Modal =
   | "profile"
   | "hours"
   | "friends"
+  | "explore"
   | "mensa"
   | "cancel"
   | "leave"
@@ -344,6 +345,7 @@ function LunchForm({
         description: String(data.get("description")),
         category: data.get("category") as Category,
         tags,
+        mood: data.get("mood") as Mood,
         newcomers: data.has("newcomers"),
         languages,
         date: String(data.get("date")),
@@ -440,6 +442,11 @@ function LunchForm({
           {spots.map(spot => <option key={spot.name}>{spot.name}</option>)}
         </select>
         <small className="meeting-hint">{lunchMeeting({ meetingSpot, location: venue.name }).directions}</small>
+      </label>
+      <label>Social mood
+        <select name="mood" defaultValue={lunch?.mood ?? MOODS[0]}>
+          {MOODS.map(mood => <option key={mood}>{mood}</option>)}
+        </select>
       </label>
       <label className="host-welcome"><input type="checkbox" name="newcomers" defaultChecked={lunch?.newcomers}/> Welcome first-timers</label>
       <div className="capacity-row">
@@ -546,6 +553,7 @@ export default function App() {
   const [choosingDate, setChoosingDate] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [weeklyFirst, setWeeklyFirst] = useState(false);
+  const [mood, setMood] = useState<Mood>();
   const [passed, setPassed] = useState<string[]>([]);
   const [expand, setExpand] = useState<"map" | "people">();
   const [returnToInvite, setReturnToInvite] = useState(false);
@@ -869,7 +877,7 @@ export default function App() {
 
   const matches = recommendLunches(
     state.lobbies,
-    state.preferences ?? { languages: [], topics: [] },
+    { ...(state.preferences ?? { languages: [], topics: [] }), mood },
     state.user?.id ?? DEMO_USER.id,
     { friends: state.friends },
   );
@@ -968,6 +976,7 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    explore: "Explore lunches",
     mensa: "Choose your Mensa",
     hours: "When are you free?",
     cancel: "Cancel this lunch?",
@@ -986,6 +995,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
+    explore: "Choose a mood to put matching groups first.",
     mensa: "Discovery and hosting focus on this campus Mensa. Your existing bookings stay in My lunches.",
     hours: "Drag the ends to fit your break. Lunch takes 45 minutes.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
@@ -1251,6 +1261,9 @@ export default function App() {
                     <ChevronDown size={14}/>
                   </button>
                 )}
+                {view === "discover" && <button aria-label="Explore lunches" onClick={() => setModal("explore")}>
+                  <Sparkles size={15}/>{mood ?? "Explore"}
+                </button>}
                 {view === "search" && (
                   <button className="back-picks" onClick={passed.length && !booking ? undoPass : () => navigate("discover")}>
                     {passed.length && !booking ? <><Undo2 size={15}/> Undo pass</> : <><Sparkles size={15}/> For you</>}
@@ -1439,7 +1452,7 @@ export default function App() {
                 {modal === "detail" && selected ? (
                   isPast ? "PAST LUNCH" : isJoined ? (
                     bookedDates.length > 1 ? `YOU’RE GOING · ${bookedDates.length} DATES` : "YOU’RE GOING"
-                  ) : selected.category
+                  ) : [selected.category, selected.mood].filter(Boolean).join(" · ")
                 ) : "LUNCHLINK CAMPUS CLUB"}
               </span>
               <Dialog.Title>{modal ? modalTitles[modal] : ""}</Dialog.Title>
@@ -1848,6 +1861,18 @@ export default function App() {
             {modal === "hours" && (
               <HoursEditor matches={matches} hours={state.weeklyHours} onSave={saveHours}
                 date={day} current={availability} onDay={setBreak} weeklyFirst={weeklyFirst} />
+            )}
+            {modal === "explore" && (
+              <div className="explore-options">
+                <div className="category-filters" role="group" aria-label="Social mood">
+                  {[undefined, ...MOODS].map(value => (
+                    <button className={value === mood ? "category-chip selected" : "category-chip"}
+                      key={value ?? "any"} aria-pressed={mood === value} onClick={() => {
+                        setMood(value); setPassed([]); setModal(null);
+                      }}>{value ?? "Any mood"}</button>
+                  ))}
+                </div>
+              </div>
             )}
             {modal === "mensa" && (
               <MensaSelector selected={activeMensa} onSelect={switchMensa} />

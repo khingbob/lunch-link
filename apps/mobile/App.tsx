@@ -3,7 +3,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsWindow, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   type Lobby, type TimeWindow, type WeeklyHours,
@@ -39,6 +39,8 @@ function LunchLink() {
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
+  const [mood, setMood] = useState<Mood>();
+  const [exploring, setExploring] = useState(false);
   const [passed, setPassed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [code, setCode] = useState("");
@@ -50,7 +52,7 @@ function LunchLink() {
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && (!hours || fitsWindow(l, hours)));
-  const matches = recommendLunches(lobbies, preferences ?? { languages: [], topics: [] }, DEMO_USER.id, { friends });
+  const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends });
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
   const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa), matches, passed);
@@ -61,6 +63,7 @@ function LunchLink() {
     else if (selected) setSelectedId("");
     else if (form) setForm(null);
     else if (editingTime) setEditingTime(false);
+    else if (exploring) setExploring(false);
     else if (tab !== "For you") switchTab("For you");
     else return false;
     return true;
@@ -71,6 +74,7 @@ function LunchLink() {
   });
 
   function switchTab(next: Tab) {
+    setExploring(false);
     setEditingTime(false);
     if (next === "For you" && !pick) setPassed([]);
     setTab(next);
@@ -194,6 +198,18 @@ function LunchLink() {
               ))}
             </View>
           </>
+        )}
+        {tab === "For you" && (
+          <View style={s.stack}>
+            <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
+            {exploring && <>
+              <Text style={s.note}>Choose a mood to put matching groups first.</Text>
+              <View style={s.row}>
+                {[undefined, ...MOODS].map(value => <Action key={value ?? "any"} label={value ?? "Any mood"}
+                  selected={mood === value} press={() => { setMood(value); setPassed([]); setExploring(false); }}/>)}
+              </View>
+            </>}
+          </View>
         )}
         {tab === "For you" && (feature ? (
           <>
