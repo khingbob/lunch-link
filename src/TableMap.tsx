@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
-  ArrowRight, CalendarDays, Check, ChevronDown, Clock3, ExternalLink,
-  MapPin, Plus, Trees, UtensilsCrossed,
+  ArrowRight, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, ExternalLink,
+  MapPin, Plus,
 } from "lucide-react";
 import {
   dateKey, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, occupiedTables,
@@ -30,36 +30,28 @@ function FloorPlan({ selected, occupied, groups, onSelect }: PlanProps) {
   }
   return (
     <div className="floor-plan" role="group" aria-label="Mensa Garching first floor">
-      <div className="floor-counter"><UtensilsCrossed size={14} /> Food counters</div>
-      <div className="zone-plan">
-        <div className="floor-court"><Trees size={18} />Courtyard</div>
-        <div className="floor-stairs">↑ Stairs</div>
-        {TABLE_ZONES.map(section => {
-          const active = section === zone;
-          const count = groups?.filter(lunch => tableZone(lunch.tableNumber) === section.name).length;
-          const content = (
-            <>
-              <i style={{ background: section.color }} />
-              <b>{section.name}</b>
-              <small>{section.first}–{section.last}{count ? ` · ${count} ${count === 1 ? "lunch" : "lunches"}` : ""}</small>
-            </>
-          );
-          const className = "zone-block" + (active ? " active" : "");
-          return onSelect ? (
-            <button type="button" className={className} key={section.name} aria-pressed={active}
-              onClick={() => {
-                const first = groups?.find(lunch => tableZone(lunch.tableNumber) === section.name)?.tableNumber;
-                if (groups) choose(first ?? TABLE_NUMBERS.find(n => n >= section.first && n <= section.last && !occupied?.has(n)) ?? section.first);
-                else setBrowsing(section.first);
-              }}>
-              {content}
-            </button>
-          ) : <span className={className} key={section.name}>{content}</span>;
-        })}
-      </div>
-      <div className="floor-windows">Far windows</div>
-      <div className="section-heading">
-        <strong>{zone.name} · {zone.cue} dividers</strong>
+      {onSelect && (
+        <div className="zone-plan" role="group" aria-label="Dining area">
+          {TABLE_ZONES.map(section => {
+            const lunches = groups?.filter(lunch => tableZone(lunch.tableNumber) === section.name);
+            const free = TABLE_NUMBERS.slice(section.first - 1, section.last).filter(n => !occupied?.has(n));
+            return (
+              <button type="button" className="zone-block" key={section.name} aria-pressed={section === zone}
+                onClick={() => {
+                  if (lunches) choose(lunches[0]?.tableNumber ?? free[0] ?? section.first);
+                  else setBrowsing(section.first);
+                }}>
+                {section.name}
+                <small>{lunches
+                  ? `${lunches.length} ${lunches.length === 1 ? "lunch" : "lunches"}`
+                  : `${free.length} free`}</small>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="map-bearing">
+        <span><ArrowUp size={15} /> Food counters</span>
         {onSelect && (
           <select aria-label="Jump to table" value="" onChange={event => choose(Number(event.target.value))}>
             <option value="" disabled>Jump to #</option>
@@ -71,8 +63,9 @@ function FloorPlan({ selected, occupied, groups, onSelect }: PlanProps) {
           </select>
         )}
       </div>
-      <div className="floor-hall" style={{ borderInlineColor: zone.color }}>
-        {TABLE_NUMBERS.slice(zone.first - 1, zone.last).map((number) => {
+      <div className="floor-hall" role="group" aria-label={`${zone.name}, ${zone.cue} dividers`}>
+        {TABLE_NUMBERS.slice(zone.first - 1, zone.last).map(number => {
+          const { row, seat } = tablePlace(number);
           const active = selected === number;
           const taken = occupied?.has(number);
           const booked = groups?.some((lobby) => lobby.tableNumber === number);
@@ -81,21 +74,22 @@ function FloorPlan({ selected, occupied, groups, onSelect }: PlanProps) {
           const className = [
             "floor-table", active && "chosen", booked && "has-lunch", taken && "in-use",
           ].filter(Boolean).join(" ");
-          if (!onSelect) {
-            return <span key={number} className={className} aria-hidden="true">{face}</span>;
-          }
           return (
-            <button
-              type="button"
-              key={number}
-              className={className}
-              disabled={taken}
-              aria-label={`Table ${number}, ${tableZone(number)}, ${status}`}
-              aria-pressed={active}
-              onClick={() => choose(number)}
-            >
-              {face}
-            </button>
+            <Fragment key={number}>
+              {seat === 1 && <span className="row-label">Row {row}</span>}
+              {onSelect ? (
+                <button
+                  type="button"
+                  className={className}
+                  disabled={taken}
+                  aria-label={`Table ${number}, ${zone.name}, ${status}, row ${row}`}
+                  aria-pressed={active}
+                  onClick={() => choose(number)}
+                >
+                  {face}
+                </button>
+              ) : <span className={className} aria-hidden="true">{face}</span>}
+            </Fragment>
           );
         })}
       </div>
@@ -135,7 +129,7 @@ export function TablePicker({ selected, occupied, onSelect }: {
       {conflict && <p className="form-error" role="alert">This table is in use. Change or remove it.</p>}
       {open && (
         <>
-          <p className="floor-note">Without a table, meet by the main stairs on the first floor. Table numbers are demo meeting points only.</p>
+          <p className="floor-note">Demo tables only. Picking one doesn’t reserve seats.</p>
           <FloorPlan selected={conflict ? undefined : selected} occupied={occupied} onSelect={number => {
             onSelect(number);
             setOpen(false);
@@ -148,9 +142,7 @@ export function TablePicker({ selected, occupied, onSelect }: {
 }
 
 export function TableLocator({ lunch, expanded }: { lunch: Lobby; expanded?: boolean }) {
-  if (lunch.tableNumber === undefined) {
-    return <p className="meeting-point"><MapPin size={16}/> Meet by the main stairs on the first floor.</p>;
-  }
+  if (lunch.tableNumber === undefined) return null;
   return (
     <details className="table-locator" open={expanded}>
       <summary>
@@ -163,7 +155,7 @@ export function TableLocator({ lunch, expanded }: { lunch: Lobby; expanded?: boo
       </summary>
       <FloorPlan selected={lunch.tableNumber} />
       <p>{tablePlace(lunch.tableNumber).directions}</p>
-      <p className="floor-note">Demo table numbers. If the table is occupied, meet by the main stairs with your table sign.</p>
+      <p className="floor-note">Demo table numbers. Seats aren’t reserved.</p>
       <a href={buildingUrl} target="_blank" rel="noreferrer">Directions to the Mensa <ExternalLink size={14} /></a>
     </details>
   );
