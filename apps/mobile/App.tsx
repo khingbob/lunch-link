@@ -273,8 +273,7 @@ function LunchLink() {
     </View>
     <Action kind="primary" label="Show matches" press={() => { setForm(null); setExploring(false); }}/>
   </ScrollView>;
-  if (form === "concierge") return <Concierge state={state} base={service} back={back}
-    onOpen={lunch => { setForm(null); setExploring(false); open(lunch); }}/>;
+  if (form === "concierge") return <Concierge state={state} base={service} back={back} onOpen={open}/>;
   if (form === "hungry") return <ScrollView contentContainerStyle={s.body}>
     <Action label="‹ Explore" press={back}/>
     <Text style={s.title}>I’m hungry</Text>
@@ -380,10 +379,12 @@ function LunchLink() {
               </View>
             </View>
             <Action label={"Today · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/>
-            <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
+            <View style={s.inline}>
+              <View style={s.flex}><Action kind="outline" label={exploring ? "Close options" : "Explore"} press={() => setExploring(!exploring)}/></View>
+              <View style={s.flex}><Action kind="outline" label="Concierge" press={() => { setExploring(false); setForm("concierge"); }}/></View>
+            </View>
             {exploring && <>
               <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
-              <Action kind="outline" label="Lunch concierge" press={() => setForm("concierge")}/>
               <Action kind="outline" label={"Autopilot" + (proposals ? " · " + proposals : "")} press={() => setForm("autopilot")}/>
               <Action kind="outline" label="Lunch Roulette" press={() => setForm("roulette")}/>
               <Action kind="outline" label="Surprise me" press={() => {

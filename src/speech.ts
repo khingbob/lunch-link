@@ -1,8 +1,11 @@
+type SpeechResult = ArrayLike<{ transcript: string }> & { isFinal?: boolean };
+
 export type Recognizer = {
+  interimResults?: boolean;
   lang: string;
   start: () => void;
   abort: () => void;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((event: { results: ArrayLike<SpeechResult> }) => void) | null;
   onend: (() => void) | null;
   onerror: (() => void) | null;
 };
@@ -13,7 +16,7 @@ export function speechProvider() {
   return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 }
 
-export function startSpeech(recognition: Recognizer, language: string, receive: (text: string) => void, failed: () => void) {
+export function startSpeech(recognition: Recognizer, language: string, receive: (text: string) => void, failed: () => void, preview?: (text: string) => void) {
   let active = true;
   const timeout = setTimeout(() => finish(), 25000);
   function finish(text?: string, cancelled = false) {
@@ -28,7 +31,14 @@ export function startSpeech(recognition: Recognizer, language: string, receive: 
     }
   }
   recognition.lang = language;
-  recognition.onresult = event => finish(event.results[0]?.[0]?.transcript.trim());
+  recognition.interimResults = !!preview;
+  recognition.onresult = event => {
+    if (!active) return;
+    const result = event.results[0];
+    const text = result?.[0]?.transcript.trim();
+    if (result?.isFinal === false) preview?.(text ?? "");
+    else finish(text);
+  };
   recognition.onend = recognition.onerror = () => finish();
   try { recognition.start(); } catch { finish(); }
   return () => finish(undefined, true);

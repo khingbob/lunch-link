@@ -89,7 +89,8 @@ import { LunchAgain } from "./LunchAgain";
 import { BringFriend } from "./BringFriend";
 import { Discover } from "./Discover";
 
-type View = "discover" | "lunches" | "search" | "campus";
+const conciergePath = "#/for-you/concierge";
+type View = "concierge" | "discover" | "lunches" | "search" | "campus";
 type Modal =
   | "create"
   | "edit"
@@ -105,7 +106,6 @@ type Modal =
   | "hours"
   | "friends"
   | "matching"
-  | "concierge"
   | "hungry"
   | "autopilot"
   | "roulette"
@@ -552,7 +552,7 @@ export default function App() {
       return restoreDemo(null);
     }
   });
-  const [view, setView] = useState<View>("discover");
+  const [view, setView] = useState<View>(() => location.hash === conciergePath ? "concierge" : "discover");
   const [initialTable, setInitialTable] = useState<TableChoice>();
   const [modal, setModal] = useState<Modal>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -651,7 +651,20 @@ export default function App() {
     return () => desktop.removeEventListener("change", closeMobileMenu);
   }, []);
 
+  useEffect(() => {
+    function followHistory() {
+      setView(location.hash === conciergePath ? "concierge" : "discover");
+      setModal(null);
+      setMobileMenu(false);
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", followHistory);
+    return () => window.removeEventListener("hashchange", followHistory);
+  }, []);
+
   function navigate(next: View) {
+    if (next === "concierge" && location.hash !== conciergePath) history.pushState(null, "", conciergePath);
+    if (next !== "concierge" && location.hash === conciergePath) history.replaceState(null, "", location.pathname + location.search);
     setChoosingDate(false);
     if (view !== next) setQuery("");
     if (next === "lunches") setLunchTab("all");
@@ -688,7 +701,7 @@ export default function App() {
     setQuery("");
     setCategory("All lunches");
     setState((current) => ({ ...current, user: DEMO_USER, preferences }));
-    navigate("discover");
+    navigate(!state.user && location.hash === conciergePath ? "concierge" : "discover");
   }
   function changeFriend(id: string) {
     if (!pastMates.some((member) => member.id === id)) return;
@@ -976,6 +989,7 @@ export default function App() {
   const alternative = availability && !Array.isArray(availability) && !featured ?
     nearestOpening(matches.map(({ lobby }) => lobby).filter(lobby => !passed.includes(lobby.id)), availability) : undefined;
   const titles = {
+    concierge: "Lunch concierge",
     discover: booking ? "Your lunch" : "Picked for you",
     search: "Search lunches",
     lunches: "My lunches",
@@ -1017,7 +1031,6 @@ export default function App() {
     streak: "Your streak",
     friends: "Your friends",
     matching: "Matching preferences",
-    concierge: "Lunch concierge",
     hungry: "I’m hungry",
     autopilot: "LunchLink Autopilot",
     roulette: "Lunch Roulette",
@@ -1042,7 +1055,6 @@ export default function App() {
     history: "Look back at your semester and the people you’ve met.",
     streak: "Meet someone new each week to build your streak.",
     matching: "Adjust your suggestions without changing your lunch hours.",
-    concierge: "Tell me when you’re free and what you’re in the mood for.",
     hungry: "Last-minute lunches at " + activeMensa + ".",
     autopilot: "Your weekly plan at " + activeMensa + ".",
     roulette: "Meet two people who are free at the same time.",
@@ -1139,6 +1151,10 @@ export default function App() {
         >
           <Compass size={19} />
           For you
+        </button>
+        <button className={view === "concierge" ? "nav-item concierge-link active" : "nav-item concierge-link"}
+          onClick={() => navigate("concierge")}>
+          <Mic size={17}/> Lunch concierge
         </button>
         <button className={view === "search" ? "nav-item active" : "nav-item"} onClick={browse}>
           <Search size={19} /> Search lunches
@@ -1273,7 +1289,7 @@ export default function App() {
             </div>
           </header>
           <main className={`main-content lunch-page view-${view}`}>
-            <div className="page-heading">
+            {view !== "concierge" && <div className="page-heading">
               <h1>{titles[view]}<span>.</span></h1>
               <div className="lunch-actions">
                 {view === "discover" && <button className="invite-action" aria-label="Enter invite code"
@@ -1284,7 +1300,7 @@ export default function App() {
                   <Plus size={17}/> Create<span> lunch</span>
                 </button>
               </div>
-            </div>
+            </div>}
             {(view === "discover" || view === "search") && (
               <div className={"discovery-tools" + (view === "discover" && !choosingDate ? " compact-tools" : "")}>
                 {view === "search" && (choosingDate ? (
@@ -1313,7 +1329,11 @@ export default function App() {
                   </button>
                 )}
                 {view === "discover" && <button aria-label="Explore lunches" onClick={() => setModal("explore")}>
-                  <Sparkles size={15}/><span>{mood ?? "Explore"}</span>
+                  <Compass size={16}/>Explore
+                </button>}
+                {view === "discover" && <button className="ask-concierge" aria-label="Lunch concierge"
+                  onClick={() => navigate("concierge")}>
+                  <Mic size={16}/> Concierge
                 </button>}
                 {view === "search" && (
                   <button className="back-picks" onClick={passed.length && !booking ? undoPass : () => navigate("discover")}>
@@ -1322,7 +1342,9 @@ export default function App() {
                 )}
               </div>
             )}
-            {view === "discover" ? (
+            {view === "concierge" ? (
+              <Concierge state={state} base={window.location.origin} onOpen={openDetails} back={() => navigate("discover")}/>
+            ) : view === "discover" ? (
               <Discover
                 booking={booking}
                 pick={round.pick}
@@ -1562,7 +1584,7 @@ export default function App() {
                     )}
                     {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
                     {isJoined && !isPast && (
-                      <Meetup key={selected.id} lunch={selected} onSign={() => showSign(selected)} />
+                      <Meetup key={"meetup-" + selected.id} lunch={selected} onSign={() => showSign(selected)} />
                     )}
                     {isJoined && !isPast && <LunchDNA lunch={selected} state={state}/>}
                     {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
@@ -1975,8 +1997,6 @@ export default function App() {
                   toast.success(changes ? "Timetable breaks saved." : "Timetable cleared. Manual hours restored.");
                 } }} />
             )}
-            {modal === "concierge" && <Concierge state={state} base={window.location.origin}
-              onOpen={openDetails} back={() => setModal("explore")}/>}
             {modal === "hungry" && (
               <div className="explore-options">
                 {hungry.lunch ? <>
@@ -2007,9 +2027,6 @@ export default function App() {
               <div className="explore-options">
                 <button className="button primary full-width" onClick={() => setModal("hungry")}>
                   I’m hungry{hungry.active ? " · " + hungry.remaining + " min left" : ""}
-                </button>
-                <button className="button secondary full-width" onClick={() => setModal("concierge")}>
-                  <Mic size={17}/> Lunch concierge
                 </button>
                 <button className="button secondary full-width" onClick={() => setModal("autopilot")}>
                   Autopilot{proposals && " · " + proposals}
@@ -2118,6 +2135,7 @@ export default function App() {
                   <Sparkles/> Lunch history <ChevronRight/>
                 </button>
                 <button className="account-exit" onClick={() => {
+                  navigate("discover");
                   setState(current => ({ ...current, user: null }));
                   setModal(null);
                   toast("You have signed out of the demo.");
