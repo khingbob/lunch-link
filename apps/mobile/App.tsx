@@ -1,3 +1,4 @@
+import { Concierge } from "./Concierge";
 import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { useReminderWatch, Reminders } from "./Reminders";
@@ -48,7 +49,7 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
@@ -181,6 +182,8 @@ function LunchLink() {
       />
     </>
   );
+  if (form === "concierge") return <Concierge state={state} base={service} back={back}
+    onOpen={lunch => { setForm(null); setExploring(false); open(lunch); }}/>;
   if (form === "hungry") return <ScrollView contentContainerStyle={s.body}>
     <Action label="‹ Explore" press={back}/>
     <Text style={s.title}>I’m hungry</Text>
@@ -274,6 +277,7 @@ function LunchLink() {
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
               <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
+              <Action kind="outline" label="Lunch concierge" press={() => setForm("concierge")}/>
               <Action kind="outline" label={"Autopilot" + (proposals ? " · " + proposals : "")} press={() => setForm("autopilot")}/>
               <Action kind="outline" label={"Blind matching · " + (state.blind ? "On" : "Off")} selected={!!state.blind} press={() => setState({ ...state, blind: !state.blind })}/>
               <Text style={s.note}>Hide names and photos until you join.</Text>

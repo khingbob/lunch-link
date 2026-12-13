@@ -1,4 +1,5 @@
 import { canOffer, makeUseHungry } from "../packages/lunch-core/src/hungry";
+import { Concierge } from "./Concierge";
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { ReminderWatch, Reminders } from "./Reminders";
 import { alarmMinutes } from "../packages/lunch-core/src/reminders";
@@ -50,6 +51,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Soup,
+  Mic,
   Sparkles,
   Star,
   Users,
@@ -95,6 +97,7 @@ type Modal =
   | "profile"
   | "hours"
   | "friends"
+  | "concierge"
   | "hungry"
   | "autopilot"
   | "roulette"
@@ -1026,6 +1029,7 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    concierge: "Lunch concierge",
     hungry: "I’m hungry",
     autopilot: "LunchLink Autopilot",
     roulette: "Lunch Roulette",
@@ -1048,6 +1052,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
+    concierge: "Tell me when you’re free and what you’re in the mood for.",
     hungry: "Last-minute lunches at " + activeMensa + ".",
     autopilot: "Your weekly plan at " + activeMensa + ".",
     roulette: "Meet two people who are free at the same time.",
@@ -1981,6 +1986,8 @@ export default function App() {
                   toast.success(changes ? "Timetable breaks saved." : "Timetable cleared. Manual hours restored.");
                 } }} />
             )}
+            {modal === "concierge" && <Concierge state={state} base={window.location.origin}
+              onOpen={openDetails} back={() => setModal("explore")}/>}
             {modal === "hungry" && (
               <div className="explore-options">
                 {hungry.lunch ? <>
@@ -2011,6 +2018,9 @@ export default function App() {
               <div className="explore-options">
                 <button className="button primary full-width" onClick={() => setModal("hungry")}>
                   I’m hungry{hungry.active ? " · " + hungry.remaining + " min left" : ""}
+                </button>
+                <button className="button secondary full-width" onClick={() => setModal("concierge")}>
+                  <Mic size={17}/> Lunch concierge
                 </button>
                 <button className="button secondary full-width" onClick={() => setModal("autopilot")}>
                   Autopilot{proposals && " · " + proposals}
