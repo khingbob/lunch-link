@@ -21,19 +21,36 @@
 }
 .lunch-dna dt { color: #536459; }
 .lunch-dna dd { margin: 0; font-weight: 600; }
-.lunch-dna .dna-game {
-  padding: 12px 14px 2px;
-  margin-bottom: 12px;
-  border-radius: 12px;
-  background: var(--mint);
-  color: var(--green-dark);
-}
-.lunch-dna small { display: block; font-size: 12px; }
-.lunch-dna p { margin: 6px 0; }
 .lunch-dna button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   min-height: 44px;
+  width: 100%;
+  color: var(--green);
   padding: 0;
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+}
+.lunch-dna button svg:last-child { margin-left: auto; }
+.lunch-dna button[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.lunch-dna .dna-game {
+  padding: 14px;
+  border-radius: 12px;
+  background: #fcf4df;
+  color: #724815;
+}
+.lunch-dna .dna-game small { font-size: 12px; }
+.lunch-dna .dna-game p {
+  margin: 6px 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lunch-dna .dna-game { animation: reveal-icebreaker 300ms var(--ease-out); }
+  @keyframes reveal-icebreaker {
+    from { opacity: 0; transform: translateY(6px); }
+  }
 }
