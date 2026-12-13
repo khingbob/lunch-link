@@ -1,5 +1,8 @@
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/manrope";
+
 :root {
-  font-family: "DM Sans", sans-serif;
+  font-family: "DM Sans Variable", sans-serif;
   color: #293d35;
   background: #f8f9f7;
   font-synthesis: none;
@@ -97,7 +100,7 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: "Manrope", sans-serif;
+  font-family: "Manrope Variable", sans-serif;
 }
 input,
 textarea,
@@ -187,7 +190,7 @@ button:disabled {
   gap: 10px;
   padding: 0 6px;
   align-self: flex-start;
-  font-family: "Manrope", sans-serif;
+  font-family: "Manrope Variable", sans-serif;
   font-size: 27px;
   font-weight: 800;
   line-height: 1;
@@ -653,7 +656,7 @@ button:disabled {
   color: #b29c56;
 }
 .card-title {
-  font-family: "Manrope", sans-serif;
+  font-family: "Manrope Variable", sans-serif;
   text-align: left;
   padding: 0;
   font-size: 14px;
@@ -1381,7 +1384,7 @@ button:disabled {
   color: #b1c09e;
 }
 .profile-stats b {
-  font-family: "Manrope", sans-serif;
+  font-family: "Manrope Variable", sans-serif;
   font-size: 22px;
   font-weight: 500;
   color: #94af78;
@@ -1773,7 +1776,7 @@ button:disabled {
   }
   .mobile-brand {
     display: block;
-    font-family: "Manrope", sans-serif;
+    font-family: "Manrope Variable", sans-serif;
     font-size: 21px;
     font-weight: 800;
     color: var(--green);
@@ -2559,7 +2562,7 @@ button:disabled {
   margin-top: 16px;
 }
 .table-sign strong {
-  font: 800 clamp(38px, 11vw, 62px)/1.15 "Manrope", sans-serif;
+  font: 800 clamp(38px, 11vw, 62px)/1.15 "Manrope Variable", sans-serif;
 }
 .table-sign p {
   line-height: 1.45;

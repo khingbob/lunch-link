@@ -2244,7 +2244,7 @@ export default function App() {
         richColors
         closeButton
         toastOptions={{
-          style: { fontFamily: "DM Sans, sans-serif", borderRadius: "8px" },
+          style: { fontFamily: "DM Sans Variable, sans-serif", borderRadius: "8px" },
         }}
       />
     </>
