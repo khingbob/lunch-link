@@ -158,7 +158,7 @@ export async function askConcierge(state: Demo, text: string, base: string, sign
   const newcomer = /\b(first[- ]timer|new here|newcomer|neu hier|erstes mal)\b/.test(query);
   const matches = recommendLunches(state.lobbies, {
     ...preferences, languages: language ? [language] : preferences.languages,
-  }, state.user?.id ?? DEMO_USER.id, { friends: state.friends });
+  }, state.user?.id ?? DEMO_USER.id, { friends: state.friends, variety: state.variety });
   const match = matches.find(({ lobby, friendsAtTable }) =>
     lobby.date === date && fitsHours(lobby, hours) &&
     minutes(lobby.time) >= start && minutes(timeEnd(lobby.time)) <= end &&

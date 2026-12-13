@@ -11,7 +11,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  surprisePick, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
@@ -49,7 +49,7 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
@@ -76,7 +76,7 @@ function LunchLink() {
   const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && fitsHours(l, hours));
-  const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends });
+  const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends, variety: state.variety });
   const hungry = useHungry(state, matches, rooms, form === "hungry", lunch => {
     setForm(null); setExploring(false); open(lunch);
   }, title => Alert.alert("Open seat", title, [
@@ -182,6 +182,24 @@ function LunchLink() {
       />
     </>
   );
+  if (form === "matching") return <ScrollView contentContainerStyle={s.body}>
+    <Action label="‹ Explore" press={back}/>
+    <Text style={s.title}>Matching preferences</Text>
+    <Text style={s.h2}>Familiarity</Text>
+    <View style={s.row}>
+      {VARIETY.map(value => <Action key={value} label={value} selected={value === (state.variety ?? "Balanced")}
+        press={() => { setPassed([]); setState({ ...state, variety: value }); }}/>)}
+    </View>
+    <Text style={s.note}>{varietyHint[state.variety ?? "Balanced"]}</Text>
+    <Action kind="outline" label={"Blind matching · " + (state.blind ? "On" : "Off")} selected={!!state.blind} press={() => setState({ ...state, blind: !state.blind })}/>
+    <Text style={s.note}>Hide names and photos until you join.</Text>
+    <Text style={s.note}>Choose a mood to put matching groups first.</Text>
+    <View style={s.row}>
+      {[undefined, ...MOODS].map(value => <Action key={value ?? "any"} label={value ?? "Any mood"}
+        selected={mood === value} press={() => { setMood(value); setPassed([]); }}/>)}
+    </View>
+    <Action kind="primary" label="Show matches" press={() => { setForm(null); setExploring(false); }}/>
+  </ScrollView>;
   if (form === "concierge") return <Concierge state={state} base={service} back={back}
     onOpen={lunch => { setForm(null); setExploring(false); open(lunch); }}/>;
   if (form === "hungry") return <ScrollView contentContainerStyle={s.body}>
@@ -279,19 +297,13 @@ function LunchLink() {
               <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
               <Action kind="outline" label="Lunch concierge" press={() => setForm("concierge")}/>
               <Action kind="outline" label={"Autopilot" + (proposals ? " · " + proposals : "")} press={() => setForm("autopilot")}/>
-              <Action kind="outline" label={"Blind matching · " + (state.blind ? "On" : "Off")} selected={!!state.blind} press={() => setState({ ...state, blind: !state.blind })}/>
-              <Text style={s.note}>Hide names and photos until you join.</Text>
-              <Action kind="primary" label="Lunch Roulette" press={() => setForm("roulette")}/>
+              <Action kind="outline" label="Lunch Roulette" press={() => setForm("roulette")}/>
               <Action kind="outline" label="Surprise me" press={() => {
                 const extra = surprisePick(matches, day, hours, passed, feature?.id);
                 if (extra) { setExploring(false); open(extra.lobby); }
                 else Alert.alert("No new topics fit this break", "Try another time.");
               }}/>
-              <Text style={s.note}>Choose a mood to put matching groups first.</Text>
-              <View style={s.row}>
-                {[undefined, ...MOODS].map(value => <Action key={value ?? "any"} label={value ?? "Any mood"}
-                  selected={mood === value} press={() => { setMood(value); setPassed([]); setExploring(false); }}/>)}
-              </View>
+              <Action label="Matching preferences" press={() => setForm("matching")}/>
             </>}
           </View>
         )}

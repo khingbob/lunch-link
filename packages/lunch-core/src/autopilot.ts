@@ -63,7 +63,7 @@ export function pilotPlan(state: PilotDemo, now = new Date()) {
   const bookings = state.lobbies.filter(l => l.id !== "demo-past-1" && attending(l));
   const bookedDates = new Set(bookings.map(l => l.date));
   const candidates = enabled && state.preferences
-    ? recommendLunches(state.lobbies, state.preferences, DEMO_USER.id, { today, friends: state.friends })
+    ? recommendLunches(state.lobbies, state.preferences, DEMO_USER.id, { today, friends: state.friends, variety: state.variety })
       .filter(({ lobby }) => lobby.date < end && (lobby.date > today || lobby.time > time) &&
         !bookedDates.has(lobby.date) && fitsHours(lobby, lunchHours(state, lobby.date)))
     : [];

@@ -67,3 +67,24 @@ it("matches immediate starts, respects class breaks and shows a future fallback 
   expect(hungryChoice(state, matches, now, until).immediate).toBe(false);
   expect(watchUntil(0,now)).toBe(0);
 });
+
+it("changes the balance of familiar faces and fresh topics without dropping eligible lunches", () => {
+  const state = restoreDemo(null);
+  const known = state.lobbies.find(l => l.id === "lunch-1")!;
+  const topic = state.lobbies.find(l => l.id === "lunch-2")!;
+  const newFace = { id: "new", name: "New", avatar: 11 };
+  const group = { ...topic, members: [newFace], host: newFace };
+  const fresh = { ...group, category: "Arts & music" as const, id: "fresh", mood: "Quiet lunch" as const };
+  const lunches = [...state.lobbies.filter(l => l.date < dateKey()), known, group, fresh];
+  const preferences = { languages: ["English"], topics: [topic.category] };
+  const order = (variety?: "Familiar" | "Balanced" | "Adventurous", quiet = false) =>
+    recommendLunches(lunches, { ...preferences, mood: quiet ? "Quiet lunch" : undefined },
+      DEMO_USER.id, { friends: ["sophie"], variety }).map(m => m.lobby.id);
+  expect(order()).toEqual(order("Balanced"));
+  expect(order()[0]).toBe(group.id);
+  expect(order("Familiar")[0]).toBe(known.id);
+  expect(order("Adventurous")[0]).toBe(fresh.id);
+  expect(order("Familiar", true)[0]).toBe(fresh.id);
+  expect(order("Adventurous").sort()).toEqual(order().sort());
+  expect(restoreDemo(JSON.stringify({ ...state, variety: "Familiar" })).variety).toBe("Familiar");
+});

@@ -62,7 +62,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  blindPreview, surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
@@ -97,6 +97,7 @@ type Modal =
   | "profile"
   | "hours"
   | "friends"
+  | "matching"
   | "concierge"
   | "hungry"
   | "autopilot"
@@ -929,7 +930,7 @@ export default function App() {
     state.lobbies,
     { ...(state.preferences ?? { languages: [], topics: [] }), mood },
     state.user?.id ?? DEMO_USER.id,
-    { friends: state.friends },
+    { friends: state.friends, variety: state.variety },
   );
   const hungry = useHungry(state, matches, rooms, modal === "hungry", openDetails, title =>
     toast("Open seat · " + title, { action: { label: "View", onClick: () => setModal("hungry") } }));
@@ -1029,6 +1030,7 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    matching: "Matching preferences",
     concierge: "Lunch concierge",
     hungry: "I’m hungry",
     autopilot: "LunchLink Autopilot",
@@ -1052,6 +1054,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
+    matching: "Adjust your suggestions without changing your lunch hours.",
     concierge: "Tell me when you’re free and what you’re in the mood for.",
     hungry: "Last-minute lunches at " + activeMensa + ".",
     autopilot: "Your weekly plan at " + activeMensa + ".",
@@ -2025,6 +2028,32 @@ export default function App() {
                 <button className="button secondary full-width" onClick={() => setModal("autopilot")}>
                   Autopilot{proposals && " · " + proposals}
                 </button>
+                <button className="button secondary full-width" onClick={() => setModal("roulette")}>Lunch Roulette</button>
+                <button className="button secondary full-width" onClick={() => {
+                  const extra = surprisePick(matches, day, availability, passed, featured?.id);
+                  if (extra) openDetails(extra.lobby);
+                  else toast("No new topics fit this break. Try another time.");
+                }}><Sparkles size={16}/> Surprise me</button>
+                <button className="match-settings" onClick={() => setModal("matching")}>
+                  <span>Matching preferences<small>{[state.variety ?? "Balanced", mood, state.blind && "Blind"].filter(Boolean).join(" · ")}</small></span>
+                  <ChevronRight size={18}/>
+                </button>
+              </div>
+            )}
+            {modal === "matching" && (
+              <div className="explore-options">
+                <div className="match-variety">
+                  <strong>Familiarity</strong>
+                  <input type="range" min={0} max={2} step={1} aria-label="Familiarity"
+                    aria-valuetext={state.variety ?? "Balanced"} value={VARIETY.indexOf(state.variety ?? "Balanced")}
+                    onChange={event => {
+                      setPassed([]);
+                      setState({ ...state, variety: VARIETY[event.target.valueAsNumber] });
+                    }}/>
+                  <div>{VARIETY.map(value => <button key={value} aria-pressed={value === (state.variety ?? "Balanced")}
+                    onClick={() => { setPassed([]); setState({ ...state, variety: value }); }}>{value}</button>)}</div>
+                  <p className="muted-note">{varietyHint[state.variety ?? "Balanced"]}</p>
+                </div>
                 <label className="blind-choice">
                   <input type="checkbox" checked={!!state.blind} onChange={event => {
                     setFriendsOnly(false);
@@ -2032,23 +2061,19 @@ export default function App() {
                   }}/>
                   <span><strong>Blind matching</strong><small>Hide names and photos until you join.</small></span>
                 </label>
-                <button className="button secondary full-width" onClick={() => setModal("roulette")}>Lunch Roulette</button>
-                <button className="button secondary full-width" onClick={() => {
-                  const extra = surprisePick(matches, day, availability, passed, featured?.id);
-                  if (extra) openDetails(extra.lobby);
-                  else toast("No new topics fit this break. Try another time.");
-                }}><Sparkles size={16}/> Surprise me</button>
                 <div>
                   <p className="muted-note">Choose a mood to put matching groups first.</p>
                   <div className="category-filters" role="group" aria-label="Social mood">
                   {[undefined, ...MOODS].map(value => (
                     <button className={value === mood ? "category-chip selected" : "category-chip"}
                       key={value ?? "any"} aria-pressed={mood === value} onClick={() => {
-                        setMood(value); setPassed([]); setModal(null);
+                        setMood(value); setPassed([]);
                       }}>{value ?? "Any mood"}</button>
                   ))}
                   </div>
                 </div>
+                <button className="button primary full-width" onClick={() => setModal(null)}>Show matches</button>
+                <button className="text-button" onClick={() => setModal("explore")}>Back to Explore</button>
               </div>
             )}
             {modal === "mensa" && (

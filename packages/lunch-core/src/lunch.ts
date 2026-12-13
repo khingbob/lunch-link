@@ -169,6 +169,14 @@ export const LANGUAGES = [
   "Vietnamese",
 ] as const;
 export type Language = string;
+export const VARIETY = ["Familiar", "Balanced", "Adventurous"] as const;
+export type Variety = typeof VARIETY[number];
+export const varietyHint = {
+  Familiar: "Friends and past lunch-mates first.",
+  Balanced: "Shared interests first, then familiar faces.",
+  Adventurous: "New faces and different topics first.",
+};
+
 export const MOODS = ["Relaxed chat", "Meet new people", "Networking", "Quiet lunch"] as const;
 export type Mood = typeof MOODS[number];
 export type Preferences = {
@@ -221,6 +229,7 @@ export type NewLobby = Pick<
 > & { location?: Mensa };
 export type AppState = {
   blind?: boolean;
+  variety?: Variety;
   deviceId?: string;
   lobbies: Lobby[];
   user: Member | null;
@@ -739,7 +748,8 @@ export function recommendLunches(
   lobbies: Lobby[],
   preferences: Preferences,
   userId: string,
-  { today = dateKey(), availability = null, friends = [] }: {
+  { today = dateKey(), availability = null, friends = [], variety = "Balanced" }: {
+    variety?: Variety;
     today?: string;
     availability?: LunchHours;
     friends?: readonly string[];
@@ -757,7 +767,7 @@ export function recommendLunches(
   }
   const pastMateIds = new Set(getPastLunchMates(lobbies, userId, today).map((member) => member.id));
   const friendIds = new Set(friends.filter((id) => pastMateIds.has(id)));
-  return lobbies
+  const eligible = lobbies
     .filter((lobby) =>
       mensaInfo(lobby.location).name === mensa &&
       lobby.visibility === "public" &&
@@ -776,9 +786,18 @@ export function recommendLunches(
       pastLunchMates: lobby.members.filter((member) => pastMateIds.has(member.id)),
       friendsAtTable: lobby.members.filter((member) => friendIds.has(member.id)),
     }))
-    .filter((match) => !preferredLanguages.size || match.sharedLanguages.length > 0)
-    .sort((first, second) =>
+    .filter((match) => !preferredLanguages.size || match.sharedLanguages.length > 0);
+
+  function priority(match: typeof eligible[number]) {
+    const familiar = match.pastLunchMates.length > 0;
+    if (variety === "Familiar") return match.friendsAtTable.length ? 2 : Number(familiar);
+    if (variety === "Adventurous")
+      return (familiar ? 0 : 2) + Number(!match.topicMatch && !match.sharedInterests.length);
+    return 0;
+  }
+  return eligible.sort((first, second) =>
       Number(second.moodMatch) - Number(first.moodMatch) ||
+      priority(second) - priority(first) ||
       second.sharedInterests.length - first.sharedInterests.length ||
       Number(second.topicMatch) - Number(first.topicMatch) ||
       second.friendsAtTable.length - first.friendsAtTable.length ||
