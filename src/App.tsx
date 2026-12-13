@@ -1,3 +1,5 @@
+import { hostSteps, inspectHostDraft } from "../packages/lunch-core/src/hosting";
+import "./host.css";
 import { canOffer, makeUseHungry } from "../packages/lunch-core/src/hungry";
 import { Concierge } from "./Concierge";
 import { Autopilot, pilotSummary } from "./Autopilot";
@@ -68,9 +70,9 @@ import {
   blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
-  hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
+  hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreDemo,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
-  type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries, seriesDates,
+  type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries,
   seriesFrom, type Frequency, activeBreak, withWeeklyBreaks, withDayBreak, type WeeklyHours, respondInvite, sendInvite,
   withTimetable, lunchDates, lunchHours, hoursLabel, type LunchHours,
   type FriendInvite, browseOrder, lunchRound, type Match,
@@ -348,214 +350,190 @@ function LunchForm({
 }) {
   const venue = mensaInfo(lunch?.location ?? location);
   const spots = meetingSpotsFor(venue.name);
-  const [capacity, setCapacity] = useState(lunch?.capacity ?? 6);
-  const [visibility, setVisibility] = useState(lunch?.visibility ?? "public");
-  const [error, setError] = useState("");
-  const [languages, setLanguages] = useState(lunch?.languages ?? [defaultLanguage ?? "English"]);
-  const [tags, setTags] = useState<string[]>(lunch?.tags ?? []);
-  const [date, setDate] = useState(lunch?.date ?? initialTable?.date ?? initialDate);
+  const [draft, setDraft] = useState<NewLobby>(() => {
+    const date = lunch?.date ?? initialTable?.date ?? initialDate;
+    return {
+      location: venue.name,
+      title: lunch?.title ?? "",
+      description: lunch?.description ?? "",
+      category: lunch?.category ?? initialTopic ?? CATEGORIES[0],
+      tags: lunch?.tags ?? [],
+      languages: lunch?.languages ?? [defaultLanguage ?? "English"],
+      date,
+      time: lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "",
+      meetingSpot: lunch?.meetingSpot ?? spots[0].name,
+      tableNumber: venue.hasTableMap ? lunch?.tableNumber ?? initialTable?.tableNumber : undefined,
+      mood: lunch?.mood ?? MOODS[0],
+      newcomers: !!lunch?.newcomers,
+      capacity: lunch?.capacity ?? 6,
+      visibility: lunch?.visibility ?? "public",
+    };
+  });
   const [frequency, setFrequency] = useState<Frequency>("once");
-  const dates = seriesDates(date, frequency);
-  const [start, setStart] = useState(lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "");
-  const [meetingSpot, setMeetingSpot] = useState<MeetingSpot>(lunchMeeting({ meetingSpot: lunch?.meetingSpot, location: venue.name }).name);
-  const [tableNumber, setTableNumber] = useState(venue.hasTableMap ? (lunch?.tableNumber ?? initialTable?.tableNumber) : undefined);
-  const occupied = new Set(dates.flatMap(day =>
-    [...occupiedTables(lobbies, { date: day, time: start, id: lunch?.id, location: venue.name })],
-  ));
+  const [step, setStep] = useState(0);
+  const [attempted, setAttempted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const heading = useRef<HTMLDivElement>(null);
+  const { dates, occupied, issues } = inspectHostDraft(lobbies, draft, frequency, lunch);
+  const { capacity, languages, date, time, meetingSpot, tableNumber, visibility } = draft;
+  const last = step === hostSteps.length - 1;
+  const tableConflict = tableNumber !== undefined && occupied.has(tableNumber);
+  const issue = error || ((attempted || step === 1) ? issues[step] : "");
+
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.closest(".dialog")?.scrollTo(0, 0);
+  }, [step]);
+
+  function change(patch: Partial<NewLobby>) {
+    setDraft(current => ({ ...current, ...patch }));
+    setError("");
+  }
+
+  function goTo(next: number) {
+    setError("");
+    setAttempted(false);
+    setStep(next);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    if (saving) return;
+    const invalid = issues.findIndex((message, index) => index <= step && message);
+    if (invalid >= 0) {
+      goTo(invalid);
+      setAttempted(true);
+      return;
+    }
+    if (!last) return goTo(step + 1);
+    setSaving(true);
     try {
-      const input: NewLobby = {
-        location: venue.name,
-        tableNumber: venue.hasTableMap ? tableNumber : undefined,
-        meetingSpot,
-        title: String(data.get("title")),
-        description: String(data.get("description")),
-        category: data.get("category") as Category,
-        tags,
-        mood: data.get("mood") as Mood,
-        newcomers: data.has("newcomers"),
-        languages,
-        date: String(data.get("date")),
-        time: String(data.get("time")),
-        capacity,
-        visibility,
-      };
-      await onSubmit(input, frequency);
+      await onSubmit(draft, frequency);
     } catch (issue) {
       setError((issue as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
+
   return (
-    <form className="lobby-form" onSubmit={submit}>
-      <div className="form-venue">
-        <MapPin size={15} aria-hidden="true" />
-        <span>Hosting at <strong>{venue.name}</strong> · {venue.address}</span>
-      </div>
-      <label>
-        Give your lunch a name{" "}
-        <input
-          name="title"
-          defaultValue={lunch?.title}
-          placeholder="Something you'd love to talk about..."
-          minLength={5}
-          maxLength={70}
-          required
-          autoFocus
-        />
-      </label>
-      <label>
-        A little more about it <span className="optional">Optional</span>
-        <textarea
-          name="description"
-          defaultValue={lunch?.description}
-          placeholder="What's on the menu for conversation?"
-          maxLength={500}
-          rows={3}
-        />
-      </label>
-      <label>
-        Topic
-        <select name="category" defaultValue={lunch?.category ?? initialTopic}>
-          {CATEGORIES.map((category) => (
-            <option key={category}>{category}</option>
-          ))}
-        </select>
-      </label>
-      <details className="lunch-languages">
-        <summary>Interests &amp; tags{tags.length ? ` · ${tags.join(", ")}` : ""}</summary>
-        <InterestOptions selected={tags} onChange={setTags} />
-      </details>
-      <details className="lunch-languages">
-        <summary>Conversation languages{languages.length ? ` · ${languages.join(", ")}` : ""}</summary>
-        <LanguageOptions selected={languages} onChange={setLanguages} />
-      </details>
-      <div className="form-grid">
-        <label>
-          Date
-          <input
-            type="date"
-            name="date"
-            min={dateKey()}
-            value={date}
-            onChange={(event) => {
-              const nextDate = event.target.value;
-              setDate(nextDate);
-              if (!lunch) setStart(suggestedStart(lobbies, nextDate, windowFor(nextDate)) ?? "");
-            }}
-            required
-          />
-        </label>
-        <label>
-          Start time
-          <select name="time" value={start} onChange={(event) => setStart(event.target.value)} required>
-            {!start && <option value="" disabled>Choose a time</option>}
-            {LUNCH_TIMES.map((time) => (
-              <option key={time} value={time}>
-                {time} - {timeEnd(time)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {!start && <p className="muted-note">No free lunch slot. Pick a different date or choose a time manually.</p>}
-      {!lunch && <FrequencyPicker value={frequency} onChange={(value) => {
-        setFrequency(value);
-        setError("");
-      }} dates={dates} />}
-      {lunch?.series && <p className="muted-note">Changes apply to this date only.</p>}
-      <label>
-        Meeting place · {venue.floor}
-        <select name="meetingSpot" value={meetingSpot} onChange={event => setMeetingSpot(event.target.value as MeetingSpot)}>
-          {spots.map(spot => <option key={spot.name}>{spot.name}</option>)}
-        </select>
-        <small className="meeting-hint">{lunchMeeting({ meetingSpot, location: venue.name }).directions}</small>
-      </label>
-      <label>Social mood
-        <select name="mood" defaultValue={lunch?.mood ?? MOODS[0]}>
-          {MOODS.map(mood => <option key={mood}>{mood}</option>)}
-        </select>
-      </label>
-      <label className="host-welcome"><input type="checkbox" name="newcomers" defaultChecked={lunch?.newcomers}/> Welcome first-timers</label>
-      <div className="capacity-row">
-        <div>
-          <label htmlFor="capacity">Group size</label>
-          <p>Including you. Small groups, better conversations.</p>
-        </div>
-        <div className="stepper">
-          <button
-            type="button"
-            aria-label="Fewer seats"
-            disabled={capacity <= Math.max(2, lunch?.members.length ?? 0)}
-            onClick={() => setCapacity(capacity - 1)}
-          >
-            <Minus size={16} />
+    <form className="lobby-form host-flow" noValidate onSubmit={submit}>
+      <div className="host-progress" ref={heading} tabIndex={-1} role="group"
+        aria-label={`Step ${step + 1} of ${hostSteps.length} · ${hostSteps[step]}`}>
+        {hostSteps.map((label, index) => (
+          <button type="button" key={label} disabled={index >= step || saving}
+            aria-current={index === step ? "step" : undefined} onClick={() => goTo(index)}>
+            {index < step ? <Check size={15}/> : index + 1} {label}
           </button>
-          <output id="capacity" aria-live="polite">
-            {capacity}
-          </output>
-          <button
-            type="button"
-            aria-label="More seats"
-            disabled={capacity >= 8}
-            onClick={() => setCapacity(capacity + 1)}
-          >
-            <Plus size={16} />
-          </button>
-        </div>
+        ))}
       </div>
-      <fieldset className="visibility-field">
-        <legend>Who's invited?</legend>
-        <div className="visibility-options">
-          <label className={visibility === "public" ? "selected" : ""}>
-            <input
-              type="radio"
-              name="visibility"
-              checked={visibility === "public"}
-              onChange={() => setVisibility("public")}
-            />
-            <Globe2 size={19} />
-            <span>
-              <b>Open table</b>
-              <small>Listed in discovery</small>
-            </span>
-            {visibility === "public" && <Check size={17} />}
+      <section key={step} className="host-step" aria-label={hostSteps[step]}>
+        {step === 0 && <>
+          <label>
+            Give your lunch a name
+            <input name="title" value={draft.title} placeholder="Coffee after class"
+              onChange={event => change({ title: event.target.value })} minLength={5} maxLength={70} required/>
           </label>
-          <label className={visibility === "private" ? "selected" : ""}>
-            <input
-              type="radio"
-              name="visibility"
-              checked={visibility === "private"}
-              onChange={() => setVisibility("private")}
-            />
-            <LockKeyhole size={19} />
-            <span>
-              <b>Invite only</b>
-              <small>Just your invited people</small>
-            </span>
-            {visibility === "private" && <Check size={17} />}
+          <label>
+            Topic
+            <select name="category" value={draft.category} onChange={event => change({ category: event.target.value as Category })}>
+              {CATEGORIES.map(category => <option key={category}>{category}</option>)}
+            </select>
           </label>
-        </div>
-      </fieldset>
-      {venue.hasTableMap && (
-        <TablePicker selected={tableNumber} occupied={occupied} onSelect={number => {
-          setTableNumber(number);
-          setError("");
-        }} />
-      )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+          <label>
+            Description <span className="optional">Optional</span>
+            <textarea name="description" rows={2} maxLength={500} placeholder="What would you like to talk about?"
+              value={draft.description} onChange={event => change({ description: event.target.value })}/>
+          </label>
+          <details className="lunch-languages">
+            <summary>Interests &amp; tags{draft.tags?.length ? ` · ${draft.tags.join(", ")}` : " (optional)"}</summary>
+            <InterestOptions selected={draft.tags ?? []} onChange={tags => change({ tags })}/>
+          </details>
+        </>}
+        {step === 1 && <>
+          <div className="form-grid">
+            <label>
+              Date
+              <input type="date" name="date" min={dateKey()} value={date} required onChange={event => {
+                const next = event.target.value;
+                change({ date: next, time: lunch || !next ? time : suggestedStart(lobbies, next, windowFor(next)) ?? "" });
+              }}/>
+            </label>
+            <label>
+              Start time
+              <select name="time" value={time} onChange={event => change({ time: event.target.value })} required>
+                {!time && <option value="" disabled>Choose a time</option>}
+                {LUNCH_TIMES.map(slot => <option key={slot} value={slot}>{slot}–{timeEnd(slot)}</option>)}
+              </select>
+            </label>
+          </div>
+          {!lunch && <FrequencyPicker value={frequency} onChange={setFrequency} dates={dates}/>}
+          <label>
+            Meeting place · {venue.floor}
+            <select name="meetingSpot" value={meetingSpot} onChange={event => change({ meetingSpot: event.target.value as MeetingSpot })}>
+              {spots.map(spot => <option key={spot.name}>{spot.name}</option>)}
+            </select>
+            <small className="meeting-hint">{lunchMeeting(draft).directions}</small>
+          </label>
+          {venue.hasTableMap && <TablePicker selected={tableNumber} occupied={occupied}
+            onSelect={number => change({ tableNumber: number })}/>}
+        </>}
+        {last && <>
+          <div className="form-venue">
+            <MapPin size={16} aria-hidden="true"/>
+            <span><strong>{draft.title}</strong><br/>
+              {friendlyDate(date)} · {time}–{timeEnd(time)}{frequency !== "once" && ` · ${cadence[frequency]} × ${dates.length}`}
+              <br/>{venue.name} · {meetingSpot}{tableNumber && ` · Table ${tableNumber}`}</span>
+          </div>
+          <div className="capacity-row">
+            <div>
+              <label htmlFor="capacity">Group size</label>
+              <p>Including you</p>
+            </div>
+            <div className="stepper">
+              <button type="button" aria-label="Fewer seats" disabled={capacity <= Math.max(2, lunch?.members.length ?? 0)}
+                onClick={() => change({ capacity: capacity - 1 })}><Minus size={16}/></button>
+              <output id="capacity" aria-live="polite">{capacity}</output>
+              <button type="button" aria-label="More seats" disabled={capacity >= 8}
+                onClick={() => change({ capacity: capacity + 1 })}><Plus size={16}/></button>
+            </div>
+          </div>
+          <fieldset className="visibility-field">
+            <legend>Who’s invited?</legend>
+            <div className="visibility-options">
+              {(["public", "private"] as const).map(value => (
+                <label key={value} className={visibility === value ? "selected" : ""}>
+                  <input type="radio" name="visibility" value={value} checked={visibility === value}
+                    onChange={() => change({ visibility: value })}/>
+                  {value === "public" ? <Globe2 size={17}/> : <LockKeyhole size={17}/>}
+                  <b>{value === "public" ? "Open table" : "Invite only"}</b>
+                  {visibility === value && <Check size={16}/>}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <details className="lunch-languages">
+            <summary>Conversation languages · {languages.join(", ") || "Select a language"}</summary>
+            <LanguageOptions selected={languages} onChange={values => change({ languages: values })}/>
+          </details>
+          <label>Social mood
+            <select name="mood" value={draft.mood} onChange={event => change({ mood: event.target.value as Mood })}>
+              {MOODS.map(mood => <option key={mood}>{mood}</option>)}
+            </select>
+          </label>
+          <label className="host-welcome">
+            <input type="checkbox" name="newcomers" checked={draft.newcomers}
+              onChange={event => change({ newcomers: event.target.checked })}/>
+            Welcome first-timers
+          </label>
+        </>}
+      </section>
+      {issue && !(step === 1 && tableConflict) && <p className="form-error" role="alert">{issue}</p>}
       <div className="form-footer">
-        <span>
-          <Heart size={14} /> A little courage goes a long way.
-        </span>
-        <button className="button primary" type="submit" disabled={venue.hasTableMap && tableNumber !== undefined && occupied.has(tableNumber)}>
-          {lunch ? <Check size={17} /> : <Plus size={17} />}
-          {lunch ? "Save changes" : "Create lunch"}
+        {step > 0 && <button className="text-button" type="button" disabled={saving} onClick={() => goTo(step - 1)}>Back</button>}
+        <button className="button primary" type="submit" disabled={saving || (step === 1 && !!issue)}>
+          {last ? (lunch ? "Save changes" : "Create lunch") : <>Continue <ArrowRight size={17}/></>}
         </button>
       </div>
     </form>
@@ -1026,11 +1004,11 @@ export default function App() {
   }, [modal, selected, isJoined, isHost, showingSign, detailView, weeklyFirst]);
   const proposals = pilotSummary(state);
   const modalTitles: Record<Exclude<Modal, null>, string> = {
-    create: "Make room for a new connection.",
+    create: "Create a lunch",
     edit: "Edit your lunch",
     detail: selected?.title ?? "Lunch details",
     sign: "Table sign",
-    invite: "There is a seat with your name on it.",
+    invite: "Enter invite code",
     pilot: "Small tables. A big hello.",
     feedback: "How was your lunch break?",
     notifications: "A little campus catch-up.",
@@ -1050,7 +1028,7 @@ export default function App() {
     report: "Keep our tables welcoming.",
   };
   const modalDescriptions: Record<Exclude<Modal, null>, string> = {
-    create: `Pick a topic, time, and seats at ${venue.name}.`,
+    create: initialTable ? DEFAULT_MENSA : venue.name,
     edit: "Changes apply to this lunch date.",
     detail: selected
       ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · ${selected.location}`
@@ -1206,13 +1184,6 @@ export default function App() {
         </button>
       </nav>
       <div className="sidebar-bottom">
-        <button className="nav-item" onClick={() => {
-          setMobileMenu(false);
-          setInviteError("");
-          setModal("invite");
-        }}>
-          <LockKeyhole size={17} /> Enter invite code
-        </button>
         <button
           className="feedback-link"
           onClick={() => {
@@ -1304,9 +1275,15 @@ export default function App() {
           <main className={`main-content lunch-page view-${view}`}>
             <div className="page-heading">
               <h1>{titles[view]}<span>.</span></h1>
-              <button className="button secondary host-lunch" onClick={openCreate}>
-                <Plus size={17} /> Create lunch
-              </button>
+              <div className="lunch-actions">
+                {view === "discover" && <button className="invite-action" aria-label="Enter invite code"
+                  onClick={() => { setInviteError(""); setInviteCode(""); setModal("invite"); }}>
+                  <LockKeyhole size={15}/><span>Invite code</span>
+                </button>}
+                <button className="button secondary host-lunch" aria-label="Create lunch" onClick={openCreate}>
+                  <Plus size={17}/> Create<span> lunch</span>
+                </button>
+              </div>
             </div>
             {(view === "discover" || view === "search") && (
               <div className={"discovery-tools" + (view === "discover" && !choosingDate ? " compact-tools" : "")}>

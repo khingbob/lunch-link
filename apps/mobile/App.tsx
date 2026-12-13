@@ -50,7 +50,7 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"history" | "streak" | "reminders" | "friends" | "matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"invite" | "history" | "streak" | "reminders" | "friends" | "matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [searchDay, setDay] = useState(dateKey);
@@ -236,6 +236,25 @@ function LunchLink() {
       </>}
     </ScrollView>;
   }
+  if (form === "invite") return <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+    <Action label="‹ Back" press={back}/>
+    <Text style={s.title}>Enter invite code</Text>
+    <Text style={s.note}>Enter the code your host shared with you.</Text>
+    <View style={s.inline}>
+      <TextInput style={[s.input, s.flex]} accessibilityLabel="Invite code" autoCapitalize="characters"
+        placeholder="Invite code" placeholderTextColor="#65796b" value={code} autoCorrect={false} onChangeText={setCode}/>
+      <Action label="Open" press={async () => {
+        if (code.trim().toUpperCase().startsWith("LL-R-")) {
+          const result = await rooms.run({ op: "get", code: code.trim().toUpperCase() });
+          if (result) open(result.lunch);
+          return;
+        }
+        const lunch = findByCode(lobbies, code);
+        if (lunch) open(lunch);
+        else Alert.alert("No upcoming lunch found", "Check the code or try LL-GARCH7.");
+      }}/>
+    </View>
+  </ScrollView>;
   if (form === "matching") return <ScrollView contentContainerStyle={s.body}>
     <Action label="‹ Explore" press={back}/>
     <Text style={s.title}>Matching preferences</Text>
@@ -354,9 +373,13 @@ function LunchLink() {
         {tab === "For you" && (
           <View style={s.stack}>
             <View style={s.row}>
-              <Action label={"Today · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/>
-              <Action label="+ Host lunch" press={() => setForm("host")}/>
+              <Text style={s.h2}>{booking ? "Your lunch" : "Picked for you"}</Text>
+              <View style={s.inline}>
+                <Action label="Invite code" press={() => { setCode(""); setForm("invite"); }}/>
+                <Action kind="outline" label="+ Create" press={() => setForm("host")}/>
+              </View>
             </View>
+            <Action label={"Today · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
               <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
@@ -424,20 +447,6 @@ function LunchLink() {
             <TextInput style={s.input} accessibilityLabel="Search lunches" placeholder="Topic, interest, name or language"
               placeholderTextColor="#65796b" value={query} onChangeText={setQuery}/>
             {!!passed.length && <Action label="Undo pass" press={undo}/>}
-            <View style={s.inline}>
-              <TextInput style={[s.input, s.flex]} accessibilityLabel="Invite code" autoCapitalize="characters"
-                placeholder="Invite code" placeholderTextColor="#65796b" value={code} autoCorrect={false} onChangeText={setCode}/>
-              <Action label="Open" press={async () => {
-                if (code.trim().toUpperCase().startsWith("LL-R-")) {
-                  const result = await rooms.run({ op: "get", code: code.trim().toUpperCase() });
-                  if (result) open(result.lunch);
-                  return;
-                }
-                const lunch = findByCode(lobbies, code);
-                if (lunch) open(lunch);
-                else Alert.alert("No upcoming lunch found", "Check the code or try LL-GARCH7.");
-              }}/>
-            </View>
             {list(results)}
           </>
         )}

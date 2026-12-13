@@ -70,3 +70,23 @@
   .topbar .notification-button { display: none; }
   .topbar .campus-switch span { max-width: 30vw; }
 }
+.lunch-actions, .invite-action { display: flex; align-items: center; gap: 12px; }
+.lunch-actions .invite-action {
+  gap: 6px;
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 650;
+  font-size: 14px;
+}
+.invite-action:hover { text-decoration: underline; }
+.lunch-actions .host-lunch { gap: 4px; min-height: 44px; }
+@media (max-width: 560px) {
+  .lunch-actions { gap: 6px; }
+  .lunch-actions .invite-action { font-size: 12px; gap: 4px; padding: 0 3px; }
+  .lunch-actions .host-lunch span { display: none; }
+}
+@media (max-width: 355px) {
+  .lunch-actions .invite-action span { display: none; }
+  .lunch-actions .invite-action { width: 40px; justify-content: center; }
+  .lunch-actions .invite-action svg { width: 18px; height: 18px; }
+}
