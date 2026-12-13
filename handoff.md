@@ -33,7 +33,9 @@ Codex implemented the student shortlist on web and native, one push per feature.
 
 247 tests passed, including mocked provider and speech cases. Web build, mobile typecheck and both Expo bundle exports passed. Mocked web and native component checks exercised voice transcript editing on web, break length, search and preview. Native mocks also checked cancellation, preference persistence, booking and chat.
 
-The sandbox blocked Playwright CLI browser launches and localhost requests. The [CLI smoke test](checks/concierge.js) passed syntax checking only. Live microphone, real provider responses, native builds, screen layout and physical device checks remain open for the new flows. Check iOS permission prompts and Android speech cancellation after rebuilding. Recheck on a phone with reduced motion enabled.
+Playwright CLI 0.1.26 passed the [Chrome smoke test](checks/concierge.js) at 360 × 800 after approval to run outside the sandbox. It simulated German speech and checked transcript editing, the 45-minute minimum, local matching and preview without booking. At 320 × 700, blind matching and Adventurous persisted through reload. The real keyless endpoint returned HTTP 204 and the client displayed a local match. Neither the preferences nor the result dialog overflowed horizontally.
+
+Live microphone, real provider responses, native builds and physical device checks remain open for the new flows. Check iOS permission prompts and Android speech cancellation after rebuilding. Recheck on a phone with reduced motion enabled.
 
 ## Earlier verification at 3fea181
 
