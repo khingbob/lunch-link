@@ -1,0 +1,41 @@
+.friend-invites {
+  margin-block: 20px;
+  color: var(--green-dark);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.friend-invites h3,
+.friend-letter > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.friend-invites p {
+  margin-top: 5px;
+  color: #526357;
+}
+.friend-invites .button,
+.friend-invites .text-button {
+  min-height: 44px;
+  font-size: 13px;
+}
+.friend-invites .friend-rows span {
+  margin-left: auto;
+  text-align: right;
+}
+.friend-letter {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.friend-letter > div,
+.friend-letter > span {
+  margin-top: 8px;
+}
+.friend-letter > span {
+  display: inline-block;
+  font-weight: 700;
+}

@@ -1,0 +1,170 @@
+.recap {
+  margin: 20px 0;
+  text-align: left;
+  color: #53685a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.recap-streak,
+.recap-streak h3,
+.recap-weeks {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.recap-streak {
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.recap-streak h3,
+.recap-streak strong {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--green-dark);
+}
+.recap-streak svg {
+  color: #b34a18;
+}
+.recap-weeks {
+  margin: 12px 0 4px;
+}
+.recap-weeks span {
+  flex: 1;
+  background: #e4ede5;
+  height: 7px;
+  border-radius: 6px;
+}
+.recap-weeks [data-active="true"] {
+  background: var(--green);
+}
+.recap > p {
+  margin: 6px 0 12px;
+}
+.recap-toggle {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  background: var(--mint);
+  color: var(--green-dark);
+  font-weight: 700;
+  font-size: 15px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recap-toggle svg:last-child {
+  margin-left: auto;
+}
+.recap-story {
+  margin-top: 8px;
+  padding: 18px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  background-image: repeating-radial-gradient(circle at 100% 100%, transparent 0 16px, #ffffff24 17px 18px);
+}
+.recap-progress, .recap-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.recap-progress span {
+  flex: 1;
+  background: currentColor;
+  height: 3px;
+  border-radius: 4px;
+  opacity: .25;
+}
+.recap-progress span[data-read="true"] {
+  opacity: 1;
+}
+.recap-semester {
+  margin: 14px 0 24px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.recap-story strong {
+  display: block;
+  font: 800 40px/1.1 "Manrope", sans-serif;
+  letter-spacing: -1px;
+}
+.recap-story b {
+  font-size: 20px;
+}
+.recap-story p {
+  margin: 8px 0 20px;
+  font-size: 14px;
+}
+.recap-nav button {
+  min-height: 44px;
+  padding: 6px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+  border-radius: 24px;
+}
+.recap-nav button:disabled {
+  visibility: hidden;
+}
+.recap-nav button:focus-visible {
+  outline-color: currentColor;
+}
+.recap-graph-toggle {
+  background: transparent;
+  font-size: 14px;
+}
+.recap-graph {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.recap-graph strong {
+  color: var(--green-dark);
+  font-size: 15px;
+}
+.recap-graph .recap-nav {
+  align-items: center;
+  margin-top: 10px;
+}
+.recap-circle {
+  position: relative;
+  margin: 10px auto;
+  width: 208px;
+  height: 208px;
+}
+.recap-circle button,
+.recap-circle span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+.recap-circle span {
+  top: 80px;
+  left: 80px;
+  color: white;
+  background: var(--green);
+}
+.recap-circle button {
+  color: var(--green-dark);
+  background: var(--mint);
+}
+.recap-circle button[aria-pressed="true"] {
+  background: #f8dc91;
+  border: 2px solid var(--green);
+}
+.recap-circle b {
+  position: absolute;
+  color: var(--green-dark);
+  top: -5px;
+  right: -3px;
+  font-size: 17px;
+  line-height: 1;
+}

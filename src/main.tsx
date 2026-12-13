@@ -1,10 +1,14 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
+const App = React.lazy(() => import("./App"));
+const GuestPage = React.lazy(() => import("./GuestPage").then(module => ({ default: module.GuestPage })));
 import "./styles.css";
 
+const guest = new URLSearchParams(location.search).get("guest");
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <React.Suspense fallback={<p role="status">Opening LunchLink…</p>}>
+      {guest ? <GuestPage token={guest}/> : <App />}
+    </React.Suspense>
   </React.StrictMode>,
 );

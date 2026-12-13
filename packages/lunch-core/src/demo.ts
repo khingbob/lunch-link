@@ -1,0 +1,134 @@
+import { invitationLunch, type FriendInvite } from "./invitations";
+import { seriesDates } from "./series";
+import { restoreTimetable, restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
+import {
+  assignDemoTables, dateKey, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
+  LUNCH_ENDS, LUNCH_TIMES, MENSAS, type Category, type Lobby, type Mensa, type TimeWindow,
+  restoreState,
+} from "./lunch";
+
+
+const futureTables: { title: string; category: Category; description: string; tags: string[] }[] = [
+  {
+    title: "What’s playing in your headphones?",
+    category: "Arts & music",
+    description: "Bring one song you love. We’ll make a playlist for the U6 ride home.",
+    tags: ["Playlists & indie", "Live music & concerts"],
+  },
+  {
+    title: "The unofficial campus book club",
+    category: "Books & film",
+    description: "Tell us about the last book or movie that kept you up too late. Spoiler-free!",
+    tags: ["Book club", "Cinema & indie film"],
+  },
+  {
+    title: "Bouldering buddies",
+    category: "Sports",
+    description: "Looking for company at the climbing gym? Let’s plan an easy first outing over lunch.",
+    tags: ["Bouldering & climbing", "Gym & fitness"],
+  },
+  {
+    title: "A picnic on the Isar",
+    category: "Outdoors",
+    description: "Let’s swap favourite riverside walks and plan a sunny afternoon together.",
+    tags: ["Picnics & parks", "Hiking & Alps"],
+  },
+];
+
+export function restoreDemo(raw: string | null) {
+  const state = restoreState(raw) as ReturnType<typeof restoreState> & { timetable?: ReturnType<typeof restoreTimetable>; dayBreaks?: DayBreaks; weeklyHours?: WeeklyHours; invitations?: FriendInvite[] };
+  const today = dateKey();
+  // Keep dated examples while they are relevant, including saved and attended lunches.
+  state.lobbies = state.lobbies.filter((lobby) =>
+    !lobby.id.startsWith("campus-day-") || lobby.date >= today ||
+    state.saved.includes(lobby.id) || lobby.members.some(({ id }) => id === DEMO_USER.id),
+  );
+  const fixtures = initialState().lobbies;
+  for (const fixture of fixtures) {
+    const existing = state.lobbies.find((lobby) => lobby.id === fixture.id);
+    if (existing) {
+      existing.mood ??= fixture.mood;
+      existing.newcomers ??= fixture.newcomers;
+      if (!existing.tags && fixture.tags) existing.tags = fixture.tags;
+    } else if (fixture.location !== DEFAULT_MENSA) {
+      state.lobbies.push(fixture);
+    }
+  }
+  const slugByMensa: Record<Mensa, string> = {
+    "Mensa Garching": "",
+    "Mensa Arcisstraße": "arcis",
+    "Mensa Weihenstephan": "weihen",
+    "Mensa Martinsried": "martins",
+  };
+  for (const date of [dateKey(1), dateKey(2)]) {
+    const dayNumber = Date.parse(date) / 86_400_000;
+    for (const venue of MENSAS) {
+      const slug = slugByMensa[venue.name];
+      const venueFixture = fixtures.find((item) => item.location === venue.name) ?? fixtures[0];
+      for (const slot of [0, 1]) {
+        const id = slug ? `campus-day-${slug}-${date}-${slot}` : `campus-day-${date}-${slot}`;
+        if (state.lobbies.some((lobby) => lobby.id === id)) continue;
+        const table = futureTables[(dayNumber * 2 + slot) % futureTables.length];
+        const group = venue.name === DEFAULT_MENSA ? (slot === 0 ? fixtures[0] : fixtures[3]) : venueFixture;
+        state.lobbies.push({
+          ...group,
+          ...table,
+          id,
+          date,
+          location: venue.name,
+          meetingSpot: venue.meetingSpots[slot % venue.meetingSpots.length].name,
+          tableNumber: venue.hasTableMap ? group.tableNumber : undefined,
+          time: slot === 0 ? "11:45" : "13:00",
+          inviteCode: `LL-${slug ? slug.toUpperCase() + "-" : ""}${date.replaceAll("-", "")}-${slot + 1}`,
+        });
+      }
+    }
+  }
+  const previous = state.lobbies.find(({ id }) => id === "demo-past-1");
+  if (previous && previous.members.length < previous.capacity && !previous.members.some(m => m.id === "lina")) {
+    previous.members.push({ id: "lina", name: "Lina", avatar: 0 });
+    previous.description = "A previous fictional lunch with Sophie, Daniel and Lina.";
+  }
+  const invitations = Array.isArray(state.invitations) ? state.invitations.filter(invite =>
+    invite && ["pending", "accepted", "declined"].includes(invite.status) &&
+    state.friends.includes(invite.friendId) && invitationLunch(state.lobbies, invite.lunchId)
+  ) : [];
+  const sample = state.lobbies.find(({ id }) => id === "lunch-2");
+  if (sample && !sample.series && sample.date >= today) {
+    sample.series = { id: sample.id, frequency: "weekly" };
+    for (const date of seriesDates(sample.date, "weekly").slice(1)) {
+      state.lobbies.push({
+        ...sample, date, id: `weekly-${date}`, inviteCode: `LL-WEEK-${date}`,
+        members: fixtures[1].members,
+      });
+    }
+  }
+  return { ...state, invitations, timetable: restoreTimetable(state.timetable), dayBreaks: restoreDayBreaks(state.dayBreaks, state.availability), weeklyHours: restoreHours(state.weeklyHours), lobbies: assignDemoTables(state.lobbies) };
+}
+
+export function suggestedStart(lobbies: Lobby[], date: string, availability: LunchHours) {
+  const window = Array.isArray(availability) || availability?.date === date ? availability : null;
+  const free = LUNCH_TIMES.filter((time) =>
+    fitsHours({ date, time }, window) &&
+    !hasOverlap(lobbies, { date, time }, [DEMO_USER.id]),
+  );
+  return !window && free.includes("12:00") ? "12:00" : free[0];
+}
+
+export function nearestOpening(options: Lobby[], availability: TimeWindow): Lobby | undefined {
+  // Start and end options use the same 45-minute slot index.
+  const first = LUNCH_TIMES.indexOf(availability.start);
+  const last = LUNCH_ENDS.indexOf(availability.end);
+  let nearest: Lobby | undefined;
+  let distance = Infinity;
+  for (const lunch of options) {
+    if (lunch.date !== availability.date) continue;
+    const slot = LUNCH_TIMES.indexOf(lunch.time);
+    const gap = Math.max(first - slot, slot - last, 0);
+    if (gap < distance) {
+      nearest = lunch;
+      distance = gap;
+    }
+  }
+  return nearest;
+}

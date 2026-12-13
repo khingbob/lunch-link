@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["LunchVoiceModule"] },
+  "android": { "modules": ["com.lunchlink.voice.LunchVoiceModule"] }
+}
