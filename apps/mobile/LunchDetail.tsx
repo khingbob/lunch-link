@@ -1,5 +1,6 @@
+import { meetingNote } from "../../packages/lunch-core/src/meetup";
 import { useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Share, Text, View } from "react-native";
 import {
   attending, DEMO_USER, depart, friendlyDate, getPastLunchMates, hasOverlap, inviteBlock,
   lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
@@ -53,6 +54,9 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
       <Text style={[s.signText, { color: sign.ink }]}>{spot.name}</Text>
       <Text style={[s.h2, { color: sign.ink }]}>{time}</Text>
       {lunch.tableNumber && <Text style={[s.h2, { color: sign.ink }]}>Table {lunch.tableNumber}</Text>}
+      <Action kind="outline" label="Share meeting directions" press={() => {
+        void Share.share({ message: meetingNote(lunch) }).catch(() => Alert.alert("Meeting directions", meetingNote(lunch)));
+      }}/>
       <Action kind="primary" label="Back to lunch" press={toggleSign}/>
     </ScrollView>
   );
