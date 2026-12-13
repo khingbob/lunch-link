@@ -1,3 +1,5 @@
+import { ended } from "./lunch";
+import { campusNow } from "./clock";
 import type * as React from "react";
 import { attending, type Demo } from "./bookings";
 import { dateKey, type Lobby } from "./lunch";
@@ -111,9 +113,9 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
     }
 
-    const waiting = state.lobbies.filter(l => l.waitlist && l.date >= dateKey());
+    const waiting = state.lobbies.filter(l => l.waitlist && !ended(l));
     const offered = waiting.find(l => l.waitlist?.offered);
-    const completed = checkReunions ? state.lobbies.filter(l => shared(l) && attending(l) && lunchEnd(l) <= Date.now()) : [];
+    const completed = checkReunions ? state.lobbies.filter(l => shared(l) && attending(l) && lunchEnd(l) <= campusNow()) : [];
     const watched = [...new Set([activeCode, ...waiting.map(l => l.inviteCode), ...completed.map(l => l.inviteCode)])].filter(Boolean).join(",");
     useEffect(() => {
       if (!watched || !state.user) return;

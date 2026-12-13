@@ -1,3 +1,4 @@
+import { ended } from "./lunch";
 import type { Demo } from "./bookings";
 import { inviteBlock } from "./invitations";
 import { dateKey, getPastLunchMates, joinLobby, type Lobby } from "./lunch";
@@ -8,7 +9,7 @@ export function pairFriends({ user, lobbies, friends }: Demo) {
 }
 
 export function pairBlock({ user, lobbies }: Demo, lunch: Lobby) {
-  if (!user || lunch.date < dateKey()) return "This lunch is unavailable.";
+  if (!user || ended(lunch)) return "This lunch is unavailable.";
   if (lunch.capacity - lunch.members.length < 2) return "You need two open seats to join together.";
   return inviteBlock(lobbies, lunch, user);
 }

@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import { attending, type Demo } from "./bookings";
 import { lunchEnd } from "./chat";
 import { friendlyDate, LUNCH_MINUTES, MENSAS, meetingPoint, type Lobby, type Mensa } from "./lunch";
@@ -39,7 +40,7 @@ const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-export function reminderPlans(state: ReminderState, now = Date.now()) {
+export function reminderPlans(state: ReminderState, now = campusNow()) {
   const minutes = alarmMinutes(state);
   if (!state.user) return [];
   return state.lobbies.flatMap(lunch => {
@@ -60,7 +61,7 @@ type Plan = ReturnType<typeof reminderPlans>[number];
 
 export function reminderPreview(plan?: Plan) {
   if (!plan) return "Join a lunch to see when to leave.";
-  const when = plan.leaveAt <= Date.now() ? "Leave now" : `${friendlyDate(plan.lunch.date)} · Leave at ${plan.leaveTime}`;
+  const when = plan.leaveAt <= campusNow() ? "Leave now" : `${friendlyDate(plan.lunch.date)} · Leave at ${plan.leaveTime}`;
   return `${when} for ${plan.lunch.location} · Lunch at ${plan.lunch.time}`;
 }
 
@@ -69,7 +70,7 @@ export function reminderPreview(plan?: Plan) {
 export function reminderLog(read: () => string | null, write: (data: string) => void) {
   const memory = new Map<string, number>();
   return (plan: Plan) => {
-    const now = Date.now();
+    const now = campusNow();
     if (now < plan.leaveAt || now >= plan.start) return false;
     try {
       const saved = JSON.parse(read() || "{}");
@@ -93,7 +94,7 @@ export function watchReminders(state: ReminderState, notify: (plan: Plan) => voi
   function stop() { clearTimeout(timer); }
   function check() {
     stop();
-    const now = Date.now();
+    const now = campusNow();
     for (const plan of reminderPlans(state, now)) {
       if (plan.leaveAt > now) {
         timer = setTimeout(check, Math.min(plan.leaveAt - now, 2_147_483_647));

@@ -1,3 +1,4 @@
+import { campusNow } from "../packages/lunch-core/src/clock";
 import { useMemo, useRef, useState } from "react";
 import { Copy, QrCode } from "lucide-react";
 import { toQR } from "toqr";
@@ -61,7 +62,7 @@ import { lunchEnd } from "../packages/lunch-core/src/chat";
 export function PlusOne({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
-  if (lunch.members.length >= lunch.capacity || lunch.reserved || Date.now() >= lunchEnd(lunch)) return null;
+  if (lunch.members.length >= lunch.capacity || lunch.reserved || campusNow() >= lunchEnd(lunch)) return null;
   return <details className="group-names plus-one">
     <summary>Plus One · Invite without signup</summary>
     <p className="lunch-note">One guest can use this link. Their seat is taken only when they join.</p>

@@ -1,3 +1,4 @@
+import { ended } from "./lunch";
 import { invitationLunch, type FriendInvite } from "./invitations";
 import { seriesDates } from "./series";
 import { restoreTimetable, restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
@@ -109,7 +110,7 @@ export function restoreDemo(raw: string | null) {
 export function suggestedStart(lobbies: Lobby[], date: string, availability: LunchHours) {
   const window = Array.isArray(availability) || availability?.date === date ? availability : null;
   const free = LUNCH_TIMES.filter((time) =>
-    fitsHours({ date, time }, window) &&
+    !ended({ date, time }) && fitsHours({ date, time }, window) &&
     !hasOverlap(lobbies, { date, time }, [DEMO_USER.id]),
   );
   return !window && free.includes("12:00") ? "12:00" : free[0];

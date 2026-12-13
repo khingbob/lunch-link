@@ -1,3 +1,4 @@
+import { ended } from "./lunch";
 import {
   dateKey, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, normalizeLanguages, occupiedTables,
   TABLE_NUMBERS, type Lobby, type NewLobby,
@@ -13,7 +14,8 @@ export function inspectHostDraft(lobbies: Lobby[], draft: NewLobby, frequency: F
   const members = original?.members.map(member => member.id) ?? [DEMO_USER.id];
   const moved = !original || original.date !== draft.date || original.time !== draft.time;
   let timing = !dates.length || draft.date < dateKey() ? "Choose today or a future date." :
-    !LUNCH_TIMES.includes(draft.time) ? "Choose a lunch time or try another date." : "";
+    !LUNCH_TIMES.includes(draft.time) ? "Choose a lunch time or try another date." :
+    ended(draft) ? "This lunch has ended. Pick a later time or another day." : "";
   if (!timing) {
     for (const date of dates) {
       const slot = { id: original?.id, time: draft.time, location: draft.location, date };

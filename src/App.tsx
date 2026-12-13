@@ -1,3 +1,4 @@
+import { campusNow } from "../packages/lunch-core/src/clock";
 import { reunionDraft } from "../packages/lunch-core/src/reunionDraft";
 import { exploreOptions } from "../packages/lunch-core/src/explore";
 import { hostSteps, inspectHostDraft } from "../packages/lunch-core/src/hosting";
@@ -69,7 +70,7 @@ import {
 import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
-  assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
+  assertNoOverlap, assertTableFree, dateKey, ended, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreStudent,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries,
@@ -215,7 +216,7 @@ function LobbyCard({
   const joined = lobby.members.some((member) => member.id === user?.id);
   const full = lobby.reserved || lobby.members.length >= lobby.capacity;
   const almostFull = lobby.capacity - lobby.members.length <= 2 && !full;
-  const past = lobby.date < dateKey();
+  const past = ended(lobby);
   const friends = match?.friendsAtTable.map((member) => member.name).join(" and ");
   const familiar = match?.pastLunchMates.map((member) => member.name).join(" and ");
   const matchReason = friends ? `Friends at this table: ${friends}` : familiar ? `Past lunch with ${familiar}` : null;
@@ -607,7 +608,7 @@ export default function App() {
     lobby.members.some((member) => member.id === state.user?.id),
   );
   const upcoming = myLunches
-    .filter((lobby) => lobby.date >= dateKey())
+    .filter((lobby) => !ended(lobby))
     .sort((first, second) =>
       `${first.date}${first.time}`.localeCompare(
         `${second.date}${second.time}`,
@@ -805,7 +806,8 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   async function join(lobby: Lobby, code?: string, regular = false) {
-    if (!state.user || lobby.date < today) return;
+    if (!state.user) return;
+    if (ended(lobby)) return void toast.error("This lunch has ended.");
     try {
       const lobbies = joinSeries(state.lobbies, lobby, state.user, regular, shared(lobby) ? lobby.inviteCode : code);
       if (!await rooms.book({ ...state, lobbies })) return;
@@ -946,7 +948,7 @@ export default function App() {
     visibleLobbies = visibleLobbies.filter(
       (lobby) =>
         lobby.location === activeMensa &&
-        lobby.date === day &&
+        lobby.date === day && !ended(lobby) &&
         (category === "All lunches" || lobby.category === category) &&
         fitsHours(lobby, availability) &&
         (!regularOnly || lobby.series) &&
@@ -959,8 +961,8 @@ export default function App() {
       lunchTab === "hosting"
         ? lobby.host.id === state.user?.id
         : lunchTab === "upcoming"
-          ? lobby.date >= today
-          : lunchTab === "past" ? lobby.date < today : true,
+          ? !ended(lobby)
+          : lunchTab === "past" ? ended(lobby) : true,
     );
   const search = query.trim().toLowerCase();
   function matchesSearch(lobby: Lobby) {
@@ -1004,7 +1006,7 @@ export default function App() {
   const remaining = selected ? seriesFrom(state.lobbies, selected) : [];
   const bookedDates = remaining.filter(lunch => lunch.members.some(m => m.id === state.user?.id));
   const isHost = selected?.host.id === state.user?.id;
-  const isPast = Boolean(selected && selected.date < today);
+  const isPast = Boolean(selected && ended(selected));
   const conflict = selected && !isJoined && hasOverlap(state.lobbies, selected, [DEMO_USER.id]);
   const showingSign = modal === "sign" && selected && isJoined && !isPast;
   useEffect(() => {
@@ -1561,7 +1563,7 @@ export default function App() {
                   <div className="booking-nav" role="group" aria-label="Lunch details">
                     {(["Overview", "Chat", "Invite", "Manage"] as const).map(tab => (
                       <button key={tab} aria-pressed={tab === detailView} onClick={() => { setExpand(undefined); setDetailView(tab);
-                        if (tab === "Chat" && !rooms.reply && Date.now() < lunchEnd(selected)) void rooms.connect(selected); }}>
+                        if (tab === "Chat" && !rooms.reply && campusNow() < lunchEnd(selected)) void rooms.connect(selected); }}>
                         {tab}
                       </button>
                     ))}

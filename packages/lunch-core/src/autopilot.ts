@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import { attending, type Demo } from "./bookings";
 import { DEMO_USER, fitsHours, recommendLunches, timeEnd, userMensa, type Lobby } from "./lunch";
 import { lunchHours } from "./schedule";
@@ -52,7 +53,7 @@ function strings(input: unknown) {
 }
 
 // Only decisions are persisted. Rebuild the proposals against current openings on every visit.
-export function pilotPlan(state: PilotDemo, now = new Date()) {
+export function pilotPlan(state: PilotDemo, now = new Date(campusNow())) {
   const saved = state.autopilot;
   const enabled = saved?.enabled === true && !!state.user && !!state.preferences;
   const weekly = saved && weeklyTargets.includes(saved.weekly) ? saved.weekly : 1;
@@ -63,7 +64,7 @@ export function pilotPlan(state: PilotDemo, now = new Date()) {
   const bookings = state.lobbies.filter(l => l.id !== "demo-past-1" && attending(l));
   const bookedDates = new Set(bookings.map(l => l.date));
   const candidates = enabled && state.preferences
-    ? recommendLunches(state.lobbies, state.preferences, DEMO_USER.id, { today, friends: state.friends, variety: state.variety })
+    ? recommendLunches(state.lobbies, state.preferences, DEMO_USER.id, { today, now: now.getTime(), friends: state.friends, variety: state.variety })
       .filter(({ lobby }) => lobby.date < end && (lobby.date > today || lobby.time > time) &&
         !bookedDates.has(lobby.date) && fitsHours(lobby, lunchHours(state, lobby.date)))
     : [];

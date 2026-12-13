@@ -1,3 +1,4 @@
+import { campusNow } from "../../packages/lunch-core/src/clock";
 import { useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { timeEnd, type Lobby } from "@lunchlink/core";
@@ -9,7 +10,7 @@ export function Chat({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const closed = rooms.reply?.chatEnded || Date.now() >= lunchEnd(lunch);
+  const closed = rooms.reply?.chatEnded || campusNow() >= lunchEnd(lunch);
   return <View style={s.stack}>
     <Action label={open ? "Hide group chat" : "Group chat"} press={() => {
       if (!open && !closed && !rooms.reply) void rooms.connect(lunch);

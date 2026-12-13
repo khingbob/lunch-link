@@ -97,7 +97,7 @@ function guestRequest(rooms: Map<string, Room>, input: GuestRequest, at: number)
     }
     checkGuestSeat(room);
     const member = { id: "guest-" + randomBytes(10).toString("hex"), name, avatar: DEMO_USER.avatar };
-    room.lunch = joinLobby(room.lunch, member, room.lunch.inviteCode);
+    room.lunch = joinLobby(room.lunch, member, room.lunch.inviteCode, at);
     link.client = client;
     link.member = member;
   }
@@ -152,6 +152,7 @@ export function createRooms(now = Date.now) {
     const joined = lunch.members.some(m => m.id === guest?.id);
     if (room.cancelled && op !== "get") throw new Error("This lunch was cancelled.");
 
+    if (chatEnded && ["join", "acceptFriend", "wait", "arrival"].includes(op)) throw new Error("This lunch has ended.");
     switch (op) {
       case "open":
       case "get":
@@ -195,8 +196,8 @@ export function createRooms(now = Date.now) {
         if (lunch.members.length + needed > lunch.capacity) throw new Error("This table is full.");
         if (seats(room, client).available < needed) throw new Error("Seats are reserved for the waitlist.");
         guest ??= addGuest(room, client);
-        const next = joinLobby(lunch, guest, code);
-        room.lunch = friend ? joinLobby(next, friend, code) : next;
+        const next = joinLobby(lunch, guest, code, at);
+        room.lunch = friend ? joinLobby(next, friend, code, at) : next;
         room.queue = room.queue.filter(id => id !== client);
         break;
       }

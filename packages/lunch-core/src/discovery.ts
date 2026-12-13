@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import { fitsHours, type Lobby, type recommendLunches, type LunchHours } from "./lunch";
 
 export type Match = ReturnType<typeof recommendLunches>[number];
@@ -52,7 +53,7 @@ export function surprisePick(matches: Match[], date: string, window: LunchHours,
 }
 
 // Compare campus wall times even when a student’s phone is set to a different zone.
-export function lastMinute(matches: Match[], now = new Date()) {
+export function lastMinute(matches: Match[], now = new Date(campusNow())) {
   const parts = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "medium", hourCycle: "h23",
   }).formatToParts(now);

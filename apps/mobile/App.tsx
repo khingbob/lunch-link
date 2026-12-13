@@ -13,7 +13,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, ended, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
@@ -79,7 +79,7 @@ function LunchLink() {
     ]);
   }, [rooms.offered?.id]);
   useReminderWatch({ state, onOpen: open });
-  const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
+  const mine = lobbies.filter(l => attending(l) && !ended(l))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && fitsHours(l, hours));
   const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends, variety: state.variety });
@@ -221,7 +221,7 @@ function LunchLink() {
         <Text style={s.title}>Lunch history</Text>
         <Recap state={state}/>
         <Text style={s.h2}>Past lunches</Text>
-        {lobbies.filter(l => attending(l) && l.date < dateKey()).sort((a,b) => b.date.localeCompare(a.date)).map(l =>
+        {lobbies.filter(l => attending(l) && ended(l)).sort((a,b) => b.date.localeCompare(a.date)).map(l =>
           <View key={l.id} style={s.item}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: noteId === l.id }}
               onPress={() => setNoteId(noteId === l.id ? "" : l.id)}>

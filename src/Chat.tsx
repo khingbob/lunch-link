@@ -1,3 +1,4 @@
+import { campusNow } from "../packages/lunch-core/src/clock";
 import { useEffect, useRef, useState } from "react";
 import { timeEnd, type Lobby } from "./model";
 import type { Rooms } from "../packages/lunch-core/src/useRooms";
@@ -10,7 +11,7 @@ export function Chat({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [messages?.at(-1)?.at]);
-  if (rooms.reply?.chatEnded || Date.now() >= lunchEnd(lunch)) {
+  if (rooms.reply?.chatEnded || campusNow() >= lunchEnd(lunch)) {
     return <p className="lunch-note">Lunch has ended. This chat is closed.</p>;
   }
   return <section className="lunch-chat">
