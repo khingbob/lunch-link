@@ -1,6 +1,6 @@
 # LunchLink demo handoff
 
-The latest prototype code is `e2a0146` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
+The latest prototype code is `919304d` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
 
 ## Run locally
 
@@ -9,6 +9,16 @@ Use Node 22.13 or later. Run `npm ci` at the repository root and `npm ci --prefi
 ## Resume here · 13 December 2026
 
 Use the `lunch-link-mobile` worktree on `feature/mobile-demo`. The prototype is the only scope. Use Git CLI and Codex worktrees. Push tested features individually. Do not merge to main without explicit approval. The four local `feature/refine-*` investigations are integrated into the commits below. No separate merge is needed.
+
+### Latest additions · teammate verification pending
+
+The owner asked Codex to stop testing and leave verification to teammates. The following changes were pushed without tests or builds. Use the branch tip. Commit `fae7f91` restores the existing private mutual match module after a filename collision in `6772950`.
+
+- From a booked table sign, share the meeting time, address, landmark and sign with **Share meeting directions**. Web falls back to copying the note. No room code or member list is included.
+- Open a past booking under **My lunches → Past** on web, or **Profile → Lunch history → Past lunches** on mobile. **Plan a reunion** starts an editable invite-only draft using the previous venue and the next free break within a week. It copies no seats, table number, description, chat or private notes. Invite people separately after creating.
+- Add a note of up to 400 characters to a past lunch. It stays in the local demo profile, survives sign-out and is visible to anyone using that profile. Delete notes before sharing a device.
+- A 320px browser check before the stop request found no hosting console errors. The follow-up CSS change shortens the progress marks to keep the counter together.
+- Native project generation ran locally. Android compilation was interrupted at the owner's request. No installed app or physical microphone verification was completed. The results below apply to the previous checkpoint only.
 
 ### Current walkthrough
 
