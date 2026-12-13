@@ -1,6 +1,6 @@
 # LunchLink demo handoff
 
-The latest verified prototype code is `3fea181` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
+The latest prototype code is `65e607e` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
 
 ## Run locally
 
@@ -21,7 +21,21 @@ Use Node 22.13 or later. Run `npm ci` at the repository root and `npm ci --prefi
 - Use only fictional data on a trusted LAN. Shared rooms are unauthenticated and disappear on restart. The clients retain their local bookings. Generate a fresh invitation to share again.
 - Timetable import reads up to four weeks of calendar events on the device. It accepts Munich time, floating local times and UTC, including common daily and weekly repeats. Selected free windows override manual hours. The file and class titles stay off the server.
 
-## Verification at the checkpoint
+## December shortlist checkpoint
+
+Codex implemented the student shortlist on web and native, one push per feature. The owner selected the features and requested a compact demo. See [walkthrough](README.md#try-the-social-features). No new dependencies are needed.
+
+- Discovery defaults to Balanced. Mood is temporary. Familiarity and blind previews persist. Check `recommendLunches` in `lunch.ts` before changing rankings. Autopilot and the concierge use the same eligibility checks.
+- Open `packages/lunch-core/src/concierge.ts` for fallback matching, `server/concierge.ts` for the optional OpenAI request and `apps/mobile/modules/lunch-voice` for system speech. The server reads the process environment. No live key was used. The demo has no account controls or spending limits, so keep it on a trusted network.
+- The live invitation watch is session-only and uses the selected Mensa. Plus One guest links expire with the shared room. Profile recaps use Munich time and assume attendance at the end of a booked lunch. Streaks count weeks with a first meeting. The graph stays collapsed in Profile.
+
+### Verification at 65e607e
+
+247 tests passed, including mocked provider and speech cases. Web build, mobile typecheck and both Expo bundle exports passed. Mocked web and native component checks exercised voice transcript editing on web, break length, search and preview. Native mocks also checked cancellation, preference persistence, booking and chat.
+
+The sandbox blocked Playwright CLI browser launches and localhost requests. The [CLI smoke test](checks/concierge.js) passed syntax checking only. Live microphone, real provider responses, native builds, screen layout and physical device checks remain open for the new flows. Check iOS permission prompts and Android speech cancellation after rebuilding. Recheck on a phone with reduced motion enabled.
+
+## Earlier verification at 3fea181
 
 `npm test` passed 149 tests on Node 26.13.0 with npm 11.20.0. `npm run build` and `npm --prefix apps/mobile run typecheck` passed. Playwright verified registration, venue switching, weekly hours, calendar import and clearing, group selection, paired booking, chat, arrival updates, mutual choices and a cancellation with three independent browser sessions. Phone layouts were checked down to 320 CSS pixels. Native interactions were checked with mocks. Both `npm --prefix apps/mobile run export:ios` and `npm --prefix apps/mobile run export:android` produced JavaScript bundles. Actual device and emulator testing remains open. Simulator access was blocked in the development sandbox.
 
