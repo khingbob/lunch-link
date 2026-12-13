@@ -13,7 +13,9 @@ npm start
 
 Open the bundle in an Expo Go build compatible with SDK 58. To build a local native app instead, run `npm run ios` with Xcode and an iOS simulator or `npm run android` with Android Studio and an emulator or connected Android device. Expo generates the platform projects during those builds.
 
-## Voice input
+## Presentation mode
+
+Select **Start presentation · 11:55** from the landing page or Profile. The app opens a temporary Garching profile. **Reset demo** starts over, and **Exit demo** restores normal local storage. [See the hybrid script](../../presentation/README.md).
 
 ## Connect to other devices
 
@@ -34,7 +36,7 @@ npm run export:android
 
 1. Register with English and **Side projects** at the default Garching venue to see a weekly lunch. Open **Choose dates** and join the series.
 2. Check the first-floor meeting place, display the sign and expand the table map. Reopen the app to check **My lunches**.
-3. Add Lina in **Profile → Friends & past lunch mates**. Open a booking and choose **Invite friends** to try her response locally.
+3. After a completed booking, add a past lunch-mate in **Profile → Friends & past lunch mates**. Open a booking and choose **Invite friends** to try a simulated response locally.
 4. Use **+ Create** on For you to create a lunch at a different time. Choose a meeting place and leave the table blank. Table numbers and indoor directions are fictional.
 5. Under **For you**, tap **Any time** and choose a lunch break. Drag the range or adjust each end in 15-minute steps. Open **Schedule settings → Weekly hours** for chosen days. Use **Search** to browse groups or use **For you → Invite code** for the demo invite `LL-GARCH7`.
 6. Under **Explore lunches**, try **Matching preferences**, **I’m hungry**, **Autopilot** or **Lunch Roulette**. Open a full table to join its waitlist.

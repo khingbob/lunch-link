@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LunchLink · The bird by the stairs</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7ef;color:#143e32;font:1rem/1.45 system-ui,sans-serif}
+main{width:min(94%,1180px);min-height:100dvh;margin:auto;display:grid;grid-template-columns:1fr 42%;align-items:center;gap:4vw}
+section{padding:3vw}
+h1{font-size:clamp(2rem,5.5vw,5rem);letter-spacing:-.05em;line-height:1.04;margin:.5em 0;text-wrap:balance}
+p{font-size:clamp(1.2rem,2vw,2rem);max-width:28ch}
+b{font-size:1.4rem;letter-spacing:-.04em}
+img{display:block;max-height:94dvh;max-width:100%;margin:auto;border-radius:14px;box-shadow:0 12px 50px #17372b1f}
+nav{display:flex;align-items:center;gap:1em;margin-top:3em}
+button{font:inherit;color:white;background:#205744;border:0;border-radius:3em;padding:.6em 1.2em;cursor:pointer}
+button:disabled{opacity:.4}
+@media(max-width:650px){main{grid-template-columns:1fr;gap:0}section{display:flex;justify-content:space-between;align-items:center}nav{margin:0}b{font-size:1rem}h1,p{display:none}img{max-height:84dvh}button{padding:.5em .8em}}
+</style>
+<main>
+<section>
+<b>lunchlink.</b>
+<div aria-live="polite"><h1></h1><p></p></div>
+<nav><button id="prev" aria-label="Previous">←</button><span></span><button id="next">Next →</button></nav>
+</section>
+<img alt="">
+</main>
+<script>
+const frames = [
+  ["pick","Can I join?","Alex has an hour. Sophie’s group welcomes newcomers and has two seats left.","A noon lunch ending at 12:45 matches Alex’s break and interest in making friends."],
+  ["meet","Where do we meet?","At the top of the main stairs, facing the food counters.","Booking confirmation with directions, a bird symbol and arrival buttons."],
+  ["bird","Which group is mine?","Look for the mint green bird.","A large bird sign at the main stairs for table 10."],
+  ["photo","What do I say?","Three people at the table share an interest in photography.","What’s the first thing on campus you’d show a friend in a photo?"]
+];
+let index = 0;
+const el = selector => document.querySelector(selector);
+function show(i) {
+  index = Math.max(0,i % frames.length);
+  const [name,title,copy,description] = frames[index];
+  el("img").src = "screens/"+name+".png";
+  el("img").alt = description;
+  el("h1").textContent = title;
+  el("p").textContent = copy;
+  el("span").textContent = (index+1)+" / "+frames.length;
+  el("#prev").disabled = index === 0;
+  el("#next").textContent = index === frames.length-1 ? "Restart" : "Next →";
+}
+el("#prev").onclick = () => show(index-1);
+el("#next").onclick = () => show(index+1);
+document.onkeydown = event => {
+  if (event.key === "ArrowRight") show(index+1);
+  if (event.key === "ArrowLeft") show(index-1);
+  if (event.key === "Home") show(0);
+};
+show(0);
+</script>
+</html>

@@ -2,6 +2,12 @@
 
 A campus lunch demo with fictional groups at four campus dining halls. Each lunch lasts 45 minutes.
 
+## Monday presentation
+
+Open [the 90-second script](presentation/README.md) for two remote presenters and one in the room. After starting Vite, open [presentation mode](http://localhost:5200/?demo=1) or select **Start presentation · 11:55** on the landing page or in Profile. **Reset demo** restarts with a fresh fictional student. Presentation changes are temporary. Web reloads reset them too. Use **Profile → Exit presentation** to return to your saved profile.
+
+The [offline walkthrough](presentation/backup.html) opens directly from the checkout. Keep its screens folder next to it. Only the call needs internet once dependencies are installed. Live device-to-device features require a shared reachable server.
+
 ## Web demo
 
 ```sh
@@ -17,7 +23,7 @@ Choose **Continue as a demo student** to enter instantly or **Register with my p
 - Try **Garching**, **English** and **Side projects** for the weekly sample. Join one date or the remaining series. **Manage** handles dates, calendar exports, leaving and cancellation.
 - Choose a meeting landmark when hosting. Garching defaults to the main stairs. Everyone sees the landmark and directions, even without a table. After joining, tap **Show table sign** so the group can spot you.
 - At Garching, **Add a table (optional)** adds a destination after the group meets. **Table map** shows one area at a time. Switch areas or jump to any of 96 table numbers. All indoor directions and tables are illustrative. No seats are reserved.
-- After joining, use **Invite** to add a past lunch-mate and open the demo inbox. Try Lina at noon. You can also use **Enter invite code** with `LL-GARCH7`.
+- After joining, use **Invite** to add a past lunch-mate and open the demo inbox. You can also use **Enter invite code** with `LL-GARCH7`.
 - **Create lunch** supports one-time, daily, weekly and fortnightly schedules. Repeating lunches cover four weeks, including weekends for demonstrations.
 
 ## Try the social features
@@ -26,11 +32,11 @@ Choose **Continue as a demo student** to enter instantly or **Register with my p
 - Try **Surprise me** for a different topic or **Lunch Roulette** to preview a compatible trio with two fictional students. Hosts can mark their group **First-timer friendly**.
 - **I’m hungry** looks for a start within 15 minutes or shows the next suitable lunch. Watch for invitations for 15, 30 or 60 minutes with the app open. From a public booking starting within an hour, invite students free now at the same Mensa.
 - **Autopilot** suggests one to three lunches per week around your breaks. Confirm, skip a suggestion, decline a day or pause for the week. Every booking requires confirmation.
-- After joining, try **Lunch DNA**. Some demo groups have a **Secret commonality** to guess. **Invite → Plus One** creates a single-use guest link. The guest takes a seat when they join.
-- Tap the header flame for your streak. In **Profile → Lunch history**, open **Lunch Wrapped** or expand **Friendship graph**. These use completed demo bookings. Attendance is assumed.
+- After joining, use **Reveal icebreaker** for a question based on a shared sample interest or the venue. Expand **Lunch DNA** for details. **Invite → Plus One** creates a single-use guest link. The guest takes a seat when they join.
+- After meeting someone new, tap the header flame for your streak. In **Profile → Lunch history**, open **Lunch Wrapped** or expand **Friendship graph**. These use completed demo bookings. Attendance is assumed.
 - Enable **Smart reminders** and set walking time per Mensa plus a buffer. Keep the app open for alerts. Export a calendar alert for a reminder when LunchLink is closed.
 - Under **Lunch hours → Schedule settings**, import a university calendar (.ics). Review breaks, select dates and apply. Clear the timetable to restore manual hours. Only free windows are saved locally.
-- Add Lina in **Friends**, open a lunch with two free seats and use **Bring a friend**. Confirm that your friend agreed before booking.
+- Add a past lunch-mate in **Friends**, open a lunch with two free seats and use **Bring a friend**. Confirm that your friend agreed before booking.
 - Join tomorrow’s lunch, then open **Invite** and create a QR invite. Scan with a second phone on the same Wi-Fi and join in its browser. Check **Arrivals** and **Chat** on both devices. Messages expire at lunch end. After lunch, **Friends → Lunch again?** shows a match only when both guests choose each other.
 - Try **One more game?** under **Search lunches**. Join the waitlist and simulate a cancellation. A real guest leaving a shared lunch also triggers an offer. Check **My lunches** to accept or decline.
 
