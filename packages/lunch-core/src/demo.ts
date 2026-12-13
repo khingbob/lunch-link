@@ -132,3 +132,13 @@ export function nearestOpening(options: Lobby[], availability: TimeWindow): Lobb
   }
   return nearest;
 }
+
+// Returning demo accounts can keep their existing friends and notes. New students
+// start without the historical fixture used in the original returning-user demo.
+export function restoreStudent(raw: string | null) {
+  const state = restoreDemo(raw);
+  if (!state.friends.length && !state.lunchNotes?.["demo-past-1"]) {
+    state.lobbies = state.lobbies.filter(lunch => lunch.id !== "demo-past-1");
+  }
+  return state;
+}

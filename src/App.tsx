@@ -70,7 +70,7 @@ import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
-  hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreDemo,
+  hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreStudent,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries,
   seriesFrom, type Frequency, activeBreak, withWeeklyBreaks, withDayBreak, type WeeklyHours, respondInvite, sendInvite,
@@ -548,11 +548,11 @@ const useRooms = makeUseRooms({ useEffect, useRef, useState }, window.location.o
   () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"));
 
 export default function App() {
-  const [state, setState] = useState<ReturnType<typeof restoreDemo>>(() => {
+  const [state, setState] = useState<ReturnType<typeof restoreStudent>>(() => {
     try {
-      return restoreDemo(localStorage.getItem(STORAGE_KEY));
+      return restoreStudent(localStorage.getItem(STORAGE_KEY));
     } catch {
-      return restoreDemo(null);
+      return restoreStudent(null);
     }
   });
   const [view, setView] = useState<View>("discover");
@@ -640,7 +640,7 @@ export default function App() {
       setModal("invite");
     }
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) setState(restoreDemo(event.newValue));
+      if (event.key === STORAGE_KEY) setState(restoreStudent(event.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -1265,10 +1265,10 @@ export default function App() {
                 <MensaSelector selected={activeMensa} onSelect={switchMensa}/>
                 <span className="topbar-divider"/>
               </>}
-              <button className="streak-link" aria-label={`Lunch streak, ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
+              {weeks > 0 && <button className="streak-link" aria-label={`Lunch streak, ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
                 onClick={() => setModal("streak")}>
                 <Flame size={18}/>{weeks}
-              </button>
+              </button>}
               <button
                 className="icon-button notification-button"
                 aria-label="Notifications"

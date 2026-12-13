@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { File, Paths } from "expo-file-system";
-import { restoreDemo } from "@lunchlink/core";
+import { restoreStudent } from "@lunchlink/core";
 
 function load() {
   try {
     const file = new File(Paths.document, "lunchlink-demo.json");
-    return { file, demo: restoreDemo(file.exists ? file.textSync() : null) };
+    return { file, demo: restoreStudent(file.exists ? file.textSync() : null) };
   } catch {
-    return { file: null, demo: restoreDemo(null) };
+    return { file: null, demo: restoreStudent(null) };
   }
 }
 

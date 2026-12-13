@@ -172,8 +172,8 @@ function LunchLink() {
     <View style={s.header}>
       <Text style={[s.brand, { fontSize: 21 }]}>lunchlink.</Text>
       {state.user && preferences && !form && <>
-        <Pressable style={s.action} accessibilityRole="button" accessibilityLabel={"Lunch streak, " + weeks + " weeks"}
-          onPress={() => setForm("streak")}><Text style={s.actionText}>🔥 {weeks}</Text></Pressable>
+        {weeks > 0 && <Pressable style={s.action} accessibilityRole="button" accessibilityLabel={"Lunch streak, " + weeks + " weeks"}
+          onPress={() => setForm("streak")}><Text style={s.actionText}>🔥 {weeks}</Text></Pressable>}
         {tab === "For you" ? <Pressable accessibilityRole="button" accessibilityLabel="Campus Mensa"
           style={[s.action, { flexShrink: 1 }]} accessibilityState={{ expanded: venuesOpen }}
           onPress={() => setVenuesOpen(!venuesOpen)}>
