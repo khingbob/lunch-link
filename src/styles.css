@@ -2508,15 +2508,9 @@ button:disabled {
   margin-left: auto;
   min-height: 40px;
 }
-.meetup {
-  border-block: 1px solid var(--border);
-  margin-bottom: 18px;
-  padding-block: 12px;
-  display: flex;
-  gap: 20px;
-  align-items: center;
-}
 .meetup-sign {
+  width: 100%;
+  padding: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2537,28 +2531,7 @@ button:disabled {
   margin-bottom: 4px;
   font-size: 17px;
 }
-.starter {
-  border-left: 1px solid var(--border);
-  padding-left: 20px;
-}
-.starter strong {
-  color: var(--green);
-  font-size: 12px;
-}
-.starter p {
-  font-size: 15px;
-  line-height: 1.4;
-  margin-top: 4px;
-}
-.starter button {
-  display: inline-flex;
-  gap: 6px;
-  min-height: 40px;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--green);
-}
+.meetup-sign > svg { margin-left: auto; }
 .dialog.sign-dialog {
   padding: 0;
   border: none;
@@ -2678,20 +2651,6 @@ button:disabled {
     padding-inline: 7px;
     font-size: 11px;
   }
-  .meetup {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 14px;
-    padding-bottom: 0;
-  }
-  .meetup-sign > svg {
-    margin-left: auto;
-  }
-  .starter {
-    padding: 12px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
   .dialog.sign-dialog {
     width: 100vw;
     max-width: 100vw;
@@ -2703,12 +2662,6 @@ button:disabled {
     min-height: 100%;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .starter p {
-    animation: registration-enter 200ms var(--ease-out);
-  }
-}
-
 .meeting-spot {
   display: flex;
   gap: 12px;

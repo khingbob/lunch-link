@@ -1580,12 +1580,27 @@ export default function App() {
                         </div>
                       </div>
                     )}
-                    {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
                     {isJoined && !isPast && (
-                      <Meetup key={"meetup-" + selected.id} lunch={selected} onSign={() => showSign(selected)} />
+                      <>
+                        <Meetup lunch={selected} onSign={() => showSign(selected)} />
+                        <fieldset className="arrival-controls">
+                          <legend>Share your arrival</legend>
+                          <div>
+                            {arrivals.map(status => {
+                              const active = rooms.reply?.statuses.you === status;
+                              return <button key={status} aria-pressed={active}
+                                onClick={() => rooms.act(selected, { op: "arrival", status: active ? "" : status })}>
+                                {active && <Check size={14} aria-hidden="true"/>}{status}
+                              </button>;
+                            })}
+                          </div>
+                        </fieldset>
+                        {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
+                        <LunchDNA lunch={selected} state={state}/>
+                      </>
                     )}
-                    {isJoined && !isPast && <LunchDNA lunch={selected} state={state}/>}
-                    {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
+                    {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
+                    {!isJoined && rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
                     {blindPreview(selected, state.blind) ? (
                       <div className="lunch-group">
                         <Users size={20}/>
@@ -1618,49 +1633,35 @@ export default function App() {
                           friends={state.friends} onToggle={changeFriend} />
                       </section>
                     ) : (
-                      <>
-                        <div className="lunch-group">
+                      <details className="group-names lunch-roster" open={expand === "people"}>
+                        <summary className="lunch-group">
                           <AvatarStack members={selected.members}/>
                           <span>
                             <strong>{isHost ? "You’re hosting" : `Hosted by ${selected.host.name}`}</strong>
-                            <small>{selected.members.length} of {selected.capacity} going · {selected.languages.join(", ")}</small>
+                            <small>{selected.members.length} of {selected.capacity} going · {isJoined ? "View arrivals" : selected.languages.join(", ")}</small>
                           </span>
-                        </div>
-                        <details className="group-names" open={expand === "people"}>
-                          <summary>{isJoined ? "Arrivals" + (rooms.reply?.statuses.you ? " · " + rooms.reply.statuses.you : "") : "Who’s going?"}</summary>
-                          {isJoined && (
-                            <div className="category-filters" role="group" aria-label="Share arrival">
-                              {arrivals.map(status => {
-                                const active = rooms.reply?.statuses.you === status;
-                                return <button key={status} aria-pressed={active} className={"category-chip" + (active ? " selected" : "")}
-                                  onClick={() => rooms.act(selected, { op: "arrival", status: active ? "" : status })}>{status}</button>;
-                              })}
+                          <ChevronDown size={16} aria-hidden="true"/>
+                        </summary>
+                        <div className={isJoined ? "member-list arrival-roster" : "member-list"}>
+                          {selected.members.map(member => (
+                            <div key={member.id}>
+                              <Avatar member={member}/>
+                              <span>{member.id === state.user?.id ? "You" : member.name}</span>
+                              {isJoined && rooms.reply?.statuses[member.id] && <small>{rooms.reply.statuses[member.id]}</small>}
                             </div>
-                          )}
-                          <div className={isJoined ? "member-list arrival-roster" : "member-list"}>
-                            {selected.members.map(member => (
-                              <div key={member.id}>
-                                <Avatar member={member}/>
-                                <span>{member.id === state.user?.id ? "You" : member.name}</span>
-                                {isJoined && rooms.reply?.statuses[member.id] && <small>{rooms.reply.statuses[member.id]}</small>}
-                              </div>
-                            ))}
-                          </div>
-                        </details>
-                      </>
+                          ))}
+                        </div>
+                        {isJoined && <>
+                          <p className="lunch-note">{selected.category} · {selected.visibility === "private" ? "Invite only" : "Open table"} · {selected.languages.join(", ")}</p>
+                          {!!selected.tags?.length && <p className="lunch-note">Interests: {selected.tags.join(", ")}</p>}
+                          {selected.description && <p className="lunch-note">{selected.description}</p>}
+                        </>}
+                      </details>
                     )}
                     {!isJoined && selected.newcomers && <p className="welcome-note">First time? Your host welcomes newcomers.</p>}
                     {!isJoined && selected.description && <p className="lunch-note">{selected.description}</p>}
                     {!isJoined && !!selected.tags?.length && (
                       <p className="muted-note">Interests: {selected.tags.join(", ")}</p>
-                    )}
-                    {isJoined && !isPast && (
-                      <details className="group-names">
-                        <summary>About this lunch</summary>
-                        <p className="lunch-note">{selected.category} · {selected.visibility === "private" ? "Invite only" : "Open table"}</p>
-                        {!!selected.tags?.length && <p className="lunch-note">Interests: {selected.tags.join(", ")}</p>}
-                        {selected.description && <p className="lunch-note">{selected.description}</p>}
-                      </details>
                     )}
                     {!isJoined && !isPast && (selected.waitlist || selected.reserved || selected.members.length >= selected.capacity) && (
                       <div className="explore-options">

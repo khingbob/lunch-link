@@ -2,9 +2,9 @@ import { meetingNote } from "../packages/lunch-core/src/meetup";
 import { useState } from "react";
 import {
   ArrowLeft, Bird, Cherry, ChevronRight, Citrus, Clover,
-  Fish, Flower2, Moon, RefreshCw, Sun,
+  Fish, Flower2, Moon, Sun,
 } from "lucide-react";
-import { friendlyDate, lunchMeeting, mensaInfo, signFor, timeEnd, type Category, type Lobby } from "./model";
+import { friendlyDate, lunchMeeting, mensaInfo, signFor, timeEnd, type Lobby } from "./model";
 
 const icons = { Cherry, Clover, Sun, Moon, Fish, Lemon: Citrus, Bird, Flower: Flower2 };
 
@@ -45,73 +45,14 @@ export function TableSign({ lunch, onBack }: { lunch: Lobby; onBack: () => void 
   );
 }
 
-const questions: Record<Category, string[]> = {
-  "Just chatting": [
-    "What’s the best thing you’ve discovered since moving here?",
-    "What do you always make time for, even in exam season?",
-    "If you had a free afternoon in Munich, where would you go?",
-  ],
-  "Tech & ideas": [
-    "What tiny campus annoyance would you build an app for?",
-    "What’s the most useful thing you’ve learned outside a lecture?",
-    "What would you make if you had a weekend in a workshop?",
-  ],
-  "Campus life": [
-    "What’s your favourite quiet corner on campus?",
-    "Which student club would you try with someone from this table?",
-    "What do you wish someone had told you on your first day?",
-  ],
-  Outdoors: [
-    "Which walk would you take a friend on for their first day in Munich?",
-    "What’s your go-to snack on a hike?",
-    "Where’s the best sunset you’ve seen?",
-  ],
-  "Food & culture": [
-    "What’s a dish that instantly reminds you of home?",
-    "Where would you take us for a great meal on a student budget?",
-    "What’s a food combination you love that surprises people?",
-  ],
-  Gaming: [
-    "Which game would you teach the whole table in five minutes?",
-    "What fictional world would you spend a weekend in?",
-    "What’s the funniest way you’ve ever lost a game?",
-  ],
-  "Arts & music": [
-    "What song would you put first on our lunch playlist?",
-    "Which live show would you love to see again?",
-    "What would you try making in a free art class?",
-  ],
-  Sports: [
-    "What sport would you try if everyone there was a beginner?",
-    "What’s your favourite way to unwind after lectures?",
-    "Which game would you travel to see in person?",
-  ],
-  "Books & film": [
-    "Which film do you wish you could see for the first time again?",
-    "Which fictional character would fit right in at this table?",
-    "What book would you lend a new friend?",
-  ],
-};
-
 export function Meetup({ lunch, onSign }: { lunch: Lobby; onSign: () => void }) {
-  const [index, setIndex] = useState(0);
-  const prompts = questions[lunch.category];
   const { paper, ink, name } = signFor(lunch.id);
   const Icon = icons[name];
   return (
-    <div className="meetup">
-      <button className="meetup-sign" onClick={onSign} aria-label="Show table sign">
-        <span style={{ backgroundColor: paper, color: ink }}><Icon size={28} /></span>
-        <span><strong>Show table sign</strong>Look for the {name.toLowerCase()} symbol</span>
-        <ChevronRight size={18} />
-      </button>
-      <details className="starter">
-        <summary>Conversation starter</summary>
-        <div aria-live="polite"><p key={index}>{prompts[index]}</p></div>
-        <button onClick={() => setIndex((index + 1) % prompts.length)}>
-          <RefreshCw size={14} /> Next question
-        </button>
-      </details>
-    </div>
+    <button className="meetup-sign" onClick={onSign} aria-label="Show table sign">
+      <span style={{ backgroundColor: paper, color: ink }}><Icon size={28} /></span>
+      <span><strong>Show table sign</strong>Look for the {name.toLowerCase()} symbol</span>
+      <ChevronRight size={18} />
+    </button>
   );
 }

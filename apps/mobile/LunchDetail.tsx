@@ -74,35 +74,39 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
         <Text style={s.text}>{spot.directions}</Text>
       </View>
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
+      {joined && <View style={s.stack}>
+        <Text style={s.note}>Share your arrival</Text>
+        <View style={s.row}>
+          {arrivals.map(status => {
+            const active = rooms.reply?.statuses.you === status;
+            return <Action key={status} label={status} selected={active} kind="outline"
+              press={() => rooms.act(lunch, { op: "arrival", status: active ? "" : status })}/>;
+          })}
+        </View>
+      </View>}
+      {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
+      {joined && <LunchDNA lunch={lunch} state={state}/>}
       {venue.hasTableMap && lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
       {!joined && lunch.newcomers && <Text style={s.note}>Your host welcomes first-timers.</Text>}
-      {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
-      {joined && <View style={s.stack}>
-        <Action label={(showArrival ? "Hide arrivals" : "Arrivals") + (rooms.reply?.statuses.you ? " · " + rooms.reply.statuses.you : "")}
+      {joined && <Chat lunch={lunch} rooms={rooms}/>}
+      {joined ? <View style={s.stack}>
+        <Action label={showArrival ? "Hide group details" : `View arrivals · ${lunch.members.length} of ${lunch.capacity} going`}
           press={() => setShowArrival(!showArrival)}/>
         {showArrival && <>
-          <View style={s.row}>
-            {arrivals.map(status => {
-              const active = rooms.reply?.statuses.you === status;
-              return <Action key={status} label={status} selected={active}
-                press={() => rooms.act(lunch, { op: "arrival", status: active ? "" : status })}/>;
-            })}
-          </View>
+          <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
           {lunch.members.map(m => <Text style={s.text} key={m.id}>
             {m.id === DEMO_USER.id ? "You" : m.name} · {rooms.reply?.statuses[m.id] ?? "—"}
           </Text>)}
+          {!!lunch.description && <Text style={s.text}>{lunch.description}</Text>}
         </>}
-      </View>}
-      {joined && <Chat lunch={lunch} rooms={rooms}/>}
-      {joined && <LunchDNA lunch={lunch} state={state}/>}
-      {state.blind && !joined ? <>
+      </View> : state.blind ? <>
         <Text style={s.text}>Meet your group after joining</Text>
         <Text style={s.note}>{lunch.members.length} of {lunch.capacity} going · {lunch.languages.join(", ")}</Text>
       </> : <>
-      <People lunch={lunch}/>
-      <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
+        <People lunch={lunch}/>
+        <Text style={s.note}>Hosted by {lunch.host.name} · {lunch.languages.join(", ")}</Text>
       </>}
-      {!!lunch.tags?.length && <Text style={s.note}>Interests: {lunch.tags.join(", ")}</Text>}
+      {(!joined || showArrival) && !!lunch.tags?.length && <Text style={s.note}>Interests: {lunch.tags.join(", ")}</Text>}
       {!joined && !!lunch.description && <Text style={s.text}>{lunch.description}</Text>}
       {dates.length > 1 && (
         <View style={s.stack}>
