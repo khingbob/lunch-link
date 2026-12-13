@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DEMO_USER, restoreDemo, type Lobby, type Member } from "./model";
 import { friendshipGraph, recap } from "../packages/lunch-core/src/recap";
-import { Recap } from "./Recap";
+import { Recap, Streak } from "./Recap";
 
 const demo = { ...restoreDemo(null), user: DEMO_USER };
 const [sample] = demo.lobbies;
@@ -43,7 +43,7 @@ describe("Lunch streak", () => {
   });
 
   it("gives a new account a way to start", () => {
-    const html = renderToStaticMarkup(createElement(Recap, { state: { ...demo, lobbies: [] } }));
+    const html = renderToStaticMarkup(createElement(Streak, { state: { ...demo, lobbies: [] } }));
     expect(html).toContain("Lunch streak");
     expect(html).toContain("someone new");
   });

@@ -4,13 +4,10 @@ import type { Demo } from "@lunchlink/core";
 import { friendshipGraph, recap } from "../../packages/lunch-core/src/recap";
 import { Action, s } from "./ui";
 
-export function Recap({ state }: { state: Demo }) {
-  const { streak, wrapped, mates } = recap(state);
-  const [graphOpen, setGraphOpen] = useState(false);
-  const [page, setPage] = useState<number | null>(null);
-  const slide = page === null ? null : wrapped.slides[page];
+export function Streak({ state }: { state: Demo }) {
+  const { streak } = recap(state);
   return (
-    <View style={s.item}>
+    <View style={s.stack}>
       <View style={s.row}>
         <Text accessibilityRole="header" style={s.h2}>Lunch streak</Text>
         <Text style={s.actionText}>{streak.current} {streak.current === 1 ? "week" : "weeks"}</Text>
@@ -22,6 +19,17 @@ export function Recap({ state }: { state: Demo }) {
         <Text style={s.note}>Last 6 weeks</Text><Text style={s.note}>Best · {streak.best}</Text>
       </View>
       <Text style={s.note}>{streak.message}</Text>
+    </View>
+  );
+}
+
+export function Recap({ state }: { state: Demo }) {
+  const { wrapped, mates } = recap(state);
+  const [graphOpen, setGraphOpen] = useState(false);
+  const [page, setPage] = useState<number | null>(null);
+  const slide = page === null ? null : wrapped.slides[page];
+  return (
+    <View style={s.item}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: page !== null }}
         style={[s.action, r.toggle]} onPress={() => setPage(page === null ? 0 : null)}>
         <Text style={s.actionText}>✦  Lunch Wrapped</Text>

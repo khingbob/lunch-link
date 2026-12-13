@@ -4,7 +4,9 @@ import { Autopilot, pilotSummary } from "./Autopilot";
 import { ReminderWatch, Reminders } from "./Reminders";
 import { alarmMinutes } from "../packages/lunch-core/src/reminders";
 import { LunchDNA } from "./LunchDNA";
-import { Recap } from "./Recap";
+import "./navigation.css";
+import { recap } from "../packages/lunch-core/src/recap";
+import { Recap, Streak } from "./Recap";
 import { Chat } from "./Chat";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
 import { InviteQR, PlusOne } from "./InviteQR";
@@ -35,6 +37,7 @@ import {
   Coffee,
   Compass,
   Copy,
+  Flame,
   Globe2,
   GraduationCap,
   Heart,
@@ -95,6 +98,8 @@ type Modal =
   | "feedback"
   | "notifications"
   | "profile"
+  | "history"
+  | "streak"
   | "hours"
   | "friends"
   | "matching"
@@ -1028,7 +1033,9 @@ export default function App() {
     pilot: "Small tables. A big hello.",
     feedback: "How was your lunch break?",
     notifications: "A little campus catch-up.",
-    profile: "Nice to meet you, Alex.",
+    profile: "Your profile",
+    history: "Lunch history",
+    streak: "Your streak",
     friends: "Your friends",
     matching: "Matching preferences",
     concierge: "Lunch concierge",
@@ -1053,7 +1060,9 @@ export default function App() {
     pilot: `Small-group lunches at ${venue.name}.`,
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
-    profile: "Your fictional student account.",
+    profile: "Demo student account",
+    history: "Look back at your semester and the people you’ve met.",
+    streak: "Meet someone new each week to build your streak.",
     matching: "Adjust your suggestions without changing your lunch hours.",
     concierge: "Tell me when you’re free and what you’re in the mood for.",
     hungry: "Last-minute lunches at " + activeMensa + ".",
@@ -1123,6 +1132,7 @@ export default function App() {
     );
   }
 
+  const weeks = recap(state).streak.current;
   const sidebarContent = (
     <>
       <button
@@ -1273,6 +1283,10 @@ export default function App() {
                 <ChevronDown size={13} />
               </button>
               <span className="topbar-divider" />
+              <button className="streak-link" aria-label={`Lunch streak, ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
+                onClick={() => setModal("streak")}>
+                <Flame size={18}/>{weeks}
+              </button>
               <button
                 className="icon-button notification-button"
                 aria-label="Notifications"
@@ -1514,7 +1528,7 @@ export default function App() {
             >
               <X size={20} />
             </Dialog.Close>
-            <div className={showingSign ? "sr-only" : "dialog-heading"}>
+            <div className={showingSign || modal === "profile" ? "sr-only" : "dialog-heading"}>
               <span className="dialog-kicker" aria-live="polite">
                 {modal === "detail" && selected ? (
                   isPast ? "PAST LUNCH" : isJoined ? (
@@ -2106,61 +2120,39 @@ export default function App() {
                 )}
               </div>
             )}
+            {modal === "streak" && <Streak state={state}/>}
+            {modal === "history" && <>
+              <Recap state={state}/>
+              <button className="text-button" onClick={() => setModal("profile")}>Back to profile</button>
+            </>}
             {modal === "profile" && (
-              <div className="profile-content">
-                <Avatar member={state.user ?? DEMO_USER} />
-                <h3>Alex Morgan</h3>
-                <p>Informatics &middot; {venue.name}</p>
-                <span className="badge">
-                  <GraduationCap size={14} />
-                  Demo student account
-                </span>
-                <div className="profile-stats">
-                  <span>
-                    <b>{myLunches.length}</b>Lunch plans
-                  </span>
-                  <span>
-                    <b>{friends.length}</b>Friends
-                  </span>
-                  <span>
-                    <b>
-                      {
-                        myLunches.filter(
-                          (lobby) => lobby.host.id === state.user?.id,
-                        ).length
-                      }
-                    </b>
-                    Tables hosted
-                  </span>
+              <div className="account-menu">
+                <div className="account-identity">
+                  <Avatar member={state.user}/>
+                  <div><h3>{state.user.name}</h3><span>Informatics · Demo student</span></div>
                 </div>
-                <Reminders state={state} onChange={setState}/>
-                <Recap state={state}/>
-                <p className="muted-note">
-                  This profile is a demo. Enrollment is not verified. Shared lunches sync through the demo server. Preferences and feedback stay on this device.
-                </p>
-                <button
-                  className="button primary full-width"
-                  onClick={() => {
-                    setModal(null);
-                    setRegistering(true);
-                  }}
-                >
-                  Edit preferences
+                <div className="profile-stats">
+                  <span><b>{myLunches.length}</b>Lunch plans</span>
+                  <span><b>{friends.length}</b>Friends</span>
+                  <span><b>{myLunches.filter(l => l.host.id === state.user?.id).length}</b>Hosted</span>
+                </div>
+                <button onClick={() => { setModal(null); setRegistering(true); }}>
+                  <SlidersHorizontal/> Edit preferences <ChevronRight/>
                 </button>
-                <button className="button secondary full-width" onClick={() => editHours(true)}>
-                  <CalendarDays size={16} /> Weekly hours
+                <button onClick={() => editHours(true)}>
+                  <CalendarDays/> Schedule settings <ChevronRight/>
                 </button>
-                <button
-                  className="button secondary full-width"
-                  onClick={() => {
-                    setState((current) => ({ ...current, user: null }));
-                    setModal(null);
-                    toast("You have signed out of the demo.");
-                  }}
-                >
-                  <LogOut size={16} />
-                  Sign out
+                <button onClick={() => setModal("notifications")}>
+                  <Bell/> Smart reminders <ChevronRight/>
                 </button>
+                <button onClick={() => setModal("history")}>
+                  <Sparkles/> Lunch history <ChevronRight/>
+                </button>
+                <button className="account-exit" onClick={() => {
+                  setState(current => ({ ...current, user: null }));
+                  setModal(null);
+                  toast("You have signed out of the demo.");
+                }}><LogOut/> Sign out</button>
               </div>
             )}
             {(modal === "leave" || modal === "cancel") && selected && isJoined && !isPast && (

@@ -2,7 +2,8 @@ import { Concierge } from "./Concierge";
 import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { useReminderWatch, Reminders } from "./Reminders";
-import { Recap } from "./Recap";
+import { recap } from "../../packages/lunch-core/src/recap";
+import { Recap, Streak } from "./Recap";
 import { Roulette } from "./Roulette";
 import Constants from "expo-constants";
 import { makeUseRooms, shared } from "../../packages/lunch-core/src/useRooms";
@@ -49,7 +50,7 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"history" | "streak" | "reminders" | "friends" | "matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
@@ -156,10 +157,15 @@ function LunchLink() {
   if (selected) return <LunchDetail rooms={rooms} lunch={selected} code={shared(selected) ? selected.inviteCode : code} state={state} update={setState} back={back}
     join={regular => join(selected, regular)} signing={signing} toggleSign={() => setSigning(!signing)}/>;
 
+  const weeks = recap(state).streak.current;
   const header = (
     <View style={s.header}>
       <Text style={s.brand}>lunchlink.</Text>
-      {preferences && !form && <Action label="+ Host lunch" press={() => setForm("host")}/>}
+      {state.user && !form && <View style={s.inline}>
+        <Pressable style={s.action} accessibilityRole="button" accessibilityLabel={"Lunch streak, " + weeks + " weeks"}
+          onPress={() => setForm("streak")}><Text style={s.actionText}>🔥 {weeks}</Text></Pressable>
+        <Action label="+ Host lunch" press={() => setForm("host")}/>
+      </View>}
     </View>
   );
   if (!preferences || form === "preferences") return (
@@ -182,6 +188,34 @@ function LunchLink() {
       />
     </>
   );
+  if (form === "history" || form === "streak" || form === "reminders" || form === "friends") {
+    return <ScrollView contentContainerStyle={s.body}>
+      <Action label={form === "streak" ? "‹ Back" : "‹ Profile"} press={back}/>
+      {form === "streak" && <Streak state={state}/>}
+      {form === "history" && <><Text style={s.title}>Lunch history</Text><Recap state={state}/></>}
+      {form === "reminders" && <Reminders state={state} onChange={setState}/>}
+      {form === "friends" && <>
+        <Action kind="outline" label={again ? "Hide private choices" : "Lunch again?"} press={() => setAgain(!again)}/>
+        {again && <LunchAgain rooms={rooms} state={state} onChange={setState}/>}
+        <Text style={s.h2}>Past lunch mates</Text>
+        {mates.map(mate => {
+          const friend = friends.includes(mate.id);
+          return (
+            <View key={mate.id} style={s.row}>
+              <Text style={s.text}>{mate.name}</Text>
+              <Action kind="outline" label={friend ? "Remove friend" : "Add friend"} press={() => {
+                setState({ ...state,
+                  friends: friend ? friends.filter(id => id !== mate.id) : [...friends, mate.id],
+                  invitations: state.invitations.filter(i => i.friendId !== mate.id),
+                });
+                setPassed([]);
+              }}/>
+            </View>
+          );
+        })}
+      </>}
+    </ScrollView>;
+  }
   if (form === "matching") return <ScrollView contentContainerStyle={s.body}>
     <Action label="‹ Explore" press={back}/>
     <Text style={s.title}>Matching preferences</Text>
@@ -385,26 +419,9 @@ function LunchLink() {
             <Text style={s.text}>{venue.name}</Text>
             <Text style={s.note}>{preferences.languages.join(", ") || "All languages"} · {chosenInterests.join(", ") || "All interests"}</Text>
             <Action kind="outline" label="Edit Mensa & preferences" press={() => setForm("preferences")}/>
-            <Action kind="outline" label={again ? "Hide private choices" : "Lunch again?"} press={() => setAgain(!again)}/>
-            {again && <LunchAgain rooms={rooms} state={state} onChange={setState}/>}
-            <Reminders state={state} onChange={setState}/>
-            <Recap state={state}/>
-            <Text style={s.h2}>Past lunch mates</Text>
-            {mates.map(mate => {
-              const friend = friends.includes(mate.id);
-              return (
-                <View key={mate.id} style={s.row}>
-                  <Text style={s.text}>{mate.name}</Text>
-                  <Action kind="outline" label={friend ? "Remove friend" : "Add friend"} press={() => {
-                    setState({ ...state,
-                      friends: friend ? friends.filter(id => id !== mate.id) : [...friends, mate.id],
-                      invitations: state.invitations.filter(i => i.friendId !== mate.id),
-                    });
-                    setPassed([]);
-                  }}/>
-                </View>
-              );
-            })}
+            <Action label="Friends & past lunch mates" press={() => setForm("friends")}/>
+            <Action label="Smart reminders" press={() => setForm("reminders")}/>
+            <Action label="Lunch history" press={() => setForm("history")}/>
             <Text style={s.note}>Demo account · Shared lunches use the demo server.</Text>
           </>
         )}
