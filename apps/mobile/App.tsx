@@ -440,9 +440,9 @@ function LunchLink() {
               <Text style={s.kicker}>{booking ? "You’re going" : `Pick ${passed.length + 1} of ${total}`} · {feature.time}–{timeEnd(feature.time)}</Text>
               <Text style={s.title} accessibilityRole="header">{feature.title}</Text>
               <Text style={s.text}>{booking ? `Meet by the ${lunchMeeting(booking).name.toLowerCase()} · ${mensaInfo(booking.location).floor}` : feature.description || feature.category}</Text>
-              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick, state.blind)}</Text>
+              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick, state.blind, hours)}</Text>
             </View>
-            {!booking && feature.newcomers && <Text style={s.note}>First-timer friendly</Text>}
+            {!booking && feature.newcomers && <Text style={s.note}>Newcomers welcome</Text>}
             {state.blind && !booking ? <Text style={s.note}>{feature.members.length} of {feature.capacity} going · Blind matching</Text> : <People lunch={feature}/>}
             {booking ? <Action kind="primary" label="View lunch" press={() => open(booking)}/> : (
               <>

@@ -1339,6 +1339,7 @@ export default function App() {
             )}
             {view === "discover" ? (
               <Discover
+                hours={availability}
                 booking={booking}
                 pick={round.pick}
                 total={round.total}
