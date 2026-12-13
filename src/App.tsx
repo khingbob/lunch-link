@@ -69,7 +69,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreDemo,
@@ -1613,6 +1613,19 @@ export default function App() {
                           setReunion(reunionDraft(state, selected));
                           setModal("create");
                         }}><CalendarPlus size={17}/> Plan a reunion</button>
+                        <details className="personal-note">
+                          <summary>{state.lunchNotes?.[selected.id] ? "My note" : "Add a note"}</summary>
+                          <p>Only on this device. Anyone using this demo profile can see it.</p>
+                          <textarea aria-label="My lunch note" rows={3} maxLength={400}
+                            placeholder="What would you like to pick up next time?"
+                            value={state.lunchNotes?.[selected.id] ?? ""}
+                            onChange={event => {
+                              const value = event.currentTarget.value;
+                              setState(current => withLunchNote(current, selected.id, value));
+                            }}/>
+                          {!!state.lunchNotes?.[selected.id] && <button className="text-button" onClick={() =>
+                            setState(current => withLunchNote(current, selected.id, ""))}>Delete note</button>}
+                        </details>
                         <h3>Keep in touch</h3>
                         <FriendRows members={selected.members.filter(({ id }) => id !== state.user?.id)}
                           friends={state.friends} onToggle={changeFriend} />

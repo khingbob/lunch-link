@@ -227,7 +227,9 @@ export type NewLobby = Pick<
   | "tableNumber"
   | "visibility"
 > & { location?: Mensa };
+// Keep personal notes outside Lobby, which can be shared with a room.
 export type AppState = {
+  lunchNotes?: Record<string, string>;
   blind?: boolean;
   variety?: Variety;
   deviceId?: string;
@@ -968,4 +970,11 @@ export function restoreState(raw: string | null): AppState {
   } catch {
     return initialState();
   }
+}
+
+export function withLunchNote<T extends AppState>(state: T, id: string, value: string): T {
+  const lunchNotes = { ...state.lunchNotes };
+  if (value) lunchNotes[id] = value.slice(0, 400);
+  else delete lunchNotes[id];
+  return { ...state, lunchNotes };
 }

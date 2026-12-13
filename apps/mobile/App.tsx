@@ -14,7 +14,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
@@ -53,6 +53,7 @@ function LunchLink() {
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
   const [form, setForm] = useState<"reunion" | "invite" | "history" | "streak" | "reminders" | "friends" | "matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
+  const [noteId, setNoteId] = useState("");
   const [reunion, setReunion] = useState<ReturnType<typeof reunionDraft>>();
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
@@ -97,6 +98,7 @@ function LunchLink() {
   function back() {
     if (signing) setSigning(false);
     else if (selected) setSelectedId("");
+    else if (form === "history" && noteId) setNoteId("");
     else if (form === "reunion") setForm("history");
     else if (form) setForm(null);
     else if (editingTime) setEditingTime(false);
@@ -213,22 +215,34 @@ function LunchLink() {
     </>
   );
   if (form === "history" || form === "streak" || form === "reminders" || form === "friends") {
-    return <ScrollView contentContainerStyle={s.body}>
+    return <ScrollView contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
       <Action label={form === "streak" ? "‹ Back" : "‹ Profile"} press={back}/>
       {form === "streak" && <Streak state={state}/>}
       {form === "history" && <>
         <Text style={s.title}>Lunch history</Text>
         <Recap state={state}/>
-        <Text style={s.h2}>Plan a reunion</Text>
-        <Text style={s.note}>Choose a past lunch to start a new private plan. No invitations go out automatically.</Text>
+        <Text style={s.h2}>Past lunches</Text>
         {lobbies.filter(l => attending(l) && l.date < dateKey()).sort((a,b) => b.date.localeCompare(a.date)).map(l =>
-          <Pressable key={l.id} accessibilityRole="button" style={s.item} onPress={() => {
-            setReunion(reunionDraft(state, l));
-            setForm("reunion");
-          }}>
-            <Text style={s.h2}>{l.title} ›</Text>
-            <Text style={s.note}>{friendlyDate(l.date)} · {l.location}</Text>
-          </Pressable>)}
+          <View key={l.id} style={s.item}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: noteId === l.id }}
+              onPress={() => setNoteId(noteId === l.id ? "" : l.id)}>
+              <Text style={s.h2}>{l.title} {noteId === l.id ? "−" : "+"}</Text>
+              <Text style={s.note}>{friendlyDate(l.date)} · {l.location}{state.lunchNotes?.[l.id] ? " · My note" : ""}</Text>
+            </Pressable>
+            {noteId === l.id && <>
+              <Text style={s.note}>Notes stay on this device. Anyone using this demo profile can see them.</Text>
+              <TextInput accessibilityLabel="My lunch note" style={[s.input, { minHeight: 96 }]} multiline maxLength={400}
+                placeholder="What would you like to pick up next time?" placeholderTextColor="#65796b"
+                value={state.lunchNotes?.[l.id] ?? ""}
+                onChangeText={value => setState(current => withLunchNote(current, l.id, value))}/>
+              {!!state.lunchNotes?.[l.id] && <Action label="Delete note" press={() =>
+                setState(current => withLunchNote(current, l.id, ""))}/>}
+              <Action kind="outline" label="Plan a reunion" press={() => {
+                setReunion(reunionDraft(state, l));
+                setForm("reunion");
+              }}/>
+            </>}
+          </View>)}
       </>}
       {form === "reminders" && <Reminders state={state} onChange={setState}/>}
       {form === "friends" && <>

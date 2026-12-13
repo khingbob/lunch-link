@@ -142,3 +142,12 @@
   .explore-menu button { gap: 10px; padding-block: 13px; }
   .explore-menu small { font-size: 13px; }
 }
+
+.personal-note { margin: 12px 0; color: var(--green-dark); }
+.personal-note summary { cursor: pointer; font-size: 15px; font-weight: 650; padding: 12px 0; }
+.personal-note p { font-size: 13px; line-height: 1.5; }
+.personal-note textarea {
+  width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #cbd8cf;
+  color: var(--ink); background: white; border-radius: 12px; font-size: 16px;
+}
+.personal-note button { min-height: 44px; }
