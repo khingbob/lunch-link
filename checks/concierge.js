@@ -16,7 +16,6 @@ async page => {
   const button = (name, root = dialog) => root.getByRole("button", { name, exact: true });
   const click = async (name, root) => button(name, root).click({ timeout: 5000 });
   await click("Continue as a demo student", page);
-  await click("Skip setup", page);
   await click("Explore lunches", page);
   await click("Lunch concierge");
   await dialog.getByLabel("Speech language").selectOption("de-DE");

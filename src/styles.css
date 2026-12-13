@@ -2335,11 +2335,14 @@ button:disabled {
 }
 .registration-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: clamp(24px, 4vw, 52px);
+  margin-bottom: clamp(18px, 3vw, 32px);
 }
 .registration-steps > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   border: 0;
   border-radius: 0;
   border-bottom: 3px solid #d6dfd1;
@@ -2354,6 +2357,19 @@ button:disabled {
 .registration-steps > button[aria-current="step"] {
   border-bottom-color: var(--green);
   color: var(--green-dark);
+}
+.registration-steps > button > span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #e7eee6;
+  font-size: 12px;
+}
+.registration-steps > button[aria-current="step"] > span {
+  background: var(--green);
+  color: #fff;
 }
 .registration-step {
   min-height: 230px;
@@ -2383,9 +2399,16 @@ button:disabled {
   font-size: 16px;
 }
 .registration-flow .category-chip {
+  color: #365845;
+  border-color: #c5d5c7;
   min-height: 44px;
   padding-inline: 12px;
   font-size: 13px;
+}
+.registration-flow .category-chip.selected {
+  color: white;
+  background: var(--green);
+  border-color: var(--green);
 }
 .registration-count {
   margin: 18px 0 0;
@@ -2457,49 +2480,6 @@ button:disabled {
 }
 .registration-flow .preference-options .category-chip {
   min-height: 44px;
-}
-.mensa-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.mensa-option {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  text-align: left;
-  padding: 13px 14px;
-  border-radius: 10px;
-  border: 1px solid #d4dfd2;
-  background: #fff;
-  color: var(--ink);
-  min-height: 68px;
-}
-.mensa-option.selected {
-  border-color: var(--green);
-  background: #eaf2e8;
-}
-.mensa-option-head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  color: var(--green-dark);
-  font-size: 14px;
-}
-.mensa-option-head svg:last-child:not(:first-child) {
-  margin-left: auto;
-  color: var(--green);
-}
-.mensa-option span {
-  font-size: 12px;
-  color: #4f6356;
-}
-@media (max-width: 560px) {
-  .mensa-grid {
-    grid-template-columns: 1fr;
-  }
 }
 .form-venue {
   display: flex;

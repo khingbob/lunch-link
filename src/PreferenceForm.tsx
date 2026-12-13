@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, MapPin } from "lucide-react";
 import {
   CATEGORIES,
-  DEFAULT_MENSA,
   interestChoices,
   LANGUAGES,
   MENSAS,
@@ -154,8 +153,7 @@ export function InterestOptions({ selected, onChange }: {
 }
 
 const STEPS = [
-  { label: "Mensa", title: "Which Mensa do you eat at?" },
-  { label: "Languages", title: "What languages do you speak?" },
+  { label: "Languages", title: "Which languages do you speak?" },
   { label: "Interests", title: "What do you like talking about?" },
 ] as const;
 
@@ -167,27 +165,14 @@ export function MensaSelector({
   onSelect: (mensa: Mensa) => void;
 }) {
   return (
-    <div className="mensa-grid" role="group" aria-label="Campus Mensa">
-      {MENSAS.map((venue) => {
-        const active = venue.name === selected;
-        return (
-          <button
-            key={venue.name}
-            type="button"
-            className={active ? "mensa-option selected" : "mensa-option"}
-            aria-pressed={active}
-            onClick={() => onSelect(venue.name)}
-          >
-            <div className="mensa-option-head">
-              <MapPin size={16} aria-hidden="true" />
-              <strong>{venue.name}</strong>
-              {active && <Check size={16} aria-hidden="true" />}
-            </div>
-            <span>{venue.campus} · {venue.address}</span>
-          </button>
-        );
-      })}
-    </div>
+    <label className="campus-switch">
+      <MapPin size={16} aria-hidden/>
+      <span>{mensaInfo(selected).shortName}</span>
+      <select aria-label="Campus Mensa" value={selected} onChange={event => onSelect(mensaInfo(event.target.value).name)}>
+        {MENSAS.map(venue => <option key={venue.name} value={venue.name}>{venue.name} · {venue.address}</option>)}
+      </select>
+      <ChevronDown size={14} aria-hidden/>
+    </label>
   );
 }
 
@@ -203,7 +188,7 @@ export function PreferenceForm({
   onBack: () => void;
 }) {
   const [step, setStep] = useState(0);
-  const [mensa, setMensa] = useState<Mensa>(preferences ? userMensa(preferences) : DEFAULT_MENSA);
+  const mensa = userMensa(preferences);
   const [languages, setLanguages] = useState<string[]>(preferences?.languages ?? []);
   const [interests, setInterests] = useState<string[]>(() =>
     preferences?.interests?.length ? preferences.interests : (preferences?.topics ?? []),
@@ -233,33 +218,26 @@ export function PreferenceForm({
             aria-current={index === step ? "step" : undefined}
             onClick={() => setStep(index)}
           >
-            {label}
+            <span aria-hidden="true">{index + 1}</span> {label}
           </button>
         ))}
       </nav>
       <section className="registration-step" key={step} aria-labelledby="registration-heading">
         <h1 id="registration-heading" ref={heading} tabIndex={-1}>{STEPS[step].title}</h1>
-        {step === 0 && (
+        {step === 0 ? (
           <>
-            <p>We’ll show you lunches here. Switch anytime.</p>
-            <MensaSelector selected={mensa} onSelect={setMensa} />
-          </>
-        )}
-        {step === 1 && (
-          <>
-            <p>Pick any languages you’re comfortable chatting in. You can skip this.</p>
+            <p>Pick any you’d like to chat in, or leave this open.</p>
             <LanguageOptions selected={languages} onChange={setLanguages} />
           </>
-        )}
-        {step === 2 && (
+        ) : (
           <>
-            <p>Pick a few or add your own. We’ll show closer matches first.</p>
+            <p>Choose a few interests or add your own. Shared interests come first.</p>
             <InterestOptions selected={interests} onChange={setInterests} />
           </>
         )}
       </section>
       <p className="registration-count" aria-live="polite">
-        {matches.length} {matches.length === 1 ? "lunch matches" : "lunches match"} your choices at {venue.shortName} today
+        {matches.length} open {matches.length === 1 ? "lunch" : "lunches"} at {venue.shortName} today
       </p>
       <div className="registration-actions">
         <button
@@ -273,7 +251,7 @@ export function PreferenceForm({
           type="button"
           className="button primary"
           onClick={() => step === STEPS.length - 1
-            ? onSave({ mensa, languages, topics, interests })
+            ? onSave({ ...preferences, mensa, languages, topics, interests })
             : setStep(step + 1)}
         >
           {step < STEPS.length - 1 ? "Continue" : preferences ? "Save preferences" : "Find my lunch"}

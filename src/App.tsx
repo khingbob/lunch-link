@@ -108,7 +108,6 @@ type Modal =
   | "autopilot"
   | "roulette"
   | "explore"
-  | "mensa"
   | "cancel"
   | "leave"
   | "report"
@@ -1043,7 +1042,6 @@ export default function App() {
     autopilot: "LunchLink Autopilot",
     roulette: "Lunch Roulette",
     explore: "Explore lunches",
-    mensa: "Choose your Mensa",
     hours: "When are you free?",
     cancel: "Cancel this lunch?",
     leave: "Leave this lunch?",
@@ -1069,7 +1067,6 @@ export default function App() {
     autopilot: "Your weekly plan at " + activeMensa + ".",
     roulette: "Meet two people who are free at the same time.",
     explore: "Try a different way to find your group.",
-    mensa: "Discovery and hosting focus on this campus Mensa. Your existing bookings stay in My lunches.",
     hours: "Drag the ends to fit your break. Lunch takes 45 minutes.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
     cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
@@ -1118,9 +1115,12 @@ export default function App() {
           </p>
           <button
             className="button primary"
-            onClick={() => state.preferences ? enterDemo(state.preferences) : setRegistering(true)}
+            onClick={() => enterDemo(state.preferences ?? { languages: [], topics: [], interests: [] })}
           >
             Continue as a demo student <ArrowRight size={17} />
+          </button>
+          <button className="text-button register-link" onClick={() => setRegistering(true)}>
+            Register with my preferences
           </button>
           <p className="demo-landing-note">
             Student project prototype. Try fictional lunches without a TUM
@@ -1269,20 +1269,14 @@ export default function App() {
               >
                 <Menu size={23} />
               </button>
-              <span className="topbar-label">{venue.name} · Demo</span>
+              <span className="topbar-label">{view === "discover" ? "LunchLink · Campus demo" : venue.name}</span>
               <button className="mobile-brand" onClick={() => navigate("discover")}>lunchlink.</button>
             </div>
             <div className="topbar-actions">
-              <button
-                className="campus-switch"
-                aria-label={`Active Mensa: ${venue.name}. Switch Mensa`}
-                onClick={() => setModal("mensa")}
-              >
-                <MapPin size={15} />
-                <span>{venue.shortName}</span>
-                <ChevronDown size={13} />
-              </button>
-              <span className="topbar-divider" />
+              {view === "discover" && <>
+                <MensaSelector selected={activeMensa} onSelect={switchMensa}/>
+                <span className="topbar-divider"/>
+              </>}
               <button className="streak-link" aria-label={`Lunch streak, ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
                 onClick={() => setModal("streak")}>
                 <Flame size={18}/>{weeks}
@@ -1373,7 +1367,6 @@ export default function App() {
                 initialDay={day}
                 activeMensa={activeMensa}
                 onOpen={openDetails}
-                onSwitchMensa={switchMensa}
                 onCreate={(choice) => {
                   setInitialTable(choice);
                   setModal("create");
@@ -2089,9 +2082,6 @@ export default function App() {
                 <button className="button primary full-width" onClick={() => setModal(null)}>Show matches</button>
                 <button className="text-button" onClick={() => setModal("explore")}>Back to Explore</button>
               </div>
-            )}
-            {modal === "mensa" && (
-              <MensaSelector selected={activeMensa} onSelect={switchMensa} />
             )}
             {modal === "friends" && (
               <div>

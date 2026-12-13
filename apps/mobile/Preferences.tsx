@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
-  CATEGORIES, DEFAULT_MENSA, interestChoices, LANGUAGES, MENSAS, dateKey, mensaInfo,
+  CATEGORIES, interestChoices, LANGUAGES, dateKey, mensaInfo,
   normalizeInterests, normalizeLanguages, recommendLunches, userMensa,
-  type Category, type LunchHours, type Lobby, type Mensa, type Preferences as PreferencesType,
+  type Category, type LunchHours, type Lobby, type Preferences as PreferencesType,
 } from "@lunchlink/core";
 
 type Props = {
@@ -120,9 +120,8 @@ function SearchableChipPicker({
 }
 
 const STEPS = [
-  { label: "Mensa", title: "Which Mensa do you eat at?", body: "We’ll show you lunches here. Switch anytime." },
-  { label: "Languages", title: "Which languages do you speak?", body: "Choose the languages you’re comfortable chatting in. Leave this blank to see every language." },
-  { label: "Interests", title: "What do you enjoy talking about?", body: "Search or add interests. Matching lunches appear first in your results." },
+  { label: "Languages", title: "Which languages do you speak?", body: "Pick any you’d like to chat in, or leave this open." },
+  { label: "Interests", title: "What do you like talking about?", body: "Choose a few interests or add your own. Shared interests come first." },
 ] as const;
 
 export function InterestOptions({ selected, onChange }: { selected: string[]; onChange: (items: string[]) => void }) {
@@ -135,7 +134,7 @@ export function InterestOptions({ selected, onChange }: { selected: string[]; on
 
 export function Preferences({ initial, availability, lobbies, userId, friends, onSave, onCancel }: Props) {
   const [step, setStep] = useState(0);
-  const [mensa, setMensa] = useState<Mensa>(initial ? userMensa(initial) : DEFAULT_MENSA);
+  const mensa = userMensa(initial);
   const [languages, setLanguages] = useState(initial?.languages ?? []);
   const [interests, setInterests] = useState<string[]>(() =>
     initial?.interests?.length ? initial.interests : (initial?.topics ?? []),
@@ -184,32 +183,7 @@ export function Preferences({ initial, availability, lobbies, userId, friends, o
       <Text accessibilityRole="header" style={styles.title}>{STEPS[step].title}</Text>
       <Text style={styles.description}>{STEPS[step].body}</Text>
 
-      {step === 0 && (
-        <View style={styles.mensaList}>
-          {MENSAS.map(item => {
-            const active = item.name === mensa;
-            return (
-              <Pressable
-                key={item.name}
-                accessibilityRole="radio"
-                accessibilityLabel={item.name}
-                accessibilityState={{ checked: active }}
-                onPress={() => setMensa(item.name)}
-                style={({ pressed }) => [styles.mensaCard, active && styles.mensaSelected, pressed && styles.pressed]}
-              >
-                <Text style={[styles.mensaTitle, active && styles.white]}>
-                  {active ? "✓  " : ""}{item.name}
-                </Text>
-                <Text style={[styles.mensaMeta, active && styles.white]}>
-                  {item.campus} · {item.address}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-
-      {step === 1 && (
+      {step === 0 ? (
         <SearchableChipPicker
           selected={languages}
           placeholder="Search or add a language"
@@ -219,16 +193,18 @@ export function Preferences({ initial, availability, lobbies, userId, friends, o
           normalize={normalizeLanguages}
           onChange={setLanguages}
         />
-      )}
-
-      {step === 2 && <InterestOptions selected={interests} onChange={setInterests}/>}
+      ) : <InterestOptions selected={interests} onChange={setInterests}/>}
       <Text style={styles.count} accessibilityLiveRegion="polite">
-        {count} {count === 1 ? "lunch matches" : "lunches match"} your choices at {venue.shortName} today
+        {count} open {count === 1 ? "lunch" : "lunches"} at {venue.shortName} today
       </Text>
 
       <View style={styles.footer}>
-        {step > 0 && (
-          <Pressable accessibilityRole="button" onPress={() => setStep(step - 1)}
+        {(step > 0 || (!initial && onCancel)) && (
+          <Pressable accessibilityRole="button" onPress={() => {
+            Keyboard.dismiss();
+            if (step === 0) onCancel?.();
+            else setStep(step - 1);
+          }}
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
             <Text style={styles.label}>Back</Text>
           </Pressable>
@@ -238,7 +214,7 @@ export function Preferences({ initial, availability, lobbies, userId, friends, o
           style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
           onPress={() => {
             Keyboard.dismiss();
-            if (step === STEPS.length - 1) onSave({ mensa, languages, topics, interests });
+            if (step === STEPS.length - 1) onSave({ ...initial, mensa, languages, topics, interests });
             else setStep(step + 1);
           }}
         >
@@ -263,14 +239,6 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: "#e8efe7" },
   title: { color: "#1d392c", fontWeight: "800", fontSize: 32, letterSpacing: -0.8, marginBottom: 10 },
   description: { color: "#526457", fontSize: 16, lineHeight: 23, marginBottom: 20 },
-  mensaList: { gap: 10, marginBottom: 12 },
-  mensaCard: {
-    borderRadius: 14, borderWidth: 1, borderColor: "#c5d5c7", backgroundColor: "#fff",
-    paddingHorizontal: 16, paddingVertical: 14, gap: 4, minHeight: 64, justifyContent: "center",
-  },
-  mensaSelected: { backgroundColor: "#245c4b", borderColor: "#245c4b" },
-  mensaTitle: { color: "#1d392c", fontSize: 17, fontWeight: "700" },
-  mensaMeta: { color: "#526457", fontSize: 14 },
   input: {
     backgroundColor: "#fff", borderColor: "#c5d5c7", color: "#1d392c", borderWidth: 1, borderRadius: 12,
     minHeight: 48, paddingVertical: 10, paddingHorizontal: 14, fontSize: 16, marginBottom: 14,

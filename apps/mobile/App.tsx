@@ -12,7 +12,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
@@ -54,6 +54,7 @@ function LunchLink() {
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
+  const [venuesOpen, setVenuesOpen] = useState(false);
   const [exploring, setExploring] = useState(false);
   const [mood, setMood] = useState<Mood>();
   const [again, setAgain] = useState(false);
@@ -94,6 +95,7 @@ function LunchLink() {
     else if (selected) setSelectedId("");
     else if (form) setForm(null);
     else if (editingTime) setEditingTime(false);
+    else if (venuesOpen) setVenuesOpen(false);
     else if (exploring) setExploring(false);
     else if (tab !== "For you") switchTab("For you");
     else return false;
@@ -105,6 +107,7 @@ function LunchLink() {
   });
 
   function switchTab(next: Tab) {
+    setVenuesOpen(false);
     setExploring(false);
     setEditingTime(false);
     if (next === "For you" && !pick) setPassed([]);
@@ -160,14 +163,29 @@ function LunchLink() {
   const weeks = recap(state).streak.current;
   const header = (
     <View style={s.header}>
-      <Text style={s.brand}>lunchlink.</Text>
-      {state.user && !form && <View style={s.inline}>
+      <Text style={[s.brand, { fontSize: 21 }]}>lunchlink.</Text>
+      {state.user && preferences && !form && <>
         <Pressable style={s.action} accessibilityRole="button" accessibilityLabel={"Lunch streak, " + weeks + " weeks"}
           onPress={() => setForm("streak")}><Text style={s.actionText}>🔥 {weeks}</Text></Pressable>
-        <Action label="+ Host lunch" press={() => setForm("host")}/>
-      </View>}
+        {tab === "For you" ? <Pressable accessibilityRole="button" accessibilityLabel="Campus Mensa"
+          style={[s.action, { flexShrink: 1 }]} accessibilityState={{ expanded: venuesOpen }}
+          onPress={() => setVenuesOpen(!venuesOpen)}>
+          <Text style={s.actionText}>{venue.shortName} ▾</Text>
+        </Pressable> : <Action label="+ Host lunch" press={() => setForm("host")}/>}
+      </>}
     </View>
   );
+  if (!state.user && form !== "preferences") return <ScrollView contentContainerStyle={[s.body, { flexGrow: 1, justifyContent: "center" }]}>
+    <Text style={s.brand}>lunchlink.</Text>
+    <Image style={s.hero} source={require("../../public/lunch-friends.jpg")}/>
+    <Text style={s.title}>Find someone to have lunch with.</Text>
+    <Action kind="primary" label="Continue as a demo student" press={() => {
+      setState({ ...state, user: DEMO_USER, preferences: preferences ?? { languages: [], topics: [], interests: [] } });
+      setPassed([]); setDay(dateKey()); switchTab("For you");
+    }}/>
+    <Action label="Register with my preferences" press={() => setForm("preferences")}/>
+    <Text style={s.note}>Try fictional lunches without a TUM account or password.</Text>
+  </ScrollView>;
   if (!preferences || form === "preferences") return (
     <>
       {header}
@@ -305,6 +323,13 @@ function LunchLink() {
   return (
     <>
       {header}
+      {venuesOpen && tab === "For you" && <View style={s.stack}>
+        {MENSAS.map(item => <Action key={item.name} label={item.name} selected={item.name === activeMensa}
+          press={() => {
+            setState({ ...state, preferences: { ...preferences, mensa: item.name } });
+            setPassed([]); setQuery(""); setVenuesOpen(false);
+          }}/>)}
+      </View>}
       {temporary && <Text style={s.note}>Storage unavailable. Changes last for this session.</Text>}
       <ScrollView key={tab} contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         {(tab === "For you" || tab === "Search") && (
@@ -326,6 +351,7 @@ function LunchLink() {
         )}
         {tab === "For you" && (
           <View style={s.stack}>
+            <Action label="+ Host lunch" press={() => setForm("host")}/>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
               <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
@@ -418,10 +444,11 @@ function LunchLink() {
             <Text style={s.title}>{DEMO_USER.name}</Text>
             <Text style={s.text}>{venue.name}</Text>
             <Text style={s.note}>{preferences.languages.join(", ") || "All languages"} · {chosenInterests.join(", ") || "All interests"}</Text>
-            <Action kind="outline" label="Edit Mensa & preferences" press={() => setForm("preferences")}/>
+            <Action kind="outline" label="Edit preferences" press={() => setForm("preferences")}/>
             <Action label="Friends & past lunch mates" press={() => setForm("friends")}/>
             <Action label="Smart reminders" press={() => setForm("reminders")}/>
             <Action label="Lunch history" press={() => setForm("history")}/>
+            <Action label="Sign out" press={() => { setState({ ...state, user: null }); switchTab("For you"); }}/>
             <Text style={s.note}>Demo account · Shared lunches use the demo server.</Text>
           </>
         )}

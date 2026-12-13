@@ -45,3 +45,28 @@
   .topbar .topbar-avatar .avatar { width: 28px; height: 28px; }
   .topbar .campus-switch span { max-width: 18vw; }
 }
+.topbar .campus-switch {
+  position: relative;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--green-dark);
+}
+.campus-switch select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.campus-switch:focus-within { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 6px; }
+.demo-landing-copy .register-link { min-height: 44px; margin-top: -12px; font-size: 14px; }
+@media (max-width: 375px) {
+  .topbar .mobile-brand { font-size: 17px; }
+  .topbar .campus-switch { font-size: 12px; }
+}
+@media (max-width: 425px) {
+  .topbar .notification-button { display: none; }
+  .topbar .campus-switch span { max-width: 30vw; }
+}
