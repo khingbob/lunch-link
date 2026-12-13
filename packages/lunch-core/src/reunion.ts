@@ -1,20 +1,56 @@
-import type { Demo } from "./bookings";
-import { suggestedStart } from "./demo";
-import { dateKey, lunchMeeting, MOODS, type Lobby, type NewLobby } from "./lunch";
-import { lunchHours } from "./schedule";
+import type { restoreDemo } from "./demo";
+import type { Rooms } from "./useRooms";
+import { lunchEnd } from "./chat";
+import { DEMO_USER, type Member } from "./lunch";
 
-// Only copy the plan. A reunion has its own host, guest list, code and table.
-export function reunionDraft(state: Demo, previous: Lobby): NewLobby {
-  const options = Array.from({ length: 7 }, (_, index) => dateKey(index + 1));
-  const slots = options.map(date => ({
-    date, time: suggestedStart(state.lobbies, date, lunchHours(state, date)),
-  }));
-  const slot = slots.find(item => item.time);
-  return {
-    title: previous.title, description: "", category: previous.category,
-    tags: [...(previous.tags ?? [])], languages: [...previous.languages],
-    mood: previous.mood ?? MOODS[0], location: previous.location,
-    meetingSpot: lunchMeeting(previous).name, capacity: previous.capacity,
-    visibility: "private", date: slot?.date ?? options[0], time: slot?.time ?? "",
-  };
+type Demo = ReturnType<typeof restoreDemo> & { reunion?: { ownerId: string; picks: string[] } };
+export type LunchAgainProps = { rooms?: Rooms; state: Demo; onChange: (next: Demo) => void };
+
+// Fictional replies to Alex. Only the mutual result leaves this module.
+const demoReplies = new Set(["sophie", "amina", "leo"]);
+
+export function reunionChoices({ user, lobbies, reunion }: Demo, now = new Date()) {
+  if (!user) return [];
+  const picks = new Set(reunion?.ownerId === user.id && Array.isArray(reunion.picks) ? reunion.picks : []);
+  const mates = new Map<string, { member: Member; date: string }>();
+  const completed = lobbies.filter(lunch =>
+    lunch.members.some(member => member.id === user.id) &&
+    lunchEnd(lunch) <= now.getTime()
+  ).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+  for (const { date, members } of completed) {
+    for (const member of members) {
+      if (member.id !== user.id && !mates.has(member.id)) mates.set(member.id, { member, date });
+    }
+  }
+
+  return [...mates.values()].map(({ member, date }) => {
+    const selected = picks.has(member.id);
+    return { member, date, selected, matched: selected && user.id === DEMO_USER.id && demoReplies.has(member.id) };
+  });
+}
+
+export function toggleReunion(state: Demo, memberId: string, now = new Date()): Demo {
+  const choices = reunionChoices(state, now);
+  if (!state.user || !choices.some(({ member }) => member.id === memberId)) return state;
+  const picks = choices.filter(({ member, selected }) => member.id === memberId ? !selected : selected)
+    .map(({ member }) => member.id);
+  return { ...state, reunion: { ownerId: state.user.id, picks } };
+}
+
+// A shared guest has a different opaque ID per lunch. Keep these selections off local storage.
+export function reunionRows({ state, onChange, rooms }: LunchAgainProps) {
+  return reunionChoices(state).map(row => {
+    const target = row.member.id;
+    const remote = target.startsWith("guest-") && state.lobbies.find(l =>
+      l.inviteCode.startsWith("LL-R-") && l.members.some(m => m.id === target));
+    if (remote && rooms) {
+      const code = remote.inviteCode;
+      const result = rooms.replies[code];
+      const selected = !!result?.picks?.includes(target);
+      return { ...row, selected, matched: !!result?.mutual?.includes(target),
+        toggle: () => rooms.run({ op: "again", code, target, selected: !selected }) };
+    }
+    return { ...row, toggle: () => onChange(toggleReunion(state, target)) };
+  });
 }

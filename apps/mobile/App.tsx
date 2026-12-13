@@ -1,4 +1,4 @@
-import { reunionDraft } from "../../packages/lunch-core/src/reunion";
+import { reunionDraft } from "../../packages/lunch-core/src/reunionDraft";
 import { exploreOptions } from "../../packages/lunch-core/src/explore";
 import { Concierge } from "./Concierge";
 import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
