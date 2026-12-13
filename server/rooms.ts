@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { presentationNow } from "../packages/lunch-core/src/clock";
 import { randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import type { Connect } from "vite";
@@ -295,7 +296,8 @@ function lanOrigin(port?: number) {
 }
 
 export function roomMiddleware(): Connect.NextHandleFunction {
-  const request = createRooms();
+  const live = createRooms();
+  const presentation = createRooms(presentationNow);
   return async (req, res, next) => {
     if (req.url?.split("?")[0] !== "/api/rooms") return next();
     res.setHeader("Content-Type", "application/json");
@@ -311,6 +313,7 @@ export function roomMiddleware(): Connect.NextHandleFunction {
         if (size > 32_768) throw new Error("Lunch details too long.");
         chunks.push(chunk);
       }
+      const request = new URL(req.url!, "http://localhost").searchParams.get("demo") === "1" ? presentation : live;
       const reply = request(JSON.parse(Buffer.concat(chunks).toString("utf8")));
       res.end(JSON.stringify("status" in reply ? reply : { ...reply, origin: lanOrigin(req.socket.localPort) }));
     } catch (error) {

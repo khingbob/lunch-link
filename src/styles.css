@@ -2710,3 +2710,19 @@ button:disabled {
 .welcome-note { color:var(--green); font-size:13px; font-weight:600; }
 .card-top { flex-wrap:wrap; gap:6px; }
 .explore-options { display:grid; gap:16px; }
+
+.demo-reset {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0;
+  gap: 6px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+@media (max-width: 375px) {
+  .demo-reset { font-size: 11px; }
+  .demo-reset svg { display: none; }
+}

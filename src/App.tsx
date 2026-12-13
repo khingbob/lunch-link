@@ -1,4 +1,4 @@
-import { campusNow } from "../packages/lunch-core/src/clock";
+import { campusNow, isPresentation } from "../packages/lunch-core/src/clock";
 import { reunionDraft } from "../packages/lunch-core/src/reunionDraft";
 import { exploreOptions } from "../packages/lunch-core/src/explore";
 import { hostSteps, inspectHostDraft } from "../packages/lunch-core/src/hosting";
@@ -71,7 +71,7 @@ import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, ended, fitsHours, friendlyDate, getPastLunchMates,
-  hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreStudent,
+  hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreStudent, presentationStudent,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries,
   seriesFrom, type Frequency, activeBreak, withWeeklyBreaks, withDayBreak, type WeeklyHours, respondInvite, sendInvite,
@@ -550,6 +550,7 @@ const useRooms = makeUseRooms({ useEffect, useRef, useState }, window.location.o
 
 export default function App() {
   const [state, setState] = useState<ReturnType<typeof restoreStudent>>(() => {
+    if (isPresentation()) return presentationStudent();
     try {
       return restoreStudent(localStorage.getItem(STORAGE_KEY));
     } catch {
@@ -623,6 +624,7 @@ export default function App() {
 
   useEffect(() => {
     try {
+      if (isPresentation()) return;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       if (!storageWarning.current) {
@@ -641,7 +643,7 @@ export default function App() {
       setModal("invite");
     }
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) setState(restoreStudent(event.newValue));
+      if (!isPresentation() && event.key === STORAGE_KEY) setState(restoreStudent(event.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -885,7 +887,7 @@ export default function App() {
     if (code.startsWith("LL-R-")) {
       const room = await rooms.run({ op: "get", code });
       if (room) {
-        window.history.replaceState(null, "", window.location.pathname);
+        window.history.replaceState(null, "", isPresentation() ? "?demo=1" : window.location.pathname);
         openDetails(room.lunch);
       } else setInviteError("Check the code and make sure you’re on the same Wi-Fi.");
       return;
@@ -1119,6 +1121,7 @@ export default function App() {
           <button className="text-button register-link" onClick={() => setRegistering(true)}>
             Register with my preferences
           </button>
+          <a className="text-button" href="?demo=1">Start presentation · 11:55</a>
           <p className="demo-landing-note">
             Student project prototype. Try fictional lunches without a TUM
             account or password. Shared lunches use the demo server.
@@ -1259,8 +1262,8 @@ export default function App() {
               >
                 <Menu size={23} />
               </button>
-              <span className="topbar-label">{view === "discover" ? "LunchLink · Campus demo" : venue.name}</span>
-              <button className="mobile-brand" onClick={() => navigate("discover")}>lunchlink.</button>
+              {isPresentation() ? <button className="demo-reset" onClick={() => location.replace("?demo=1")}><Undo2 size={15}/> Reset demo · 11:55</button> : <span className="topbar-label">{view === "discover" ? "LunchLink · Campus demo" : venue.name}</span>}
+              {!isPresentation() && <button className="mobile-brand" onClick={() => navigate("discover")}>lunchlink.</button>}
             </div>
             <div className="topbar-actions">
               {view === "discover" && <>
@@ -2149,12 +2152,15 @@ export default function App() {
                 <button onClick={() => setModal("history")}>
                   <Sparkles/> Lunch history <ChevronRight/>
                 </button>
-                <button className="account-exit" onClick={() => {
+                <button onClick={() => location.assign(isPresentation() ? location.pathname : "?demo=1")}>
+                  <Clock3/> {isPresentation() ? "Exit presentation" : "Start presentation · 11:55"} <ChevronRight/>
+                </button>
+                {!isPresentation() && <button className="account-exit" onClick={() => {
                   navigate("discover");
                   setState(current => ({ ...current, user: null }));
                   setModal(null);
                   toast("You have signed out of the demo.");
-                }}><LogOut/> Sign out</button>
+                }}><LogOut/> Sign out</button>}
               </div>
             )}
             {(modal === "leave" || modal === "cancel") && selected && isJoined && !isPast && (
@@ -2229,7 +2235,7 @@ export default function App() {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-      {state.user && <ReminderWatch state={state} onOpen={openDetails}/>}
+      {state.user && !isPresentation() && <ReminderWatch state={state} onOpen={openDetails}/>}
       <Toaster
         position="bottom-right"
         richColors

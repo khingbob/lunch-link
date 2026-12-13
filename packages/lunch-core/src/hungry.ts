@@ -1,4 +1,4 @@
-import { campusNow } from "./clock";
+import { campusNow, roomPath } from "./clock";
 import type * as React from "react";
 import type { Rooms } from "./useRooms";
 import type { Demo } from "./bookings";
@@ -57,7 +57,7 @@ export function makeUseHungry({ useEffect, useState }: Hooks, base: string) {
         if (refreshing) return;
         refreshing = true;
         try {
-          const response = await fetch(base + "/api/rooms", {
+          const response = await fetch(base + roomPath(), {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ op: "nearby", location, client }), signal: controller.signal,
           });

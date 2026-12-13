@@ -1,3 +1,4 @@
+import { isPresentation, setPresentation } from "../../packages/lunch-core/src/clock";
 import { reunionDraft } from "../../packages/lunch-core/src/reunionDraft";
 import { exploreOptions } from "../../packages/lunch-core/src/explore";
 import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
@@ -37,17 +38,26 @@ type Tab = typeof tabs[number];
 const generateHex = (bytes: number) => uuid.v4().replace(/-/g, "").slice(0, bytes * 2);
 
 export default function App() {
+  const [session, setSession] = useState(0);
+  function restart(presenting: boolean) {
+    setPresentation(presenting);
+    setSession(previous => previous + 1);
+  }
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <SafeAreaView style={s.screen}>
         <StatusBar barStyle="dark-content"/>
-        <LunchLink/>
+        {isPresentation() && <View style={s.row}>
+          <Action label="Reset demo · 11:55" press={() => restart(true)}/>
+          <Action label="Exit demo" press={() => restart(false)}/>
+        </View>}
+        <LunchLink key={session} startDemo={() => restart(true)}/>
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-function LunchLink() {
+function LunchLink({ startDemo }: { startDemo: () => void }) {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
@@ -191,6 +201,7 @@ function LunchLink() {
       setPassed([]); setDay(dateKey()); switchTab("For you");
     }}/>
     <Action label="Register with my preferences" press={() => setForm("preferences")}/>
+    <Action label="Start presentation · 11:55" press={startDemo}/>
     <Text style={s.note}>Try fictional lunches without a TUM account or password.</Text>
   </ScrollView>;
   if (!preferences || form === "preferences") return (
@@ -501,7 +512,8 @@ function LunchLink() {
             <Action label="Schedule settings" press={() => setEditingTime("week")}/>
             <Action label="Smart reminders" press={() => setForm("reminders")}/>
             <Action label="Lunch history" press={() => setForm("history")}/>
-            <Action label="Sign out" press={() => { setState({ ...state, user: null }); switchTab("For you"); }}/>
+            {!isPresentation() && <Action label="Start presentation · 11:55" press={startDemo}/>}
+            {!isPresentation() && <Action label="Sign out" press={() => { setState({ ...state, user: null }); switchTab("For you"); }}/>}
             <Text style={s.note}>Demo account · Shared lunches use the demo server.</Text>
           </>
         )}

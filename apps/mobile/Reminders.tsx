@@ -1,3 +1,4 @@
+import { isPresentation } from "../../packages/lunch-core/src/clock";
 import { useEffect, useRef, useState } from "react";
 import { Alert, AppState, Platform, Pressable, Share, Switch, Text, View } from "react-native";
 import { File, Paths } from "expo-file-system";
@@ -25,6 +26,7 @@ export function useReminderWatch({ state, onOpen }: WatchProps) {
   useEffect(() => { latest.current = { state, onOpen }; }, [state, onOpen]);
   useEffect(() => {
     if (!state.user || !reminderSettings(state).enabled) return;
+    if (isPresentation()) return;
     const watch = watchReminders(state, plan => {
       if (AppState.currentState !== "active" || !claim(plan)) return;
       Alert.alert("Time to leave for lunch", plan.message, [

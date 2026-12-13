@@ -1,8 +1,10 @@
+import { isPresentation } from "../../packages/lunch-core/src/clock";
 import { useEffect, useState } from "react";
 import { File, Paths } from "expo-file-system";
-import { restoreStudent } from "@lunchlink/core";
+import { presentationStudent, restoreStudent } from "@lunchlink/core";
 
 function load() {
+  if (isPresentation()) return { file: null, demo: presentationStudent() };
   try {
     const file = new File(Paths.document, "lunchlink-demo.json");
     return { file, demo: restoreStudent(file.exists ? file.textSync() : null) };
@@ -14,7 +16,7 @@ function load() {
 export function useDemo() {
   const [{ file, demo }] = useState(load);
   const [state, setState] = useState(demo);
-  const [temporary, setTemporary] = useState(!file);
+  const [temporary, setTemporary] = useState(!file && !isPresentation());
   useEffect(() => {
     if (!file || state === demo) return;
     try {

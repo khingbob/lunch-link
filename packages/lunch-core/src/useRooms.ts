@@ -1,5 +1,5 @@
 import { ended } from "./lunch";
-import { campusNow } from "./clock";
+import { campusNow, inviteSuffix, roomPath } from "./clock";
 import type * as React from "react";
 import { attending, type Demo } from "./bookings";
 import { dateKey, type Lobby } from "./lunch";
@@ -70,7 +70,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6500);
       try {
-        const response = await fetch(base + "/api/rooms", {
+        const response = await fetch(base + roomPath(), {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...action, client: device }), signal: controller.signal,
         });
@@ -130,7 +130,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
     }, [watched, state.user?.id, device]);
 
     const origin = reply?.origin && isLocalInvite(base) ? reply.origin : base;
-    const url = activeCode && reply ? origin + "/?invite=" + activeCode : "";
+    const url = activeCode && reply ? origin + "/?invite=" + activeCode + inviteSuffix() : "";
     async function connect(lunch: Lobby) {
       return shared(lunch)
         ? run({ op: "get", code: lunch.inviteCode }) : run({ op: "open", lunch });
@@ -143,7 +143,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       const result = await act(lunch, { op: "guestLink" });
       if (!result?.guestToken) return;
       const host = isLocalInvite(base) && result.origin ? result.origin : base;
-      return host + "/?guest=" + result.guestToken;
+      return host + "/?guest=" + result.guestToken + inviteSuffix();
     }
     async function book(next: Demo) {
       // Existing local booking rules validate the entire selection before requesting shared seats.

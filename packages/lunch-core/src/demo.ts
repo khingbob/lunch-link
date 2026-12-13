@@ -143,3 +143,17 @@ export function restoreStudent(raw: string | null) {
   }
   return state;
 }
+
+// A presentation is disposable. Every run starts with Alex's first free hour.
+export function presentationStudent(): ReturnType<typeof restoreStudent> {
+  const state = restoreStudent(null);
+  const date = dateKey();
+  const availability = { date, start: "12:00", end: "13:00" };
+  return {
+    ...state, user: DEMO_USER, availability, dayBreaks: { [date]: availability },
+    preferences: {
+      languages: ["English"], topics: ["Just chatting"],
+      interests: ["Making new friends", "Photography"], mensa: DEFAULT_MENSA,
+    },
+  };
+}
