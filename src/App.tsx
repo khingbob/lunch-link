@@ -3,7 +3,6 @@ import { exploreOptions } from "../packages/lunch-core/src/explore";
 import { hostSteps, inspectHostDraft } from "../packages/lunch-core/src/hosting";
 import "./host.css";
 import { canOffer, makeUseHungry } from "../packages/lunch-core/src/hungry";
-import { Concierge } from "./Concierge";
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { ReminderWatch, Reminders } from "./Reminders";
 import { alarmMinutes } from "../packages/lunch-core/src/reminders";
@@ -58,7 +57,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Soup,
-  Mic,
   Sparkles,
   Star,
   Users,
@@ -91,8 +89,7 @@ import { LunchAgain } from "./LunchAgain";
 import { BringFriend } from "./BringFriend";
 import { Discover } from "./Discover";
 
-const conciergePath = "#/for-you/concierge";
-type View = "concierge" | "discover" | "lunches" | "search" | "campus";
+type View = "discover" | "lunches" | "search" | "campus";
 type Modal =
   | "create"
   | "edit"
@@ -558,7 +555,7 @@ export default function App() {
       return restoreDemo(null);
     }
   });
-  const [view, setView] = useState<View>(() => location.hash === conciergePath ? "concierge" : "discover");
+  const [view, setView] = useState<View>("discover");
   const [reunion, setReunion] = useState<NewLobby>();
   const [initialTable, setInitialTable] = useState<TableChoice>();
   const [modal, setModal] = useState<Modal>(null);
@@ -660,7 +657,7 @@ export default function App() {
 
   useEffect(() => {
     function followHistory() {
-      setView(location.hash === conciergePath ? "concierge" : "discover");
+      setView("discover");
       setModal(null);
       setMobileMenu(false);
       window.scrollTo(0, 0);
@@ -670,8 +667,6 @@ export default function App() {
   }, []);
 
   function navigate(next: View) {
-    if (next === "concierge" && location.hash !== conciergePath) history.pushState(null, "", conciergePath);
-    if (next !== "concierge" && location.hash === conciergePath) history.replaceState(null, "", location.pathname + location.search);
     setChoosingDate(false);
     if (view !== next) setQuery("");
     if (next === "lunches") setLunchTab("all");
@@ -709,7 +704,7 @@ export default function App() {
     setQuery("");
     setCategory("All lunches");
     setState((current) => ({ ...current, user: DEMO_USER, preferences }));
-    navigate(!state.user && location.hash === conciergePath ? "concierge" : "discover");
+    navigate("discover");
   }
   function changeFriend(id: string) {
     if (!pastMates.some((member) => member.id === id)) return;
@@ -997,7 +992,6 @@ export default function App() {
   const alternative = availability && !Array.isArray(availability) && !featured ?
     nearestOpening(matches.map(({ lobby }) => lobby).filter(lobby => !passed.includes(lobby.id)), availability) : undefined;
   const titles = {
-    concierge: "Lunch concierge",
     discover: booking ? "Your lunch" : "Picked for you",
     search: "Search lunches",
     lunches: "My lunches",
@@ -1161,10 +1155,6 @@ export default function App() {
           <Compass size={19} />
           For you
         </button>
-        <button className={view === "concierge" ? "nav-item concierge-link active" : "nav-item concierge-link"}
-          onClick={() => navigate("concierge")}>
-          <Mic size={17}/> Lunch concierge
-        </button>
         <button className={view === "search" ? "nav-item active" : "nav-item"} onClick={browse}>
           <Search size={19} /> Search lunches
         </button>
@@ -1298,7 +1288,7 @@ export default function App() {
             </div>
           </header>
           <main className={`main-content lunch-page view-${view}`}>
-            {view !== "concierge" && <div className="page-heading">
+            <div className="page-heading">
               <h1>{titles[view]}<span>.</span></h1>
               <div className="lunch-actions">
                 {view === "discover" && <button className="invite-action" aria-label="Enter invite code"
@@ -1309,7 +1299,7 @@ export default function App() {
                   <Plus size={17}/> Create<span> lunch</span>
                 </button>
               </div>
-            </div>}
+            </div>
             {(view === "discover" || view === "search") && (
               <div className={"discovery-tools" + (view === "discover" && !choosingDate ? " compact-tools" : "")}>
                 {view === "search" && (choosingDate ? (
@@ -1340,10 +1330,6 @@ export default function App() {
                 {view === "discover" && <button aria-label="Explore lunches" onClick={() => setModal("explore")}>
                   <Compass size={16}/>Explore
                 </button>}
-                {view === "discover" && <button className="ask-concierge" aria-label="Lunch concierge"
-                  onClick={() => navigate("concierge")}>
-                  <Mic size={16}/> Concierge
-                </button>}
                 {view === "search" && (
                   <button className="back-picks" onClick={passed.length && !booking ? undoPass : () => navigate("discover")}>
                     {passed.length && !booking ? <><Undo2 size={15}/> Undo pass</> : <><Sparkles size={15}/> For you</>}
@@ -1351,9 +1337,7 @@ export default function App() {
                 )}
               </div>
             )}
-            {view === "concierge" ? (
-              <Concierge state={state} base={window.location.origin} onOpen={openDetails} back={() => navigate("discover")}/>
-            ) : view === "discover" ? (
+            {view === "discover" ? (
               <Discover
                 booking={booking}
                 pick={round.pick}

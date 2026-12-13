@@ -15,8 +15,6 @@ Open the bundle in an Expo Go build compatible with SDK 58. To build a local nat
 
 ## Voice input
 
-Open **Concierge** beside **Explore**. Expo Go supports typing and keyboard dictation. Rebuild the native app with `npm run ios` or `npm run android` to include the local Expo module in `modules/lunch-voice`. The **Speak** button requires an available system speech service. Select English or German before dictating. Speech starts a search automatically. For typed requests, tap **Find my lunch**. See [server setup](../../README.md#lunch-concierge) for optional AI interpretation. Keep provider keys exclusively on the server.
-
 ## Connect to other devices
 
 Run `npm ci` and `npm run dev -- --port 5200 --strictPort` from the repository root in another terminal. Keep both devices on the same trusted Wi-Fi. Expo uses the development computer’s host on port 5200. To override it, start Expo with `EXPO_PUBLIC_LUNCH_URL=http://YOUR_COMPUTER_IP:5200 npm start`. Use the LAN address printed by Vite.

@@ -36,25 +36,9 @@ Choose **Continue as a demo student** to enter instantly or **Register with my p
 
 The Vite demo server keeps shared dates in memory until restart. A static copy of the web build cannot serve these features. Use fictional information on a trusted network. There are no verified accounts or real Mensa reservations.
 
-## Lunch concierge
-
-Open **Concierge** beside **Explore** on For you. Try “A quiet lunch at 12:30” or “Morgen um 13 Uhr”. Type and submit, or tap **Speak** to search automatically when you finish. Use **Edit request** to correct the transcript. Dictation uses the device or browser speech service, which may process audio remotely. If unavailable, use keyboard dictation or type. Try localhost or HTTPS for the browser microphone.
-
-English and German matching works without a key. To enable optional AI interpretation, set `OPENAI_API_KEY` in the Vite server process environment before starting the server. Optionally set `OPENAI_MODEL` to a Responses model supporting structured outputs. The default is `gpt-4.1-mini`. Keep keys out of client variables and Git. Only use this unauthenticated demo endpoint on a trusted network.
-
-Only submitted text goes to the concierge endpoint. With a key, the server sends the text to OpenAI and returns validated filters. The client checks local availability and seats. Provider timeouts or invalid results fall back to local matching. **View lunch** opens a preview. Joining is a separate action.
+Photography comes from [Unsplash](https://images.unsplash.com/photo-1528605248644-14dd04022da1), with demo portraits from [Pravatar](https://pravatar.cc/).
 
 ## Checks
-
-With the server running on port 5200, run the browser check from the repository root in a fresh Playwright CLI session. It simulates speech and a keyless server.
-
-```sh
-playwright-cli -s=lunchlink-check open
-playwright-cli -s=lunchlink-check run-code --filename=checks/concierge.js
-playwright-cli -s=lunchlink-check close
-```
-
-Photography comes from [Unsplash](https://images.unsplash.com/photo-1528605248644-14dd04022da1), with demo portraits from [Pravatar](https://pravatar.cc/).
 
 ```sh
 npm test

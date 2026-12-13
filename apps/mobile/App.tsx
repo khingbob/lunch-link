@@ -1,6 +1,5 @@
 import { reunionDraft } from "../../packages/lunch-core/src/reunionDraft";
 import { exploreOptions } from "../../packages/lunch-core/src/explore";
-import { Concierge } from "./Concierge";
 import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { useReminderWatch, Reminders } from "./Reminders";
@@ -52,7 +51,7 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"reunion" | "invite" | "history" | "streak" | "reminders" | "friends" | "matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"reunion" | "invite" | "history" | "streak" | "reminders" | "friends" | "matching" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [noteId, setNoteId] = useState("");
   const [reunion, setReunion] = useState<ReturnType<typeof reunionDraft>>();
   const [selectedId, setSelectedId] = useState("");
@@ -304,7 +303,6 @@ function LunchLink() {
     </View>
     <Action kind="primary" label="Show matches" press={() => { setForm(null); setExploring(false); }}/>
   </ScrollView>;
-  if (form === "concierge") return <Concierge state={state} base={service} back={back} onOpen={open}/>;
   if (form === "hungry") return <ScrollView contentContainerStyle={s.body}>
     <Action label="‹ Explore" press={back}/>
     <Text style={s.title}>I’m hungry</Text>
@@ -432,10 +430,7 @@ function LunchLink() {
               </View>
             </View>
             <Action label={"Today · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/>
-            <View style={s.inline}>
-              <View style={s.flex}><Action kind="outline" label="Explore" press={() => setExploring(true)}/></View>
-              <View style={s.flex}><Action kind="outline" label="Concierge" press={() => { setExploring(false); setForm("concierge"); }}/></View>
-            </View>
+            <Action kind="outline" label="Explore" press={() => setExploring(true)}/>
           </View>
         )}
         {tab === "For you" && (feature ? (

@@ -7,11 +7,7 @@
     "userInterfaceStyle": "light",
     "platforms": ["ios", "android"],
     "ios": {
-      "bundleIdentifier": "com.lunchlink.mobile",
-      "infoPlist": {
-        "NSMicrophoneUsageDescription": "LunchLink uses the microphone when you tap to dictate a lunch request.",
-        "NSSpeechRecognitionUsageDescription": "LunchLink uses Apple speech recognition to turn your spoken lunch request into text. Audio may be sent to Apple."
-      }
+      "bundleIdentifier": "com.lunchlink.mobile"
     },
     "android": {
       "package": "com.lunchlink.mobile"
