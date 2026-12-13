@@ -16,6 +16,7 @@ const repeats = { once: "One time", daily: "Daily", weekly: "Weekly", fortnightl
 type Frequency = keyof typeof repeats;
 
 type Props = {
+  reunion?: NewLobby;
   date: string;
   start: string;
   days: string[];
@@ -45,10 +46,10 @@ function Chip({ label, selected, onPress }: {
   );
 }
 
-export function HostLunch({ date, start, days, windowFor, language, location, lobbies, onCancel, onSubmit }: Props) {
+export function HostLunch({ reunion, date, start, days, windowFor, language, location, lobbies, onCancel, onSubmit }: Props) {
   const venue = mensaInfo(location);
   const spots = meetingSpotsFor(venue.name);
-  const [draft, setDraft] = useState<NewLobby>({
+  const [draft, setDraft] = useState<NewLobby>(reunion ?? {
     mood: MOODS[0], title: "", description: "", category: CATEGORIES[0], tags: [], languages: [language || "English"],
     date, time: start, capacity: 6, visibility: "public",
     location: venue.name, meetingSpot: spots[0].name,
@@ -154,6 +155,7 @@ export function HostLunch({ date, start, days, windowFor, language, location, lo
 
         {step === 0 && <>
           <Text style={s.note}>{venue.name}</Text>
+          {reunion && <Text style={s.note}>Reunions start invite-only. Invite people after creating the lunch.</Text>}
           <Text style={s.label}>Lunch name</Text>
           <TextInput accessibilityLabel="Lunch name" placeholder="Coffee after the lecture"
             placeholderTextColor="#68796f" maxLength={70} value={draft.title}

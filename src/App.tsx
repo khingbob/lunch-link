@@ -1,3 +1,4 @@
+import { reunionDraft } from "../packages/lunch-core/src/reunion";
 import { exploreOptions } from "../packages/lunch-core/src/explore";
 import { hostSteps, inspectHostDraft } from "../packages/lunch-core/src/hosting";
 import "./host.css";
@@ -336,6 +337,7 @@ function LunchForm({
   initialDate = dateKey(),
   initialTable,
   initialTopic,
+  reunion,
   windowFor,
   defaultLanguage,
   onSubmit,
@@ -346,6 +348,7 @@ function LunchForm({
   initialDate?: string;
   initialTable?: TableChoice;
   initialTopic?: Category;
+  reunion?: NewLobby;
   windowFor: (date: string) => LunchHours;
   defaultLanguage?: string;
   onSubmit: (input: NewLobby, frequency: Frequency) => void;
@@ -353,6 +356,7 @@ function LunchForm({
   const venue = mensaInfo(lunch?.location ?? location);
   const spots = meetingSpotsFor(venue.name);
   const [draft, setDraft] = useState<NewLobby>(() => {
+    if (reunion) return reunion;
     const date = lunch?.date ?? initialTable?.date ?? initialDate;
     return {
       location: venue.name,
@@ -555,6 +559,7 @@ export default function App() {
     }
   });
   const [view, setView] = useState<View>(() => location.hash === conciergePath ? "concierge" : "discover");
+  const [reunion, setReunion] = useState<NewLobby>();
   const [initialTable, setInitialTable] = useState<TableChoice>();
   const [modal, setModal] = useState<Modal>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -677,6 +682,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   function openCreate() {
+    setReunion(undefined);
     setInitialTable(undefined);
     setModal("create");
   }
@@ -1020,7 +1026,7 @@ export default function App() {
   }, [modal, selected, isJoined, isHost, showingSign, detailView, weeklyFirst]);
   const proposals = pilotSummary(state);
   const modalTitles: Record<Exclude<Modal, null>, string> = {
-    create: "Create a lunch",
+    create: reunion ? "Plan a reunion" : "Create a lunch",
     edit: "Edit your lunch",
     detail: selected?.title ?? "Lunch details",
     sign: "Table sign",
@@ -1043,7 +1049,8 @@ export default function App() {
     report: "Keep our tables welcoming.",
   };
   const modalDescriptions: Record<Exclude<Modal, null>, string> = {
-    create: initialTable ? DEFAULT_MENSA : venue.name,
+    create: reunion ? `${reunion.location} · Starts invite-only. Invite people after creating the lunch.` :
+      initialTable ? DEFAULT_MENSA : venue.name,
     edit: "Changes apply to this lunch date.",
     detail: selected
       ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · ${selected.location}`
@@ -1371,6 +1378,7 @@ export default function App() {
                 activeMensa={activeMensa}
                 onOpen={openDetails}
                 onCreate={(choice) => {
+                  setReunion(undefined);
                   setInitialTable(choice);
                   setModal("create");
                 }}
@@ -1543,7 +1551,8 @@ export default function App() {
             {modal === "create" && (
               <LunchForm
                 lobbies={state.lobbies}
-                location={initialTable ? DEFAULT_MENSA : activeMensa}
+                reunion={reunion}
+                location={reunion?.location ?? (initialTable ? DEFAULT_MENSA : activeMensa)}
                 initialTable={initialTable}
                 initialDate={view === "discover" || view === "search" ? day : today}
                 initialTopic={view === "search" && category !== "All lunches" ? category : state.preferences?.topics[0]}
@@ -1599,6 +1608,11 @@ export default function App() {
                       </div>
                     ) : isPast && isJoined ? (
                       <section className="detail-members">
+                        <button className="button secondary full-width" onClick={() => {
+                          setInitialTable(undefined);
+                          setReunion(reunionDraft(state, selected));
+                          setModal("create");
+                        }}><CalendarPlus size={17}/> Plan a reunion</button>
                         <h3>Keep in touch</h3>
                         <FriendRows members={selected.members.filter(({ id }) => id !== state.user?.id)}
                           friends={state.friends} onToggle={changeFriend} />
