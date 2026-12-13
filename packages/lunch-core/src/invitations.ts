@@ -1,6 +1,5 @@
-import { ended } from "./lunch";
 import { joinSeries, seriesFrom } from "./series";
-import { dateKey, DEMO_USER, hasOverlap, type Lobby, type Member } from "./lunch";
+import { ended, DEMO_USER, hasOverlap, type Lobby, type Member } from "./lunch";
 
 export type FriendInvite = {
   lunchId: string;

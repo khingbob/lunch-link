@@ -1,7 +1,6 @@
-import { ended } from "./lunch";
 import type { Demo } from "./bookings";
 import { inviteBlock } from "./invitations";
-import { dateKey, getPastLunchMates, joinLobby, type Lobby } from "./lunch";
+import { ended, getPastLunchMates, joinLobby, type Lobby } from "./lunch";
 
 export function pairFriends({ user, lobbies, friends }: Demo) {
   if (!user) return [];

@@ -70,7 +70,7 @@ import {
 import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
-  assertNoOverlap, assertTableFree, dateKey, ended, fitsHours, friendlyDate, getPastLunchMates,
+  assertNoOverlap, assertTableFree, dateKey, ended, lunchDayOver, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreStudent, presentationStudent,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries,
@@ -886,6 +886,7 @@ export default function App() {
     const code = inviteCode.trim().toUpperCase();
     if (code.startsWith("LL-R-")) {
       const room = await rooms.run({ op: "get", code });
+      if (room && ended(room.lunch)) return setInviteError("This lunch has ended.");
       if (room) {
         window.history.replaceState(null, "", isPresentation() ? "?demo=1" : window.location.pathname);
         openDetails(room.lunch);
@@ -901,6 +902,7 @@ export default function App() {
       );
       return;
     }
+    if (ended(lobby)) return setInviteError("This lunch has ended.");
     setInviteError("");
     openDetails(lobby);
   }
@@ -1344,6 +1346,7 @@ export default function App() {
             )}
             {view === "discover" ? (
               <Discover
+                afterHours={lunchDayOver()}
                 hours={availability}
                 booking={booking}
                 pick={round.pick}
@@ -1354,7 +1357,7 @@ export default function App() {
                 alternative={alternative}
                 onPass={pass}
                 onUndo={undoPass}
-                onSearch={browse}
+                onSearch={() => { browse(); if (lunchDayOver()) setDay(dateKey(1)); }}
                 onPreferences={() => setRegistering(true)}
                 onAdjust={lunch => setBreak({ start: lunch.time, end: timeEnd(lunch.time) })}
                 onOpen={openDetails}

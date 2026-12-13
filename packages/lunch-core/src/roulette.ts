@@ -1,7 +1,6 @@
-import { ended } from "./lunch";
 import type { Demo } from "./bookings";
 import {
-  assertNoOverlap, createLobby, dateKey, DEMO_USER, fitsHours, fitsWindow, hasOverlap, LUNCH_TIMES,
+  assertNoOverlap, createLobby, dateKey, ended, DEMO_USER, fitsHours, fitsWindow, hasOverlap, LUNCH_TIMES,
   normalizeLanguages, userMensa, type Lobby, type Member, type Mensa, type LunchHours,
 } from "./lunch";
 

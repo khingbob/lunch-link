@@ -1,6 +1,5 @@
-import { ended } from "./lunch";
 import {
-  dateKey, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, normalizeLanguages, occupiedTables,
+  dateKey, ended, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, normalizeLanguages, occupiedTables,
   TABLE_NUMBERS, type Lobby, type NewLobby,
 } from "./lunch";
 import { seriesDates, type Frequency } from "./series";

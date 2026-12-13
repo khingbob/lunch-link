@@ -7,6 +7,7 @@ import { cadence } from "./ScheduleControls";
 import "./discover.css";
 
 type Props = {
+  afterHours: boolean;
   hours: LunchHours;
   pick?: Match;
   booking?: Lobby;
@@ -25,7 +26,7 @@ type Props = {
   onPreferences: () => void;
 };
 
-export function Discover({ hours, pick, booking, alternative, total, passed, faces, blind,
+export function Discover({ afterHours, hours, pick, booking, alternative, total, passed, faces, blind,
   onPass, onUndo, onSearch, onOpen, onJoin, onSign, onAdjust, onPreferences }: Props) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const lunch = booking ?? pick?.lobby;
@@ -68,7 +69,7 @@ export function Discover({ hours, pick, booking, alternative, total, passed, fac
                 </span>
                 Pick {passed + 1} of {total}{pick.lobby.newcomers && <span> · Newcomers welcome</span>}
               </>
-            ) : "No match right now"}
+            ) : afterHours ? "Lunch at the Mensa" : "No match right now"}
           </div>
           <div aria-live="polite" aria-atomic="true">
             {lunch ? (
@@ -91,8 +92,8 @@ export function Discover({ hours, pick, booking, alternative, total, passed, fac
               </div>
             ) : (
               <>
-                <h2>{alternative ? "A little flexibility?" : "Try another break"}</h2>
-                <p className="feature-description">{alternative
+                <h2>{afterHours ? "That’s it for today" : alternative ? "A little flexibility?" : "Try another break"}</h2>
+                <p className="feature-description">{afterHours ? "Today’s lunches have ended. Find a group for tomorrow while you’re here." : alternative
                   ? `“${alternative.title}” has room at ${alternative.time}, outside your break.`
                   : "No open tables fit your preferences for this break. Try another time or browse all lunches."}</p>
               </>
@@ -114,7 +115,7 @@ export function Discover({ hours, pick, booking, alternative, total, passed, fac
             ) : (
               <>
                 {alternative && <button className="button secondary" onClick={() => onAdjust(alternative)}>Try {alternative.time}</button>}
-                <button className="button primary" onClick={onSearch}>Search lunches</button>
+                <button className="button primary" onClick={onSearch}>{afterHours ? "See tomorrow’s lunches" : "Search lunches"}</button>
               </>
             )}
           </div>

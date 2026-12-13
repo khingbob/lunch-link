@@ -1,8 +1,7 @@
-import { ended } from "./lunch";
 import { seriesFrom } from "./series";
 import type { restoreDemo } from "./demo";
 import {
-  dateKey, DEFAULT_MENSA, DEMO_USER, fitsHours, leaveLobby,
+  ended, DEFAULT_MENSA, DEMO_USER, fitsHours, leaveLobby,
   type Lobby, type Mensa, type LunchHours,
 } from "./lunch";
 

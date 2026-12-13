@@ -1,8 +1,7 @@
-import { ended } from "./lunch";
-import { campusNow, inviteSuffix, roomPath } from "./clock";
+import { campusNow, isPresentation, inviteSuffix, roomPath } from "./clock";
 import type * as React from "react";
 import { attending, type Demo } from "./bookings";
-import { dateKey, type Lobby } from "./lunch";
+import { ended, type Lobby } from "./lunch";
 import type { RoomRequest, RoomReply } from "./room";
 import { lunchEnd } from "./chat";
 import { isLocalInvite } from "./qr";
@@ -50,6 +49,13 @@ export type Rooms = ReturnType<ReturnType<typeof makeUseRooms>>;
 export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: string, newId: () => string) {
   return function useRooms(state: Demo, update: React.Dispatch<React.SetStateAction<Demo>>,
     active: Lobby | undefined, notify: (message: string) => void, checkReunions = false) {
+    // Refresh open screens as slots end, even when nobody interacts with them.
+    const [tick, setTick] = useState(0);
+    useEffect(() => {
+      if (isPresentation()) return;
+      const timer = setTimeout(() => setTick(tick + 1), 60_000 - campusNow() % 60_000);
+      return () => clearTimeout(timer);
+    }, [tick]);
     const [localId] = useState(newId);
     const device = state.deviceId || localId;
     const [replies, setReplies] = useState<Record<string, RoomReply>>({});

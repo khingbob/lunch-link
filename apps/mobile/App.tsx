@@ -14,7 +14,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, ended, DEMO_USER, findByCode, friendlyDate,
+  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, ended, lunchDayOver, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
@@ -287,6 +287,7 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
       <Action label="Open" press={async () => {
         if (code.trim().toUpperCase().startsWith("LL-R-")) {
           const result = await rooms.run({ op: "get", code: code.trim().toUpperCase() });
+          if (result && ended(result.lunch)) return Alert.alert("This lunch has ended.");
           if (result) open(result.lunch);
           return;
         }
@@ -474,6 +475,14 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
                 </View>
               </>
             )}
+          </>
+        ) : lunchDayOver() ? (
+          <>
+            <Text style={s.title}>That’s it for today</Text>
+            <Text style={s.text}>Today’s lunches have ended. Find a group for tomorrow while you’re here.</Text>
+            <Action kind="primary" label="See tomorrow’s lunches" press={() => {
+              setQuery(""); switchTab("Search"); setDay(dateKey(1));
+            }}/>
           </>
         ) : (
           <>

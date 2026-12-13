@@ -1,9 +1,8 @@
-import { ended } from "./lunch";
 import { invitationLunch, type FriendInvite } from "./invitations";
 import { seriesDates } from "./series";
 import { restoreTimetable, restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
 import {
-  assignDemoTables, dateKey, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
+  assignDemoTables, dateKey, ended, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
   LUNCH_ENDS, LUNCH_TIMES, MENSAS, type Category, type Lobby, type Mensa, type TimeWindow,
   restoreState,
 } from "./lunch";

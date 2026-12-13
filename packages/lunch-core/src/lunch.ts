@@ -386,6 +386,10 @@ export function ended(lunch: Pick<Lobby, "date" | "time">, now = campusNow()) {
   return lunchEnd(lunch) <= now;
 }
 
+export function lunchDayOver() {
+  return ended({ date: dateKey(), time: LUNCH_TIMES[LUNCH_TIMES.length - 1] });
+}
+
 export function friendlyDate(date: string): string {
   if (date === dateKey()) return "Today";
   if (date === dateKey(1)) return "Tomorrow";
