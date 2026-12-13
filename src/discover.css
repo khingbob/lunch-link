@@ -291,20 +291,12 @@
 .time-watch button { background:var(--mint); color:var(--green-dark); font-size:14px; font-weight:600; min-height:46px; border-radius:12px; flex:1; }
 .hungry-copy { font-size:14px; margin:6px 0 14px; line-height:1.55; }
 
-.dialog .match-settings, .match-variety > div {
+.match-variety > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   color: var(--green-dark);
 }
-.dialog .match-settings {
-  padding: 14px 4px 0;
-  border-top: 1px solid var(--border);
-  font-size: 15px;
-  font-weight: 700;
-  text-align: left;
-}
-.match-settings small { display: block; font-size: 13px; font-weight: 400; margin-top: 4px; }
 .match-variety { font-size: 15px; color: var(--green-dark); }
 .match-variety input[type="range"] {
   display: block;

@@ -1,3 +1,4 @@
+import { exploreOptions } from "../packages/lunch-core/src/explore";
 import { hostSteps, inspectHostDraft } from "../packages/lunch-core/src/hosting";
 import "./host.css";
 import { canOffer, makeUseHungry } from "../packages/lunch-core/src/hungry";
@@ -114,6 +115,7 @@ type Modal =
   | "leave"
   | "report"
   | null;
+const exploreIcons = { hungry: Soup, roulette: Users, surprise: Sparkles, autopilot: CalendarDays, matching: SlidersHorizontal };
 const categoryIcons: Record<Category, LucideIcon> = {
   "Just chatting": Coffee,
   "Tech & ideas": Lightbulb,
@@ -1058,7 +1060,7 @@ export default function App() {
     hungry: "Last-minute lunches at " + activeMensa + ".",
     autopilot: "Your weekly plan at " + activeMensa + ".",
     roulette: "Meet two people who are free at the same time.",
-    explore: "Try a different way to find your group.",
+    explore: "Choose how to find your next lunch.",
     hours: weeklyFirst ? "Set your usual lunch breaks or import a timetable." : friendlyDate(day) + " · Lunch takes 45 minutes.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
     cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
@@ -1294,7 +1296,7 @@ export default function App() {
               <div className="lunch-actions">
                 {view === "discover" && <button className="invite-action" aria-label="Enter invite code"
                   onClick={() => { setInviteError(""); setInviteCode(""); setModal("invite"); }}>
-                  <LockKeyhole size={15}/><span>Invite code</span>
+                  <LockKeyhole size={15}/><span>Invite code</span><span className="short-code">Code</span>
                 </button>}
                 <button className="button secondary host-lunch" aria-label="Create lunch" onClick={openCreate}>
                   <Plus size={17}/> Create<span> lunch</span>
@@ -1522,7 +1524,7 @@ export default function App() {
             >
               <X size={20} />
             </Dialog.Close>
-            <div className={showingSign || modal === "profile" ? "sr-only" : "dialog-heading"}>
+            <div className={showingSign || modal === "profile" ? "sr-only" : modal === "explore" ? "dialog-heading explore-heading" : "dialog-heading"}>
               <span className="dialog-kicker" aria-live="polite">
                 {modal === "detail" && selected ? (
                   isPast ? "PAST LUNCH" : isJoined ? (
@@ -2024,23 +2026,21 @@ export default function App() {
                 openDetails(lunch);
               }}/>}
             {modal === "explore" && (
-              <div className="explore-options">
-                <button className="button primary full-width" onClick={() => setModal("hungry")}>
-                  I’m hungry{hungry.active ? " · " + hungry.remaining + " min left" : ""}
-                </button>
-                <button className="button secondary full-width" onClick={() => setModal("autopilot")}>
-                  Autopilot{proposals && " · " + proposals}
-                </button>
-                <button className="button secondary full-width" onClick={() => setModal("roulette")}>Lunch Roulette</button>
-                <button className="button secondary full-width" onClick={() => {
-                  const extra = surprisePick(matches, day, availability, passed, featured?.id);
-                  if (extra) openDetails(extra.lobby);
-                  else toast("No new topics fit this break. Try another time.");
-                }}><Sparkles size={16}/> Surprise me</button>
-                <button className="match-settings" onClick={() => setModal("matching")}>
-                  <span>Matching preferences<small>{[state.variety ?? "Balanced", mood, state.blind && "Blind"].filter(Boolean).join(" · ")}</small></span>
-                  <ChevronRight size={18}/>
-                </button>
+              <div className="explore-menu">
+                {exploreOptions.map(({ id, title, hint }) => {
+                  const Icon = exploreIcons[id];
+                  const badge = id === "autopilot" ? proposals : id === "hungry" && hungry.active ? hungry.remaining + " min left" : "";
+                  return <button key={id} aria-label={title} aria-describedby={"explore-" + id} onClick={() => {
+                    if (id !== "surprise") return setModal(id);
+                    const extra = surprisePick(matches, day, availability, passed, featured?.id);
+                    if (extra) openDetails(extra.lobby);
+                    else toast("No new topics fit this break. Try another time.");
+                  }}>
+                    <Icon size={20}/>
+                    <span>{title}{badge && <em> · {badge}</em>}<small id={"explore-" + id}>{hint}</small></span>
+                    <ChevronRight size={17}/>
+                  </button>;
+                })}
               </div>
             )}
             {modal === "matching" && (

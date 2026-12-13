@@ -1,3 +1,4 @@
+import { exploreOptions } from "../../packages/lunch-core/src/explore";
 import { Concierge } from "./Concierge";
 import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
 import { Autopilot, pilotSummary } from "./Autopilot";
@@ -96,8 +97,8 @@ function LunchLink() {
     else if (selected) setSelectedId("");
     else if (form) setForm(null);
     else if (editingTime) setEditingTime(false);
-    else if (venuesOpen) setVenuesOpen(false);
     else if (exploring) setExploring(false);
+    else if (venuesOpen) setVenuesOpen(false);
     else if (tab !== "For you") switchTab("For you");
     else return false;
     return true;
@@ -338,6 +339,27 @@ function LunchLink() {
     </ScrollView>
   );
 
+  if (exploring) return <ScrollView contentContainerStyle={s.body}>
+    <Action label="‹ Back to For you" press={back}/>
+    <Text style={s.title}>Explore lunches</Text>
+    {exploreOptions.map(({ id, title, hint }) => {
+      const badge = id === "autopilot" ? proposals : id === "hungry" && hungry.active ? hungry.remaining + " min left" : "";
+      return <Pressable key={id} accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint}
+        style={({ pressed }) => [s.item, s.inline, pressed && s.pressed]} onPress={() => {
+          if (id !== "surprise") return setForm(id);
+          const extra = surprisePick(matches, day, hours, passed, feature?.id);
+          if (extra) { setExploring(false); open(extra.lobby); }
+          else Alert.alert("No new topics fit this break", "Try another time.");
+        }}>
+        <View style={[s.flex, s.stack]}>
+          <Text style={s.h2}>{title}{badge ? " · " + badge : ""}</Text>
+          <Text style={s.note}>{hint}</Text>
+        </View>
+        <Text style={s.h2}>›</Text>
+      </Pressable>;
+    })}
+  </ScrollView>;
+
   const chosenInterests = preferences.interests?.length ? preferences.interests : preferences.topics;
 
   return (
@@ -380,20 +402,9 @@ function LunchLink() {
             </View>
             <Action label={"Today · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/>
             <View style={s.inline}>
-              <View style={s.flex}><Action kind="outline" label={exploring ? "Close options" : "Explore"} press={() => setExploring(!exploring)}/></View>
+              <View style={s.flex}><Action kind="outline" label="Explore" press={() => setExploring(true)}/></View>
               <View style={s.flex}><Action kind="outline" label="Concierge" press={() => { setExploring(false); setForm("concierge"); }}/></View>
             </View>
-            {exploring && <>
-              <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
-              <Action kind="outline" label={"Autopilot" + (proposals ? " · " + proposals : "")} press={() => setForm("autopilot")}/>
-              <Action kind="outline" label="Lunch Roulette" press={() => setForm("roulette")}/>
-              <Action kind="outline" label="Surprise me" press={() => {
-                const extra = surprisePick(matches, day, hours, passed, feature?.id);
-                if (extra) { setExploring(false); open(extra.lobby); }
-                else Alert.alert("No new topics fit this break", "Try another time.");
-              }}/>
-              <Action label="Matching preferences" press={() => setForm("matching")}/>
-            </>}
           </View>
         )}
         {tab === "For you" && (feature ? (

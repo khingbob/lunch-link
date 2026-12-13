@@ -85,10 +85,11 @@
   .lunch-actions .invite-action { font-size: 12px; gap: 4px; padding: 0 3px; }
   .lunch-actions .host-lunch span { display: none; }
 }
-@media (max-width: 355px) {
-  .lunch-actions .invite-action span { display: none; }
-  .lunch-actions .invite-action { width: 40px; justify-content: center; }
-  .lunch-actions .invite-action svg { width: 18px; height: 18px; }
+.invite-action .short-code { display: none; }
+@media (max-width: 374px) {
+  .lunch-actions .invite-action span, .lunch-actions .invite-action svg { display: none; }
+  .lunch-actions .invite-action .short-code { display: inline; }
+  .lunch-actions .invite-action { min-width: 40px; justify-content: center; }
 }
 .main-nav .concierge-link { margin-left: 16px; width: calc(100% - 16px); }
 .compact-tools [aria-label="Lunch hours"] { gap: 5px; }
@@ -106,7 +107,38 @@
   .compact-tools [aria-label="Lunch hours"] svg { display: none; }
   .compact-tools .today-label { display: inline; }
 }
-@media (max-width: 355px) {
+@media (max-width: 374px) {
   .discovery-tools.compact-tools button { font-size: 12px; padding: 0 6px; }
   .compact-tools [aria-label="Explore lunches"] svg, .compact-tools .today-label { display: none; }
+}
+.dialog .explore-heading { margin-bottom: 10px; }
+.explore-heading .dialog-kicker, .explore-heading .dialog-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.explore-menu button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  text-align: left;
+  align-items: center;
+  padding: 16px 3px;
+  color: var(--green-dark);
+  font-size: 16px;
+  font-weight: 700;
+}
+.explore-menu button + button { border-top: 1px solid var(--border); }
+.explore-menu button:hover { color: #38793c; }
+.explore-menu button:hover svg:last-child { transform: translateX(3px); }
+.explore-menu button:first-child svg:first-child { color: #b94d19; }
+.explore-menu svg:last-child { color: #799080; }
+.explore-menu em { font-size: 13px; font-style: normal; color: #407047; }
+.explore-menu small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: #556b5e; line-height: 1.4; }
+@media (max-width: 470px) {
+  .explore-menu button { gap: 10px; padding-block: 13px; }
+  .explore-menu small { font-size: 13px; }
 }
