@@ -582,7 +582,7 @@ export default function App() {
     "All lunches",
   );
   const [query, setQuery] = useState("");
-  const [day, setDay] = useState(dateKey());
+  const [searchDay, setDay] = useState(dateKey);
   const [choosingDate, setChoosingDate] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [weeklyFirst, setWeeklyFirst] = useState(false);
@@ -608,6 +608,7 @@ export default function App() {
   const activeMensa = userMensa(state.preferences);
   const venue = mensaInfo(activeMensa);
   const today = dateKey();
+  const day = view === "search" ? searchDay : today;
   const availability = lunchHours(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
   const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast(message), modal === "friends");
@@ -676,7 +677,8 @@ export default function App() {
     setChoosingDate(false);
     if (view !== next) setQuery("");
     if (next === "lunches") setLunchTab("all");
-    if (next === "discover" && !round.pick) setPassed([]);
+    if (next === "discover" && (!round.pick || day !== today)) setPassed([]);
+    if (next === "search" && view !== "search") setDay(today);
     setView(next);
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -1021,7 +1023,7 @@ export default function App() {
     }
     if (modal === "create" || modal === "edit") toast.dismiss();
     if (modal) popupRef.current?.scrollTo({ top: 0, behavior: "instant" });
-  }, [modal, selected, isJoined, isHost, showingSign, detailView]);
+  }, [modal, selected, isJoined, isHost, showingSign, detailView, weeklyFirst]);
   const proposals = pilotSummary(state);
   const modalTitles: Record<Exclude<Modal, null>, string> = {
     create: "Make room for a new connection.",
@@ -1042,7 +1044,7 @@ export default function App() {
     autopilot: "LunchLink Autopilot",
     roulette: "Lunch Roulette",
     explore: "Explore lunches",
-    hours: "When are you free?",
+    hours: weeklyFirst ? "Schedule settings" : "When are you free?",
     cancel: "Cancel this lunch?",
     leave: "Leave this lunch?",
     report: "Keep our tables welcoming.",
@@ -1067,7 +1069,7 @@ export default function App() {
     autopilot: "Your weekly plan at " + activeMensa + ".",
     roulette: "Meet two people who are free at the same time.",
     explore: "Try a different way to find your group.",
-    hours: "Drag the ends to fit your break. Lunch takes 45 minutes.",
+    hours: weeklyFirst ? "Set your usual lunch breaks or import a timetable." : friendlyDate(day) + " · Lunch takes 45 minutes.",
     friends: "Add people you’ve shared a lunch with. Their tables rank higher among similar matches.",
     cancel: "Cancelling removes the lunch from everyone's plans in this demo.",
     leave: "Your seat will become available again.",
@@ -1308,7 +1310,7 @@ export default function App() {
             </div>
             {(view === "discover" || view === "search") && (
               <div className={"discovery-tools" + (view === "discover" && !choosingDate ? " compact-tools" : "")}>
-                {choosingDate ? (
+                {view === "search" && (choosingDate ? (
                   <input aria-label="Lunch date" type="date" min={today} defaultValue={day} autoFocus
                     onChange={event => {
                       if (event.target.value && event.target.validity.valid) chooseDay(event.target.value);
@@ -1323,13 +1325,13 @@ export default function App() {
                       <option value="custom">Pick a date</option>
                     </select>
                   </label>
-                )}
+                ))}
                 {choosingDate ? (
                   <button onClick={() => setChoosingDate(false)}>Cancel</button>
                 ) : (
                   <button onClick={() => editHours()} aria-label="Lunch hours">
                     <Clock3 size={16}/>
-                    {hoursLabel(availability)}
+                    {view === "discover" && <span className="today-label">Today · </span>}{hoursLabel(availability)}
                     <ChevronDown size={14}/>
                   </button>
                 )}
@@ -1987,11 +1989,11 @@ export default function App() {
               </div>
             )}
             {modal === "hours" && (
-              <HoursEditor matches={matches} hours={state.weeklyHours} onSave={saveHours}
+              <HoursEditor key={weeklyFirst ? "schedule" : day} onSettings={() => editHours(true)} matches={matches} hours={state.weeklyHours} onSave={saveHours}
                 date={day} current={activeBreak(state, day)} onDay={setBreak} weeklyFirst={weeklyFirst}
                 timetable={{ saved: state.timetable, onApply: changes => {
                   setState(current => withTimetable(current, changes));
-                  chooseDay(changes ? Object.keys(changes).sort()[0] : day);
+                  chooseDay(changes && view === "search" ? Object.keys(changes).sort()[0] : day);
                   setModal(null);
                   toast.success(changes ? "Timetable breaks saved." : "Timetable cleared. Manual hours restored.");
                 } }} />

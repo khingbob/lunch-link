@@ -11,10 +11,13 @@ export function Timetable({ date, saved, onApply, children }: TimetableOptions &
   const [open, setOpen] = useState(false);
   return (
     <View style={s.stack}>
-      <Action label={open ? "Close import" : "Import timetable"} press={() => setOpen(!open)} />
+      <View style={s.inline}>
+        <View style={s.flex}><Action label="Weekly hours" selected={!open} press={() => setOpen(false)}/></View>
+        <View style={s.flex}><Action label="Import timetable" selected={open} press={() => setOpen(true)}/></View>
+      </View>
       {Object.keys(saved).length > 0 && (
         <View style={s.row}>
-          <Text style={[s.flex, s.note]}>{saved[date] ? friendlyDate(date) + " · " + breakSummary(saved[date]) : "Imported days override weekly hours."}</Text>
+          <Text style={[s.flex, s.note]}>Imported days override weekly hours.</Text>
           <Action label="Clear timetable" press={() => onApply(null)} />
         </View>
       )}

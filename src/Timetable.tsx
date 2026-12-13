@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarPlus, ChevronDown, ChevronUp } from "lucide-react";
+import { CalendarPlus, Repeat2 } from "lucide-react";
 import { friendlyDate } from "./model";
 import {
   breakSummary, MAX_TIMETABLE_SIZE, parseTimetable, type TimetableBreaks, type TimetableOptions,
@@ -11,14 +11,17 @@ export function Timetable({ date, saved, onApply, children }: TimetableOptions &
   const [open, setOpen] = useState(false);
   return (
     <div className="hours-editor" style={{ minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <button className="repeat-toggle" style={{ width: "100%", padding: 0 }} type="button"
-        aria-expanded={open} onClick={() => setOpen(!open)}>
-        <CalendarPlus size={17} /> Import timetable
-        {open ? <ChevronUp size={16} style={{ marginLeft: "auto" }} /> : <ChevronDown size={16} style={{ marginLeft: "auto" }} />}
-      </button>
+      <div className="hours-mode" role="group" aria-label="Schedule source">
+        <button type="button" aria-pressed={!open} onClick={() => setOpen(false)}>
+          <Repeat2 size={16}/> Weekly hours
+        </button>
+        <button type="button" aria-pressed={open} onClick={() => setOpen(true)}>
+          <CalendarPlus size={16}/> Import timetable
+        </button>
+      </div>
       {Object.keys(saved).length > 0 && (
         <div className="hours-caption">
-          <span>{saved[date] ? friendlyDate(date) + " · " + breakSummary(saved[date]) : "Imported days override weekly hours."}</span>
+          <span>Imported days override weekly hours.</span>
           <button type="button" className="text-button" onClick={() => onApply(null)}>Clear timetable</button>
         </div>
       )}
@@ -52,7 +55,7 @@ function ImportPreview({ date, onApply }: { date: string; onApply: (breaks: Time
   return (
     <div className="hours-repeat-box" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
       <p>Choose your university’s .ics export. We check four weeks from {friendlyDate(date)} in Munich time. Your file stays on this device.</p>
-      <input type="file" accept=".ics,text/calendar" aria-label="University timetable (.ics)"
+      <input style={{ minWidth: 0, width: "100%" }} type="file" accept=".ics,text/calendar" aria-label="University timetable (.ics)"
         disabled={loading} onChange={event => {
           const file = event.target.files?.[0];
           if (file) void load(file);

@@ -53,7 +53,8 @@ function LunchLink() {
   const [form, setForm] = useState<"history" | "streak" | "reminders" | "friends" | "matching" | "concierge" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
-  const [day, setDay] = useState(dateKey);
+  const [searchDay, setDay] = useState(dateKey);
+  const day = tab === "Search" ? searchDay : dateKey();
   const [venuesOpen, setVenuesOpen] = useState(false);
   const [exploring, setExploring] = useState(false);
   const [mood, setMood] = useState<Mood>();
@@ -61,7 +62,7 @@ function LunchLink() {
   const [passed, setPassed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [code, setCode] = useState("");
-  const [editingTime, setEditingTime] = useState(false);
+  const [editingTime, setEditingTime] = useState<false | "day" | "week">(false);
   const activeMensa = userMensa(preferences);
   const venue = mensaInfo(activeMensa);
   const hours = lunchHours(state, day);
@@ -110,7 +111,8 @@ function LunchLink() {
     setVenuesOpen(false);
     setExploring(false);
     setEditingTime(false);
-    if (next === "For you" && !pick) setPassed([]);
+    if (next === "For you" && (!pick || day !== dateKey())) setPassed([]);
+    if (next === "Search" && tab !== "Search") setDay(dateKey());
     setTab(next);
   }
   function open(lunch: Lobby) {
@@ -300,12 +302,12 @@ function LunchLink() {
 
   if (editingTime) return (
     <ScrollView contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
-      <BreakPicker
+      <BreakPicker key={editingTime} weeklyFirst={editingTime === "week"} onSettings={() => setEditingTime("week")}
         day={day}
         current={activeBreak(state, day)}
         timetable={{ saved: state.timetable, onApply: changes => {
           setState(withTimetable(state, changes));
-          if (changes) setDay(Object.keys(changes).sort()[0]);
+          if (changes && tab === "Search") setDay(Object.keys(changes).sort()[0]);
           setPassed([]);
           setEditingTime(false);
         } }}
@@ -332,14 +334,14 @@ function LunchLink() {
       </View>}
       {temporary && <Text style={s.note}>Storage unavailable. Changes last for this session.</Text>}
       <ScrollView key={tab} contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
-        {(tab === "For you" || tab === "Search") && (
+        {tab === "Search" && (
           <>
             <View style={s.row}>
               <View style={s.stack}>
-                <Text style={s.h2}>{tab === "Search" ? `Search · ${venue.shortName}` : venue.name}</Text>
+                <Text style={s.h2}>{`Search · ${venue.shortName}`}</Text>
                 {days.length > 3 && <Text style={s.note}>{friendlyDate(day)} · Swipe dates below</Text>}
               </View>
-              <Action label={hoursLabel(hours) + "  ▾"} press={() => setEditingTime(!editingTime)}/>
+              <Action label={hoursLabel(hours) + "  ▾"} press={() => setEditingTime("day")}/>
             </View>
             <ScrollView horizontal contentContainerStyle={[s.inline, { flexGrow: 1, justifyContent: "space-between" }]}>
               {days.map(date => (
@@ -351,7 +353,10 @@ function LunchLink() {
         )}
         {tab === "For you" && (
           <View style={s.stack}>
-            <Action label="+ Host lunch" press={() => setForm("host")}/>
+            <View style={s.row}>
+              <Action label={"Today · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/>
+              <Action label="+ Host lunch" press={() => setForm("host")}/>
+            </View>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
               <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
@@ -403,7 +408,7 @@ function LunchLink() {
             <Text style={s.title}>No match this time</Text>
             {state.timetable[day] ? <>
               <Text style={s.text}>No groups fit your timetable. Try another date or adjust your break.</Text>
-              <Action kind="primary" label="Adjust break" press={() => setEditingTime(true)} />
+              <Action kind="primary" label="Adjust break" press={() => setEditingTime("day")} />
             </> : <>
               <Text style={s.text}>Try a different lunch break or browse all groups at {venue.name}.</Text>
               <Action kind="primary" label="Browse all" press={() => {
@@ -446,6 +451,7 @@ function LunchLink() {
             <Text style={s.note}>{preferences.languages.join(", ") || "All languages"} · {chosenInterests.join(", ") || "All interests"}</Text>
             <Action kind="outline" label="Edit preferences" press={() => setForm("preferences")}/>
             <Action label="Friends & past lunch mates" press={() => setForm("friends")}/>
+            <Action label="Schedule settings" press={() => setEditingTime("week")}/>
             <Action label="Smart reminders" press={() => setForm("reminders")}/>
             <Action label="Lunch history" press={() => setForm("history")}/>
             <Action label="Sign out" press={() => { setState({ ...state, user: null }); switchTab("For you"); }}/>

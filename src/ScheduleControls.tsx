@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Slider } from "@base-ui/react/slider";
-import { CalendarDays, Check, Pencil, Repeat2 } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Pencil, Repeat2 } from "lucide-react";
 import {
-  DEMO_USER, friendlyDate, meetingPoint, type Lobby,
+  DEMO_USER, meetingPoint, type Lobby,
   type TimeWindow, applyHours, groupHours, weekdays, type WeeklyHours, matchesOn, type Match,
   type Frequency, BREAK_MARKS, MIN_BREAK_STEPS, breakSlot, adjustBreakWindow,
 } from "./model";
 import { Timetable } from "./Timetable";
-import type { TimetableOptions } from "../packages/lunch-core/src/timetable";
+import { breakSummary, type TimetableOptions } from "../packages/lunch-core/src/timetable";
 import "./schedule.css";
 
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -35,7 +35,7 @@ function normalizeSelectedWindow(value: TimeWindow | null): TimeWindow | null {
   return { start: value.start, end: value.end };
 }
 
-export function HoursEditor({ hours, onSave, date, current, onDay, matches, timetable, weeklyFirst = false }: {
+export function HoursEditor({ hours, onSave, date, current, onDay, matches, timetable, onSettings, weeklyFirst: weekly = false }: {
   hours: WeeklyHours;
   onSave: (hours: WeeklyHours, appliedDays: number[]) => void;
   date: string;
@@ -44,21 +44,22 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, time
   onDay: (window: TimeWindow | null) => void;
   timetable?: TimetableOptions;
   weeklyFirst?: boolean;
+  onSettings?: () => void;
 }) {
   const groups = groupHours(hours);
   const weekday = new Date(date + "T12:00:00").getDay();
-  const initialGroup = groups.find(group => group.days.includes(weekday)) ?? (weeklyFirst ? groups[0] : undefined);
-  const [weekly, setWeekly] = useState(weeklyFirst);
+  const initialGroup = groups.find(group => group.days.includes(weekday)) ?? groups[0];
+  const imported = timetable?.saved[date];
   const [selected, setSelected] = useState<number[]>(initialGroup?.days ?? [weekday]);
   const [value, setValue] = useState<TimeWindow | null>(() => {
     const normalizedCurrent = normalizeSelectedWindow(current);
-    if (weeklyFirst) return initialGroup?.window ?? normalizedCurrent ?? defaultWindow;
+    if (weekly) return initialGroup?.window ?? normalizedCurrent ?? defaultWindow;
     return normalizedCurrent;
   });
 
   const startSlot = value ? Math.max(0, breakSlot(value.start)) : 0;
   const endSlot = value ? Math.max(MIN_BREAK_STEPS, breakSlot(value.end)) : BREAK_MARKS.length - 1;
-  const count = matchesOn(matches, date, value).length;
+  const count = weekly ? 0 : matchesOn(matches, date, value).length;
 
   const manual = (
     <form className="hours-editor" onSubmit={(event) => {
@@ -66,6 +67,9 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, time
       if (weekly) onSave(applyHours(hours, selected, value), selected);
       else onDay(value && { ...value, date });
     }}>
+      {!weekly && imported && <p className="hours-preview">
+        Timetable · {breakSummary(imported)}
+      </p>}
       <div className="hours-range">
         <div className="hours-range-header">
           <div>Free from<strong>{BREAK_MARKS[startSlot]}</strong></div>
@@ -128,10 +132,6 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, time
           </button>
         ))}
       </div>
-      <label className="repeat-toggle">
-        <Repeat2 size={17}/> Repeat weekly
-        <input type="checkbox" checked={weekly} onChange={event => setWeekly(event.target.checked)}/>
-      </label>
       {weekly && (
         <div className="hours-repeat-box">
           <div className="hours-caption">
@@ -158,7 +158,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, time
         </div>
       )}
 
-      {(!weekly || selected.includes(weekday)) && <p className="hours-preview" role="status">
+      {!weekly && <p className="hours-preview" role="status">
         {count === 0 ? "No matching lunches in this break." :
           `${count} ${count === 1 ? "lunch fits" : "lunches fit"} your preferences and schedule.`}
       </p>}
@@ -181,11 +181,17 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, time
         </div>
       )}
       <button className="button primary full-width" type="submit" disabled={weekly && !selected.length}>
-        <Check size={16}/> {weekly ? selected.length ? `${value ? "Save" : "Clear"} for ${dayLabel(selected)}` : "Select days" : timetable?.saved[date] ? "Use manual hours for this day" : "Show lunches"}
+        <Check size={16}/> {weekly ? selected.length ? `${value ? "Save" : "Clear"} for ${dayLabel(selected)}` : "Select days" : imported ? "Use manual hours for this day" : "Show lunches"}
       </button>
+      {!weekly && onSettings && (
+        <button type="button" className="hours-settings" aria-label="Schedule settings" onClick={onSettings}>
+          <CalendarDays size={18}/><span>Schedule settings<small>Weekly hours and timetable</small></span>
+          <ChevronRight size={17}/>
+        </button>
+      )}
     </form>
   );
-  return timetable ? <Timetable date={date} {...timetable}>{manual}</Timetable> : manual;
+  return weekly && timetable ? <Timetable date={date} {...timetable}>{manual}</Timetable> : manual;
 }
 
 function shortDate(date: string) {

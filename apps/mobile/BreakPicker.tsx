@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View, type GestureResponderEvent } from "react-native";
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import {
   BREAK_MARKS, MIN_BREAK_STEPS, adjustBreakWindow, breakSlot, applyHours, friendlyDate, groupHours, matchesOn, stepBreakBound,
   weekdays, type Match, type TimeWindow, type WeeklyHours,
 } from "@lunchlink/core";
 import { Timetable } from "./Timetable";
-import type { TimetableOptions } from "../../packages/lunch-core/src/timetable";
+import { breakSummary, type TimetableOptions } from "../../packages/lunch-core/src/timetable";
 import { Action, s } from "./ui";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -42,6 +42,8 @@ export function BreakPicker({
   onApplyDay,
   onSaveWeekly,
   onClose,
+  weeklyFirst: repeat = false,
+  onSettings,
 }: {
   day: string;
   current: TimeWindow | null;
@@ -51,15 +53,20 @@ export function BreakPicker({
   onApplyDay: (window: TimeWindow | null) => void;
   onSaveWeekly: (next: WeeklyHours, selectedDays: number[]) => void;
   onClose: () => void;
+  weeklyFirst?: boolean;
+  onSettings?: () => void;
 }) {
   const weekday = new Date(day + "T12:00:00").getDay();
   const groups = groupHours(weeklyHours);
-  const initialGroup = groups.find(g => g.days.includes(weekday));
-  const [repeat, setRepeat] = useState(false);
+  const initialGroup = groups.find(g => g.days.includes(weekday)) ?? groups[0];
+  const imported = timetable.saved[day];
   const [selectedDays, setSelectedDays] = useState<number[]>(initialGroup?.days ?? [weekday]);
-  const [draft, setDraft] = useState<TimeWindow | null>(() => normalizeWindow(current));
+  const [draft, setDraft] = useState<TimeWindow | null>(() => {
+    const initial = normalizeWindow(current);
+    return repeat ? initialGroup?.window ?? initial ?? PRESETS[1] : initial;
+  });
   const activeBounds = draft ?? FULL_WINDOW;
-  const count = matchesOn(matches, day, draft).length;
+  const count = repeat ? 0 : matchesOn(matches, day, draft).length;
 
   function step(bound: "start" | "end", delta: -1 | 1) {
     setDraft(normalizeWindow(stepBreakBound(activeBounds, bound, delta)));
@@ -85,7 +92,8 @@ export function BreakPicker({
 
   const manual = (
     <View style={styles.sheet}>
-      <Text style={s.note}>{friendlyDate(day)} · Drag the ends or tap + and −. Lunch takes 45 minutes.</Text>
+      {!repeat && <Text style={s.note}>{friendlyDate(day)} · Lunch takes 45 minutes.</Text>}
+      {!repeat && imported && <Text style={s.note}>Timetable · {breakSummary(imported)}</Text>}
       <View style={styles.adjustBox}>
         {(["start", "end"] as const).map(bound => {
           const label = bound === "start" ? "start" : "finish";
@@ -137,11 +145,6 @@ export function BreakPicker({
         ))}
       </View>
 
-      <View style={s.row}>
-        <Text style={s.text}>Repeat weekly</Text>
-        <Switch accessibilityLabel="Repeat weekly" value={repeat} onValueChange={setRepeat}
-          trackColor={{ true: "#205642" }}/>
-      </View>
       {repeat && (
         <View style={styles.repeatSection}>
           <View style={s.row}>
@@ -161,7 +164,7 @@ export function BreakPicker({
                   accessibilityLabel={DAYS[w]}
                   accessibilityState={{ checked: active }}
                   onPress={() => setSelectedDays(active ? selectedDays.filter(d => d !== w) : [...selectedDays, w])}
-                  style={[styles.dayBtn, active && s.active]}
+                  style={[styles.dayBtn, active && styles.daySelected]}
                 >
                   <Text style={[styles.dayText, active && s.white]}>{DAYS[w].slice(0, 2)}</Text>
                 </Pressable>
@@ -192,7 +195,7 @@ export function BreakPicker({
         </View>
       )}
 
-      {(!repeat || selectedDays.includes(weekday)) && <Text style={styles.preview} accessibilityLiveRegion="polite">
+      {!repeat && <Text style={styles.preview} accessibilityLiveRegion="polite">
         {count === 0
           ? "No matching lunches in this break."
           : `${count} ${count === 1 ? "lunch fits" : "lunches fit"} your preferences and schedule.`}
@@ -200,7 +203,7 @@ export function BreakPicker({
 
       <Action
         kind="primary"
-        label={repeat ? (selectedDays.length ? `${draft ? "Save" : "Clear"} for ${dayListLabel(selectedDays)}` : "Choose at least one day") : timetable.saved[day] ? "Use manual hours for this day" : "Show lunches"}
+        label={repeat ? (selectedDays.length ? `${draft ? "Save" : "Clear"} for ${dayListLabel(selectedDays)}` : "Choose at least one day") : imported ? "Use manual hours for this day" : "Show lunches"}
         press={() => {
           if (repeat) {
             if (!selectedDays.length) return;
@@ -216,16 +219,28 @@ export function BreakPicker({
   return (
     <View style={styles.sheet}>
       <View style={s.row}>
-        <Text style={s.h2}>When are you free?</Text>
+        <Text style={s.h2}>{repeat ? "Schedule settings" : "When are you free?"}</Text>
         <Action label="Close" press={onClose} />
       </View>
-      <Timetable date={day} {...timetable}>{manual}</Timetable>
+      {repeat ? <Timetable date={day} {...timetable}>{manual}</Timetable> : manual}
+      {!repeat && onSettings && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Schedule settings" onPress={onSettings} style={styles.settings}>
+          <View style={s.flex}>
+            <Text style={styles.settingsLabel}>Schedule settings</Text>
+            <Text style={s.note}>Weekly hours and timetable</Text>
+          </View>
+          <Text style={styles.stepText}>›</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   sheet: { gap: 12 },
+  settings: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4, paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: "#c5d6c9" },
+  settingsLabel: { color: "#205642", fontSize: 16, fontWeight: "700" },
   presets: { flexDirection: "row", justifyContent: "space-around", gap: 8, flexWrap: "wrap" },
   adjustBox: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" },
   bound: { alignItems: "center" },
@@ -245,6 +260,7 @@ const styles = StyleSheet.create({
     flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: "#c5d6c9",
     backgroundColor: "#fff", alignItems: "center", justifyContent: "center",
   },
+  daySelected: { backgroundColor: "#205742", borderColor: "#205742" },
   dayText: { color: "#1d392c", fontSize: 13, fontWeight: "700" },
   savedList: { gap: 6, marginTop: 4 },
   savedRow: {

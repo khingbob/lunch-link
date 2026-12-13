@@ -118,15 +118,24 @@ describe("saved timetable", () => {
     expect(groups.every(group => fitsHours(group, split))).toBe(true);
   });
 
-  it("shows imported hours and gives students a way back to their manual settings", () => {
-    const markup = renderToStaticMarkup(createElement(HoursEditor, {
-      hours: {}, matches: [], date: today, current: manual, onDay() {}, onSave() {},
+  it("keeps daily overrides separate from weekly hours and timetable management", () => {
+    const render = (weeklyFirst: boolean) => renderToStaticMarkup(createElement(HoursEditor, {
+      hours: {}, matches: [], date: today, current: manual, onDay() {}, onSave() {}, onSettings() {}, weeklyFirst,
       timetable: { saved: { [today]: split }, onApply() {} },
     }));
-    expect(markup).toContain("Import timetable");
-    expect(markup).toContain("11:00–11:45 · 13:15–14:00");
-    expect(markup).toContain("Clear timetable");
-    expect(markup).toContain("Use manual hours for this day");
+    const quick = render(false);
+    expect(quick).toContain("Schedule settings");
+    expect(quick).toContain("11:00–11:45 · 13:15–14:00");
+    expect(quick).toContain("Use manual hours for this day");
+    expect(quick).not.toContain("Import timetable");
+    expect(quick).not.toContain("Clear timetable");
+    expect(quick).not.toContain("Repeat weekly");
+    expect(quick).not.toContain("Days of the week");
+    const schedule = render(true);
+    expect(schedule).toContain("Import timetable");
+    expect(schedule).toContain("Clear timetable");
+    expect(schedule).toContain("Days of the week");
+    expect(schedule).not.toContain("Use manual hours for this day");
   });
 
   it("never treats a fully busy date as unrestricted", () => {

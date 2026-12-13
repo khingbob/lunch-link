@@ -5,12 +5,7 @@
   font-size: 13px;
   line-height: 1.4;
 }
-.hours-presets, .hours-days {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.hours-days {
+.hours-presets, .hours-days, .hours-mode {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -55,36 +50,30 @@
   padding: 4px 10px;
   border-radius: 20px;
 }
-.repeat-toggle {
+.hours-mode button[aria-pressed], .hours-settings {
   display: flex;
-  gap: 8px;
   align-items: center;
-  min-height: 44px;
-  font-weight: 650;
-  font-size: 15px;
+  justify-content: center;
+  gap: 6px;
   color: var(--green-dark);
-  cursor: pointer;
+  font-size: 13px;
 }
-.repeat-toggle input {
-  appearance: none;
-  width: 44px;
-  height: 26px;
-  border-radius: 20px;
-  background: #bccbc0;
-  margin-left: auto;
-  padding: 3px;
-  cursor: pointer;
+.hours-mode button[aria-pressed] { border-color: transparent; }
+.hours-mode button[aria-pressed="true"] { background: white; box-shadow: 0 1px 3px #1a40231c; }
+.hours-settings {
+  justify-content: flex-start;
+  text-align: left;
+  border-top: 1px solid var(--border);
+  padding: 14px 0 0;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 650;
 }
-.repeat-toggle input::before {
-  content: "";
-  display: block;
-  background: white;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+.hours-settings small { display: block; font-size: 13px; font-weight: 400; color: #536959; }
+.hours-settings svg:last-child { margin-left: auto; }
+@media (max-width: 390px) {
+  .hours-mode svg { display: none; }
 }
-.repeat-toggle input:checked { background: var(--green); }
-.repeat-toggle input:checked::before { transform: translateX(18px); }
 .break-slider {
   padding: 0 12px;
 }
@@ -152,7 +141,7 @@
   border-color: var(--green);
 }
 .hours-caption, .hours-group { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hours-caption .text-button { font-size: 13px; min-height: 32px; }
+.hours-caption .text-button { font-size: 13px; min-height: 44px; }
 .hours-caption { margin-top: -4px; }
 .hours-group {
   width: 100%;
