@@ -52,3 +52,18 @@ it("keeps the host out of blind previews, search and recommendation explanations
   expect(searchLunches([pick.lobby], dateKey(), null, "Sophie", undefined, true)).toEqual([]);
   expect(restoreDemo(JSON.stringify({...demo, blind: true})).blind).toBe(true);
 });
+
+import { lunchEnd } from "../packages/lunch-core/src/chat";
+import { hungryChoice, watchUntil } from "../packages/lunch-core/src/hungry";
+it("matches immediate starts, respects class breaks and shows a future fallback without booking", () => {
+  const state = restoreDemo(null);
+  const matches = recommendLunches(state.lobbies, { languages: [], topics: [] }, DEMO_USER.id);
+  const now = lunchEnd(state.lobbies[0]) - 55 * 60_000;
+  const until = watchUntil(30,now);
+  expect(hungryChoice(state, matches, now, until).lunch?.time).toBe("12:00");
+  expect(hungryChoice(state, matches, now, until).immediate).toBe(true);
+  state.timetable[dateKey()] = [];
+  expect(hungryChoice(state, matches, now, until).lunch?.date).toBe(dateKey(1));
+  expect(hungryChoice(state, matches, now, until).immediate).toBe(false);
+  expect(watchUntil(0,now)).toBe(0);
+});

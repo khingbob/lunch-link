@@ -171,6 +171,6 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
       return true;
     }
-    return { guestLink, replies, offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
+    return { device, guestLink, replies, offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
   };
 }

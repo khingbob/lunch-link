@@ -196,3 +196,23 @@ it("keeps a shared reunion pick private until both attendees select each other a
   expect(pick(host, guestId, false).mutual).toEqual([]);
   expect(get(other).mutual).toEqual([]);
 });
+
+it("only lists explicitly offered public seats until start, respecting stop and venue", () => {
+  let now = Date.parse("2099-12-18T10:35:00Z");
+  const request = createRooms(() => now);
+  const code = request({ op:"open", client:host, lunch }).lunch.inviteCode;
+  const nearby = (client = other) => request({ op:"nearby", client, location:lunch.location }).offers;
+  expect(nearby()).toEqual([]);
+  expect(() => request({ op:"broadcast", selected:true, client:other, code })).toThrow();
+  request({ op:"broadcast", selected:true, client:host, code });
+  expect(nearby()).toHaveLength(1);
+  expect(nearby(host)).toHaveLength(0);
+  expect(request({ op:"nearby", client:other, location:"Mensa Martinsried" }).offers).toEqual([]);
+  request({ op:"broadcast", selected:false, client:host, code });
+  expect(nearby()).toEqual([]);
+  request({ op:"broadcast", selected:true, client:host, code });
+  now += 26*60_000;
+  expect(nearby()).toEqual([]);
+  const closed = request({ op:"open", client:host, lunch:{ ...lunch, visibility:"private" } });
+  expect(() => request({ op:"broadcast", selected:true, client:host, code:closed.lunch.inviteCode })).toThrow();
+});

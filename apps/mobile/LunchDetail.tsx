@@ -5,6 +5,7 @@ import {
   lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
   type Demo, type Lobby,
 } from "@lunchlink/core";
+import { canOffer } from "../../packages/lunch-core/src/hungry";
 import { LunchDNA } from "./LunchDNA";
 import { Chat } from "./Chat";
 import { InviteQR, PlusOne } from "./InviteQR";
@@ -137,6 +138,8 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
           <Action kind="outline" label={inviting ? "Hide invitations" : "Invite friends"} press={() => setInviting(!inviting)}/>
           {inviting && (
             <View style={s.stack}>
+              {canOffer(lunch) && <Action kind="outline" label={rooms.reply?.broadcasting ? "Stop offering seats" : "Invite students free now"}
+                press={() => rooms.act(lunch, { op: "broadcast", selected: !rooms.reply?.broadcasting })}/>}
               <PlusOne key={lunch.id} lunch={lunch} rooms={rooms}/>
               {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
                 <Action label={rooms.error ? "Reconnect QR invite" : "Create QR invite"} kind="outline" press={() => rooms.connect(lunch)}/>}

@@ -287,3 +287,6 @@
 .blind-choice small { display:block; font-size:13px; font-weight:400; margin-top:3px; }
 
 .plus-one[open] ~ section, .plus-one[open] ~ .invite-box, .plus-one[open] + button { display: none; }
+.time-watch { display:flex; gap:8px; }
+.time-watch button { background:var(--mint); color:var(--green-dark); font-size:14px; font-weight:600; min-height:46px; border-radius:12px; flex:1; }
+.hungry-copy { font-size:14px; margin:6px 0 14px; line-height:1.55; }

@@ -1,7 +1,7 @@
 import type { Lobby, Member } from "./lunch";
 
 export type RoomRequest = {
-  op: "open" | "get" | "join" | "leave" | "cancel" | "arrival" | "send" | "wait" | "withdraw" | "release" | "acceptFriend" | "edit" | "again" | "guestLink";
+  op: "open" | "get" | "join" | "leave" | "cancel" | "arrival" | "send" | "wait" | "withdraw" | "release" | "acceptFriend" | "edit" | "again" | "guestLink" | "broadcast";
   target?: string;
   selected?: boolean;
   client: string;
@@ -16,6 +16,7 @@ export type RoomReply = {
   lunch: Lobby;
   origin?: string;
   guestToken?: string;
+  broadcasting?: boolean;
   statuses: Record<string, string>;
   messages: { name: string; text: string; at: number }[];
   position?: number;

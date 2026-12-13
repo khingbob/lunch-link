@@ -1,3 +1,4 @@
+import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { useReminderWatch, Reminders } from "./Reminders";
 import { Recap } from "./Recap";
@@ -9,7 +10,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  lastMinute, surprisePick, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  surprisePick, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
@@ -25,6 +26,7 @@ import { useDemo } from "./useDemo";
 
 const host = Constants.expoConfig?.hostUri?.split(":")[0] ?? "localhost";
 const service = process.env.EXPO_PUBLIC_LUNCH_URL || "http://" + host + ":5200";
+const useHungry = makeUseHungry({ useEffect, useState }, service);
 const useRooms = makeUseRooms({ useEffect, useRef, useState }, service, () => uuid.v4());
 
 const tabs = ["For you", "Search", "My lunches", "Profile"] as const;
@@ -46,19 +48,11 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
-  const [form, setForm] = useState<"autopilot" | "roulette" | "host" | "preferences" | null>(null);
+  const [form, setForm] = useState<"hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [day, setDay] = useState(dateKey);
   const [exploring, setExploring] = useState(false);
-  const [soon, setSoon] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (!exploring) { setSoon(false); return; }
-    if (!soon) return;
-    const timer = setInterval(() => setNow(new Date()), 10000);
-    return () => clearInterval(timer);
-  }, [soon, exploring]);
   const [mood, setMood] = useState<Mood>();
   const [again, setAgain] = useState(false);
   const [passed, setPassed] = useState<string[]>([]);
@@ -82,8 +76,12 @@ function LunchLink() {
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && fitsHours(l, hours));
   const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends });
+  const hungry = useHungry(state, matches, rooms, form === "hungry", lunch => {
+    setForm(null); setExploring(false); open(lunch);
+  }, title => Alert.alert("Open seat", title, [
+    { text: "Later" }, { text: "View", onPress: () => { setSelectedId(""); setForm("hungry"); } },
+  ]));
   const proposals = pilotSummary(state);
-  const starting = soon ? lastMinute(matches, now).filter(l => fitsHours(l, state.timetable[l.date] ?? null)) : [];
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
   const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa, state.blind), matches, passed);
@@ -183,6 +181,22 @@ function LunchLink() {
       />
     </>
   );
+  if (form === "hungry") return <ScrollView contentContainerStyle={s.body}>
+    <Action label="‹ Explore" press={back}/>
+    <Text style={s.title}>I’m hungry</Text>
+    <Text style={s.note}>Last-minute lunches at {venue.name}</Text>
+    {hungry.lunch ? <>
+      <Text style={s.kicker}>{hungry.label} · {friendlyDate(hungry.lunch.date)} at {hungry.lunch.time}</Text>
+      <Text style={s.h2}>{hungry.lunch.title}</Text>
+      <Action kind="primary" label="View lunch" press={hungry.review}/>
+    </> : <Text style={s.note}>No open lunches fit right now. Try another break.</Text>}
+    <Text style={s.h2}>Free for a spontaneous lunch?</Text>
+    <Text style={s.note}>Keep LunchLink open for invitations. Your schedule stays private. You decide whether to join.</Text>
+    {hungry.active ? <Action kind="outline" label={"Stop looking · " + hungry.remaining + " min left"} press={() => hungry.watch(0)}/> :
+      <View style={s.row}>{[15,30,60].map(minutes =>
+        <Action key={minutes} kind="outline" label={minutes + " min"} press={() => hungry.watch(minutes)}/>)}</View>}
+    {hungry.offline && <Text style={s.note}>Live invitations unavailable. Reconnecting…</Text>}
+  </ScrollView>;
   if (form === "autopilot") return <>
     <Action label="‹ Back" press={back}/>
     <Autopilot state={state} onChange={setState} onHost={() => setForm("host")} onAccept={lunch => {
@@ -259,6 +273,7 @@ function LunchLink() {
           <View style={s.stack}>
             <Action label={exploring ? "Close options" : mood ?? "Explore lunches"} press={() => setExploring(!exploring)}/>
             {exploring && <>
+              <Action kind="primary" label={"I’m hungry" + (hungry.active ? " · " + hungry.remaining + " min left" : "")} press={() => setForm("hungry")}/>
               <Action kind="outline" label={"Autopilot" + (proposals ? " · " + proposals : "")} press={() => setForm("autopilot")}/>
               <Action kind="outline" label={"Blind matching · " + (state.blind ? "On" : "Off")} selected={!!state.blind} press={() => setState({ ...state, blind: !state.blind })}/>
               <Text style={s.note}>Hide names and photos until you join.</Text>
@@ -268,12 +283,6 @@ function LunchLink() {
                 if (extra) { setExploring(false); open(extra.lobby); }
                 else Alert.alert("No new topics fit this break", "Try another time.");
               }}/>
-              <Action kind="outline" label={soon ? "Hide last-minute lunches" : "Last-minute lunch"}
-                press={() => { setNow(new Date()); setSoon(!soon); }}/>
-              {soon && (starting.length ? starting.map(lunch =>
-                <Action key={lunch.id} label={lunch.time + " · " + lunch.title}
-                  press={() => { setExploring(false); open(lunch); }}/>) :
-                <Text style={s.note}>No open lunches start here in the next 15 minutes.</Text>)}
               <Text style={s.note}>Choose a mood to put matching groups first.</Text>
               <View style={s.row}>
                 {[undefined, ...MOODS].map(value => <Action key={value ?? "any"} label={value ?? "Any mood"}

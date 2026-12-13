@@ -1,3 +1,4 @@
+import { canOffer, makeUseHungry } from "../packages/lunch-core/src/hungry";
 import { Autopilot, pilotSummary } from "./Autopilot";
 import { ReminderWatch, Reminders } from "./Reminders";
 import { alarmMinutes } from "../packages/lunch-core/src/reminders";
@@ -59,7 +60,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  blindPreview, lastMinute, surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
+  blindPreview, surprisePick, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
   assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, occupiedTables, recommendLunches, restoreDemo,
@@ -94,6 +95,7 @@ type Modal =
   | "profile"
   | "hours"
   | "friends"
+  | "hungry"
   | "autopilot"
   | "roulette"
   | "explore"
@@ -552,6 +554,7 @@ function LunchForm({
   );
 }
 
+const useHungry = makeUseHungry({ useEffect, useState }, window.location.origin);
 const useRooms = makeUseRooms({ useEffect, useRef, useState }, window.location.origin,
   () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"));
 
@@ -575,14 +578,6 @@ export default function App() {
   const [choosingDate, setChoosingDate] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [weeklyFirst, setWeeklyFirst] = useState(false);
-  const [soon, setSoon] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (modal !== "explore") { setSoon(false); return; }
-    if (!soon) return;
-    const timer = setInterval(() => setNow(new Date()), 10000);
-    return () => clearInterval(timer);
-  }, [soon, modal === "explore"]);
   const [mood, setMood] = useState<Mood>();
   const [passed, setPassed] = useState<string[]>([]);
   const [expand, setExpand] = useState<"map" | "people">();
@@ -933,6 +928,8 @@ export default function App() {
     state.user?.id ?? DEMO_USER.id,
     { friends: state.friends },
   );
+  const hungry = useHungry(state, matches, rooms, modal === "hungry", openDetails, title =>
+    toast("Open seat · " + title, { action: { label: "View", onClick: () => setModal("hungry") } }));
   const matchesById = new Map(matches.map((match) => [match.lobby.id, match]));
   let visibleLobbies = state.lobbies.filter(
     (lobby) =>
@@ -1018,7 +1015,6 @@ export default function App() {
     if (modal) popupRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [modal, selected, isJoined, isHost, showingSign, detailView]);
   const proposals = pilotSummary(state);
-  const starting = soon ? lastMinute(matches, now).filter(l => fitsHours(l, state.timetable[l.date] ?? null)) : [];
   const modalTitles: Record<Exclude<Modal, null>, string> = {
     create: "Make room for a new connection.",
     edit: "Edit your lunch",
@@ -1030,6 +1026,7 @@ export default function App() {
     notifications: "A little campus catch-up.",
     profile: "Nice to meet you, Alex.",
     friends: "Your friends",
+    hungry: "I’m hungry",
     autopilot: "LunchLink Autopilot",
     roulette: "Lunch Roulette",
     explore: "Explore lunches",
@@ -1051,6 +1048,7 @@ export default function App() {
     feedback: "Share feedback about this prototype.",
     notifications: "Updates and upcoming lunch plans.",
     profile: "Your fictional student account.",
+    hungry: "Last-minute lunches at " + activeMensa + ".",
     autopilot: "Your weekly plan at " + activeMensa + ".",
     roulette: "Meet two people who are free at the same time.",
     explore: "Try a different way to find your group.",
@@ -1693,6 +1691,10 @@ export default function App() {
                         setReturnToInvite(true);
                         setModal("friends");
                       }} />
+                    {canOffer(selected) && <button className="button secondary full-width"
+                      onClick={() => rooms.act(selected, { op: "broadcast", selected: !rooms.reply?.broadcasting })}>
+                      {rooms.reply?.broadcasting ? "Stop offering seats" : "Invite students free now"}
+                    </button>}
                     <PlusOne key={selected.id} lunch={selected} rooms={rooms}/>
                     {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
                       <button className="button secondary full-width" onClick={() => rooms.connect(selected)}>
@@ -1979,6 +1981,25 @@ export default function App() {
                   toast.success(changes ? "Timetable breaks saved." : "Timetable cleared. Manual hours restored.");
                 } }} />
             )}
+            {modal === "hungry" && (
+              <div className="explore-options">
+                {hungry.lunch ? <>
+                  <span>{hungry.label} · {friendlyDate(hungry.lunch.date)} at {hungry.lunch.time}</span>
+                  <h3>{hungry.lunch.title}</h3>
+                  <button className="button primary full-width" onClick={hungry.review}>View lunch <ArrowRight size={17}/></button>
+                </> : <p>No open lunches fit right now. Try another break or host your own.</p>}
+                <div>
+                  <p>Free for a spontaneous lunch?</p>
+                  <p className="hungry-copy">Keep LunchLink open for invitations. Your schedule stays private. You decide whether to join.</p>
+                  {hungry.active ? <button className="button secondary full-width" onClick={() => hungry.watch(0)}>
+                    Stop looking · {hungry.remaining} min left</button> :
+                    <div className="time-watch">{[15,30,60].map(minutes =>
+                      <button key={minutes} onClick={() => hungry.watch(minutes)}>{minutes} min</button>)}</div>}
+                  {hungry.offline && <p role="status">Live invitations unavailable. Reconnecting…</p>}
+                </div>
+                <button className="text-button" onClick={() => setModal("explore")}>Back to Explore</button>
+              </div>
+            )}
             {modal === "autopilot" && <Autopilot state={state} onChange={setState} onHost={openCreate}
               onAccept={lunch => { chooseDay(lunch.date); void join(lunch); }}/> }
             {modal === "roulette" && <Roulette state={state} date={day} hours={availability}
@@ -1988,6 +2009,9 @@ export default function App() {
               }}/>}
             {modal === "explore" && (
               <div className="explore-options">
+                <button className="button primary full-width" onClick={() => setModal("hungry")}>
+                  I’m hungry{hungry.active ? " · " + hungry.remaining + " min left" : ""}
+                </button>
                 <button className="button secondary full-width" onClick={() => setModal("autopilot")}>
                   Autopilot{proposals && " · " + proposals}
                 </button>
@@ -1998,18 +2022,12 @@ export default function App() {
                   }}/>
                   <span><strong>Blind matching</strong><small>Hide names and photos until you join.</small></span>
                 </label>
-                <button className="button primary full-width" onClick={() => setModal("roulette")}>Lunch Roulette</button>
+                <button className="button secondary full-width" onClick={() => setModal("roulette")}>Lunch Roulette</button>
                 <button className="button secondary full-width" onClick={() => {
                   const extra = surprisePick(matches, day, availability, passed, featured?.id);
                   if (extra) openDetails(extra.lobby);
                   else toast("No new topics fit this break. Try another time.");
                 }}><Sparkles size={16}/> Surprise me</button>
-                <button aria-expanded={soon} className="button secondary full-width"
-                  onClick={() => { setNow(new Date()); setSoon(!soon); }}>Last-minute lunch</button>
-                {soon && (starting.length ? starting.map(lunch =>
-                  <button className="text-button" key={lunch.id} onClick={() => openDetails(lunch)}>
-                    {lunch.time} · {lunch.title}
-                  </button>) : <p role="status">No open lunches start here in the next 15 minutes.</p>)}
                 <div>
                   <p className="muted-note">Choose a mood to put matching groups first.</p>
                   <div className="category-filters" role="group" aria-label="Social mood">

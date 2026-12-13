@@ -17,6 +17,7 @@ type Room = {
   messages: RoomReply["messages"];
   endsAt: number;
   queue: string[];
+  broadcaster?: string;
   picks: Map<string, Set<string>>;
 };
 
@@ -111,11 +112,24 @@ function guestRequest(rooms: Map<string, Room>, input: GuestRequest, at: number)
 // One in-memory store per demo server. Device identifiers never appear in the public roster.
 export function createRooms(now = Date.now) {
   const rooms = new Map<string, Room>();
+  type Nearby = { op: "nearby"; client: string; location: string };
   function request(input: RoomRequest): RoomReply;
   function request(input: GuestRequest): GuestReply;
-  function request(input: RoomRequest | GuestRequest): RoomReply | GuestReply {
+  function request(input: Nearby): { offers: Lobby[] };
+  function request(input: RoomRequest | GuestRequest | Nearby): RoomReply | GuestReply | { offers: Lobby[] } {
     const { client, op } = input;
     if (typeof client !== "string" || !client.trim()) throw new Error("Choose a demo profile.");
+    if (input.op === "nearby") {
+      const offers: Lobby[] = [];
+      for (const room of rooms.values()) {
+        const startsIn = room.endsAt - 45 * 60_000 - now();
+        if (!room.broadcaster || room.cancelled || room.lunch.visibility !== "public" ||
+            room.lunch.location !== input.location || startsIn < 0 || startsIn > 3600_000 ||
+            !seats(room).available || room.lunch.members.some(m => m.id === room.guests.get(client)?.id)) continue;
+        offers.push(room.lunch);
+      }
+      return { offers };
+    }
     if ("token" in input) {
       if (op !== "guestPreview" && op !== "guestJoin" && op !== "guestLeave") throw new Error("Unknown guest action.");
       return guestRequest(rooms, input, now());
@@ -142,6 +156,14 @@ export function createRooms(now = Date.now) {
       case "open":
       case "get":
         break;
+      case "broadcast": {
+        const startsIn = room.endsAt - 45 * 60_000 - at;
+        if (!joined || !guest || lunch.visibility !== "public" || startsIn < 0 || startsIn > 3600_000)
+          throw new Error("Offer public seats in the hour before lunch.");
+        if (input.selected) checkGuestSeat(room);
+        room.broadcaster = input.selected ? guest.id : undefined;
+        break;
+      }
       case "guestLink":
         if (!joined) throw new Error("Join this lunch before inviting a guest.");
         if (chatEnded) throw new Error("This lunch has ended.");
@@ -155,6 +177,7 @@ export function createRooms(now = Date.now) {
         if (updated.capacity < Math.min(lunch.capacity, lunch.members.length + room.queue.length)) {
           throw new Error("Keep enough seats for outstanding offers.");
         }
+        room.broadcaster = undefined;
         room.lunch = updated;
         room.endsAt = lunchEnd(updated);
         chatEnded = at >= room.endsAt;
@@ -198,6 +221,7 @@ export function createRooms(now = Date.now) {
       case "leave":
         if (guest) {
           room.lunch = leaveLobby(lunch, guest.id);
+          if (room.broadcaster === guest.id) room.broadcaster = undefined;
           room.statuses.delete(guest.id);
           room.picks.delete(guest.id);
           for (const choices of room.picks.values()) choices.delete(guest.id);
@@ -252,7 +276,7 @@ export function createRooms(now = Date.now) {
     const mutual = picks.filter(id => guest && room.picks.get(id)?.has(guest.id));
     const { position, offered, reserved } = seats(room, client);
     return {
-      position, offered, reserved, picks, mutual, guestToken,
+      position, offered, reserved, picks, mutual, guestToken, broadcasting: !!room.broadcaster,
       lunch: { ...room.lunch, host: local(room.lunch.host), members: room.lunch.members.map(local) },
       cancelled: room.cancelled, statuses, chatEnded: chatEnded || room.cancelled,
       messages: attending ? room.messages.map(m => m.name === guest?.name ? { ...m, name: "You" } : m) : [],
