@@ -11,9 +11,9 @@ npm run dev -- --port 5200 --strictPort
 
 Open Vite’s **Network** URL in Safari or Chrome on a phone connected to the same Wi-Fi.
 
-Choose **Continue as a demo student**, then choose your Mensa, conversation languages and interests. Search 54 interests, browse nine topics or add your own. Select the location in the top bar to switch Mensa. **My lunches** keeps bookings from all venues. **For you** shows one available match at a time, prioritizing shared interests, friends and previous lunch-mates. Tap **Pass** or swipe left. Undo a pass by swiping right. After three passes or the last match, **Search lunches** shows all tables for that break. **Skip to search** goes there immediately.
+Choose **Continue as a demo student** to enter instantly or **Register with my preferences** to choose languages and interests. Search 54 interests, browse nine topics or add your own. Select the location in the top bar to switch Mensa. **My lunches** keeps bookings from all venues. **For you** shows one available match at a time, prioritizing shared interests, friends and previous lunch-mates. Tap **Pass** or swipe left. Undo a pass by swiping right. After three passes or the last match, **Search lunches** shows all tables for that break. **Skip to search** goes there immediately.
 
-- Tap **Any time** and drag the two ends of the timeline in 15-minute steps. Choose **Show lunches** for this date or enable **Repeat weekly** and select days. A single-date change overrides the usual break for that date.
+- Tap **Any time** and drag the two ends of the timeline in 15-minute steps. Choose **Show lunches** for this date or open **Schedule settings → Weekly hours** and select days. A single-date change overrides the usual break for that date.
 - Try **Garching**, **English** and **Side projects** for the weekly sample. Join one date or the remaining series. **Manage** handles dates, calendar exports, leaving and cancellation.
 - Choose a meeting landmark when hosting. Garching defaults to the main stairs. Everyone sees the landmark and directions, even without a table. After joining, tap **Show table sign** so the group can spot you.
 - At Garching, **Add a table (optional)** adds a destination after the group meets. **Table map** shows one area at a time. Switch areas or jump to any of 96 table numbers. All indoor directions and tables are illustrative. No seats are reserved.
@@ -27,9 +27,9 @@ Choose **Continue as a demo student**, then choose your Mensa, conversation lang
 - **I’m hungry** looks for a start within 15 minutes or shows the next suitable lunch. Watch for invitations for 15, 30 or 60 minutes with the app open. From a public booking starting within an hour, invite students free now at the same Mensa.
 - **Autopilot** suggests one to three lunches per week around your breaks. Confirm, skip a suggestion, decline a day or pause for the week. Every booking requires confirmation.
 - After joining, try **Lunch DNA**. Some demo groups have a **Secret commonality** to guess. **Invite → Plus One** creates a single-use guest link. The guest takes a seat when they join.
-- In **Profile**, check your streak of weeks meeting someone new, open your semester **Lunch Wrapped** or expand **Friendship graph**. These use completed demo bookings. Attendance is assumed.
+- Tap the header flame for your streak. In **Profile → Lunch history**, open **Lunch Wrapped** or expand **Friendship graph**. These use completed demo bookings. Attendance is assumed.
 - Enable **Smart reminders** and set walking time per Mensa plus a buffer. Keep the app open for alerts. Export a calendar alert for a reminder when LunchLink is closed.
-- Under **Lunch hours**, import a university calendar (.ics). Review breaks, select dates and apply. Clear the timetable to restore manual hours. Only free windows are saved locally.
+- Under **Lunch hours → Schedule settings**, import a university calendar (.ics). Review breaks, select dates and apply. Clear the timetable to restore manual hours. Only free windows are saved locally.
 - Add Lina in **Friends**, open a lunch with two free seats and use **Bring a friend**. Confirm that your friend agreed before booking.
 - Join tomorrow’s lunch, then open **Invite** and create a QR invite. Scan with a second phone on the same Wi-Fi and join in its browser. Check **Arrivals** and **Chat** on both devices. Messages expire at lunch end. After lunch, **Friends → Lunch again?** shows a match only when both guests choose each other.
 - Try **One more game?** under **Search lunches**. Join the waitlist and simulate a cancellation. A real guest leaving a shared lunch also triggers an offer. Check **My lunches** to accept or decline.
@@ -38,7 +38,7 @@ The Vite demo server keeps shared dates in memory until restart. A static copy o
 
 ## Lunch concierge
 
-Open **Explore lunches → Lunch concierge**. Try “A quiet lunch at 12:30” or “Morgen um 13 Uhr”. Type or tap **Speak** and review the transcript before submitting. Dictation uses the device or browser speech service, which may process audio remotely. If unavailable, use keyboard dictation or type. Try localhost or HTTPS for the browser microphone.
+Open **Concierge** beside **Explore** on For you. Try “A quiet lunch at 12:30” or “Morgen um 13 Uhr”. Type and submit, or tap **Speak** to search automatically when you finish. Use **Edit request** to correct the transcript. Dictation uses the device or browser speech service, which may process audio remotely. If unavailable, use keyboard dictation or type. Try localhost or HTTPS for the browser microphone.
 
 English and German matching works without a key. To enable optional AI interpretation, set `OPENAI_API_KEY` in the Vite server process environment before starting the server. Optionally set `OPENAI_MODEL` to a Responses model supporting structured outputs. The default is `gpt-4.1-mini`. Keep keys out of client variables and Git. Only use this unauthenticated demo endpoint on a trusted network.
 

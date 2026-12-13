@@ -1,10 +1,29 @@
 # LunchLink demo handoff
 
-The latest prototype code is `65e607e` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
+The latest prototype code is `e2a0146` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
 
 ## Run locally
 
 Use Node 22.13 or later. Run `npm ci` at the repository root and `npm ci --prefix apps/mobile` for native development. Dependencies are locked separately. Run `npm run dev -- --port 5200 --strictPort` for the web demo or `npm start --prefix apps/mobile` for Expo. See [mobile instructions](apps/mobile/README.md) for native builds.
+
+## Resume here · 13 December 2026
+
+Use the `lunch-link-mobile` worktree on `feature/mobile-demo`. The prototype is the only scope. Use Git CLI and Codex worktrees. Push tested features individually. Do not merge to main without explicit approval. The four local `feature/refine-*` investigations are integrated into the commits below. No separate merge is needed.
+
+### Current walkthrough
+
+- `713d005` **Continue as a demo student** enters immediately, including after sign-out. **Register with my preferences** starts Languages → Interests. This resolves the ambiguous login request in favor of instant demo entry. Switch Mensa only from the top right of For you. Garching is the default.
+- `a52be28` The header flame opens Lunch streak. **Profile → Lunch history** contains Wrapped and the collapsed friendship graph. Open **Smart reminders** separately.
+- `0a96298` For you uses today. Pick other dates in Search. Use **Lunch hours → Schedule settings** or **Profile → Schedule settings** for weekly hours and .ics imports. A manual override replaces an imported break for that date.
+- `7bf774c` **Invite code** is beside **Create lunch**. Try `LL-GARCH7`. Hosting goes through Details → Time & place → Group. Check Back preserves the draft. Tables remain optional.
+- `bf0a353` Open **Concierge** beside Explore or from the web sidebar under For you. The web route is `/#/for-you/concierge`. Type or tap **Speak**. A listening bubble appears and the final transcript starts the search automatically. **Edit request** revises the result. Joining always needs a separate action. Without a provider key, local matching works.
+- `e2a0146` Explore explains the five options in a single menu. Both clients use `packages/lunch-core/src/explore.ts`.
+
+### Verification and next session
+
+Codex implemented the owner’s design requests on web and native. 252 tests passed across 24 files. Web build, mobile typecheck and Expo iOS and Android bundle exports passed. Playwright CLI in Chrome verified instant entry, venue persistence, Profile, Explore, schedule navigation, hosting through submission and the updated concierge smoke test. Home had no horizontal overflow across eight widths from 320 to 1280 pixels. Native interaction mocks covered registration, settings, scheduling, hosting, invite codes and voice cancellation.
+
+Run the Playwright CLI check from [README](README.md#checks) in a fresh session. Use the CLI skill, not MCP. CLI browser launch needs sandbox approval. The smoke test simulates German speech and a keyless server. Physical microphone permissions, real provider responses and installed iOS and Android builds remain unverified. Next check those on devices, then recheck the final small-screen Code label and hosted-lunch console after the React key fix. The web server was running at http://localhost:5200 at handoff.
 
 ## What works
 
@@ -43,11 +62,11 @@ Live microphone, real provider responses, native builds and physical device chec
 
 ## Preference redesign
 
-The team’s local `gemini` branch contributed `fa4d5b5`. Codex integrated and refined those changes in `3cfa68e` and `ceaf38c`. Both clients support 54 specific interests under nine topics, custom interests and tags on hosted lunches. Specific matches rank above related topics. Choose a Mensa at registration or edit preferences later. Venue changes affect discovery and hosting. Existing bookings and overlap checks span venues.
+The team’s local `gemini` branch contributed `fa4d5b5`. Codex integrated and refined those changes in `3cfa68e` and `ceaf38c`. Both clients support 54 specific interests under nine topics, custom interests and tags on hosted lunches. Specific matches rank above related topics. Use the homepage Mensa selector. Venue changes affect discovery and hosting. Existing bookings and overlap checks span venues.
 
 Venue names and addresses were checked against the Studierendenwerk listings for [Garching, Arcisstraße and Martinsried](https://www.studierendenwerk-muenchen-oberbayern.de/gastronomie/standorte-und-oeffnungszeiten/infopoints-servicebueros/) and [Weihenstephan](https://www.studierendenwerk-muenchen-oberbayern.de/gastronomie/standorte-und-oeffnungszeiten/freising-weihenstephan/). The 96-table map applies only to Garching. All indoor meeting cues and opening times are demo assumptions.
 
-Drag both ends of a break in 15-minute steps. Select **Repeat weekly** to apply it to weekdays of your choice. One-day exceptions survive reloads. Changing the weekly schedule replaces exceptions for the edited weekdays only.
+Drag both ends of a break in 15-minute steps. Use **Schedule settings → Weekly hours** to apply it to weekdays of your choice. One-day exceptions survive reloads. Changing the weekly schedule replaces exceptions for the edited weekdays only.
 
 ## Next verification
 

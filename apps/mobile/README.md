@@ -15,13 +15,13 @@ Open the bundle in an Expo Go build compatible with SDK 58. To build a local nat
 
 ## Voice input
 
-Open **Explore lunches → Lunch concierge**. Expo Go supports typing and keyboard dictation. Rebuild the native app with `npm run ios` or `npm run android` to include the local Expo module in `modules/lunch-voice`. The **Speak** button requires an available system speech service. Select English or German before dictating. Review the text and tap **Find my lunch**. See [server setup](../../README.md#lunch-concierge) for optional AI interpretation. Keep provider keys exclusively on the server.
+Open **Concierge** beside **Explore**. Expo Go supports typing and keyboard dictation. Rebuild the native app with `npm run ios` or `npm run android` to include the local Expo module in `modules/lunch-voice`. The **Speak** button requires an available system speech service. Select English or German before dictating. Speech starts a search automatically. For typed requests, tap **Find my lunch**. See [server setup](../../README.md#lunch-concierge) for optional AI interpretation. Keep provider keys exclusively on the server.
 
 ## Connect to other devices
 
 Run `npm ci` and `npm run dev -- --port 5200 --strictPort` from the repository root in another terminal. Keep both devices on the same trusted Wi-Fi. Expo uses the development computer’s host on port 5200. To override it, start Expo with `EXPO_PUBLIC_LUNCH_URL=http://YOUR_COMPUTER_IP:5200 npm start`. Use the LAN address printed by Vite.
 
-Open a booking and choose **Invite friends** to create a QR invite. Scanning opens the web app. To join in the native app, use **Search → Invite code**. Use **Arrivals** and **Group chat** after joining. **Profile → Lunch again?** shows private choices after lunch.
+Open a booking and choose **Invite friends** to create a QR invite. Scanning opens the web app. To join in the native app, use **For you → Invite code**. Use **Arrivals** and **Group chat** after joining. **Profile → Friends & past lunch mates → Lunch again?** shows private choices after lunch.
 
 ## Verify
 
@@ -34,14 +34,14 @@ npm run export:android
 
 ## Try the demo
 
-1. Select **Mensa Garching**, English and **Side projects** to see a weekly lunch. Open **Choose dates** and join the series.
+1. Register with English and **Side projects** at the default Garching venue to see a weekly lunch. Open **Choose dates** and join the series.
 2. Check the first-floor meeting place, display the sign and expand the table map. Reopen the app to check **My lunches**.
-3. Add Lina in **Profile**. Open a booking and choose **Invite friends** to try her response locally.
-4. Use **+ Host lunch** to create a lunch at a different time. Choose a meeting place and leave the table blank. Table numbers and indoor directions are fictional.
-5. Under **For you**, tap **Any time** and choose a lunch break. Drag the range or adjust each end in 15-minute steps. Turn on **Repeat weekly** for chosen days. Use **Search** to browse groups or open the demo invite `LL-GARCH7`.
+3. Add Lina in **Profile → Friends & past lunch mates**. Open a booking and choose **Invite friends** to try her response locally.
+4. Use **+ Create** on For you to create a lunch at a different time. Choose a meeting place and leave the table blank. Table numbers and indoor directions are fictional.
+5. Under **For you**, tap **Any time** and choose a lunch break. Drag the range or adjust each end in 15-minute steps. Open **Schedule settings → Weekly hours** for chosen days. Use **Search** to browse groups or use **For you → Invite code** for the demo invite `LL-GARCH7`.
 6. Under **Explore lunches**, try **Matching preferences**, **I’m hungry**, **Autopilot** or **Lunch Roulette**. Open a full table to join its waitlist.
-7. In **Any time → Import timetable**, pick a university calendar or paste its .ics text. Verify the proposed breaks before applying them.
-8. In **Profile**, edit your Mensa and interests. Try Arcisstraße with Photography. Your Garching bookings stay in **My lunches**.
+7. In **Profile → Schedule settings → Import timetable**, pick a university calendar or paste its .ics text. Verify the proposed breaks before applying them.
+8. Switch Mensa on For you and edit interests in **Profile**. Try Arcisstraße with Photography. Your Garching bookings stay in **My lunches**.
 
 ## Shared code
 
