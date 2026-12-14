@@ -1,38 +1,8 @@
-.heading-actions, .floor-controls, .floor-legend, .floor-links,
-.floor-controls label, .floor-legend span, .floor-links a, .table-locator summary,
+.floor-legend, .floor-legend span, .table-locator summary,
 .table-locator a, .locator-action, .map-bearing, .map-bearing span {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-.heading-actions { flex-shrink: 0; gap: 10px; }
-.heading-actions .button { margin: 0; position: static; min-height: 42px; }
-.table-explorer {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(245px, 1fr);
-  gap: clamp(24px, 4vw, 56px);
-  margin: 32px 0 56px;
-  align-items: center;
-}
-.floor-controls { gap: 14px; margin-bottom: 16px; }
-.floor-controls label {
-  flex: 1;
-  background: white;
-  padding: 0 10px;
-  border: 1px solid #d5dfd7;
-  border-radius: 8px;
-  min-width: 0;
-  color: var(--green);
-}
-.floor-controls select {
-  width: 100%;
-  min-width: 0;
-  height: 42px;
-  background: transparent;
-  cursor: pointer;
-  font-size: 13px;
-  color: inherit;
-  border: 0;
 }
 .floor-plan {
   container-type: inline-size;
@@ -132,16 +102,9 @@
 .table-locator .floor-table { min-height: clamp(32px, 9cqw, 44px); }
 .table-locator .floor-table:not(.chosen) .table-top { background: #ffffffa8; color: #587362; }
 .table-locator .floor-hall { margin-bottom: 12px; }
-.floor-zone { text-transform: uppercase; font-size: 11px; letter-spacing: .12em; font-weight: 700; color: var(--green); }
-.floor-info h2 { font-size: 34px; margin: 4px 0 8px; }
-.floor-info p, .table-locator p { color: #55665b; font-size: 14px; line-height: 1.55; margin: 6px 0 12px; }
-.floor-session { margin-top: 18px; padding-top: 18px; border-top: 1px solid #d5dfd7; }
-.floor-session h3 { font-size: 18px; overflow-wrap: anywhere; }
-.floor-info button { min-height: 42px; }
-.host-here { margin-top: 10px; }
-.floor-links { flex-wrap: wrap; gap: 12px; margin: 19px 0 9px; }
-.floor-links a, .table-locator a, .locator-action { color: var(--green); font-size: 12px; font-weight: 700; }
-.floor-links a:hover, .table-locator a:hover { text-decoration: underline; }
+.table-locator p { color: #55665b; font-size: 14px; line-height: 1.55; margin: 6px 0 12px; }
+.table-locator a, .locator-action { color: var(--green); font-size: 12px; font-weight: 700; }
+.table-locator a:hover { text-decoration: underline; }
 .optional-table, .optional-table button {
   display: flex;
   align-items: center;
@@ -153,7 +116,7 @@
 .optional-table button { padding: 0; min-height: 42px; }
 .optional-table button:hover { color: var(--green-dark); text-decoration: underline; }
 .optional-table button[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
-.table-picker .floor-note, .floor-info .floor-note, .table-locator .floor-note { color: #66766e; font-size: 12px; line-height: 1.5; margin: 6px 0; }
+.table-picker .floor-note, .table-locator .floor-note { color: #66766e; font-size: 12px; line-height: 1.5; margin: 6px 0; }
 .table-locator { margin-bottom: 16px; background: #edf3eb; padding: 0 14px; border-radius: 9px; }
 .table-locator[open] { padding-bottom: 14px; }
 .table-locator summary { list-style: none; cursor: pointer; gap: 10px; color: var(--green); padding-block: 12px; font-size: 15px; }
@@ -161,28 +124,6 @@
 .table-locator summary small { display: block; margin-top: 2px; font-size: 12px; }
 .locator-action { margin-left: auto; }
 .table-locator[open] .locator-action svg { transform: rotate(180deg); }
-@media (max-width: 1020px) {
-  .table-explorer { grid-template-columns: 1fr; gap: 8px; }
-  .heading-actions { flex-wrap: wrap; flex-shrink: 1; }
-}
 @media (max-width: 760px) {
-  .page-heading:has(.heading-actions) { flex-wrap: wrap; }
-  .heading-actions { margin-top: 16px; }
-  .heading-actions .button { flex: 1; font-size: 12px; padding-inline: 9px; }
-  .table-explorer { margin-top: 21px; }
-  .floor-info h2 { font-size: 26px; }
-  .floor-session { padding-top: 12px; margin-top: 12px; }
-  .floor-info .button { width: 100%; }
-  .table-explorer { grid-template-columns: minmax(0,1fr); }
   .floor-legend { font-size: 11px; gap: 12px; }
-}
-
-.map-shortcuts { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; justify-content: space-between; }
-.map-shortcuts .text-button { min-height: 44px; font-size: 12px; }
-.map-shortcuts .floor-legend { gap: 10px; }
-@media (max-width: 460px) {
-  .map-shortcuts .floor-legend { font-size: 10px; gap: 7px; }
-  .map-shortcuts .floor-legend span { gap: 4px; }
-  .map-shortcuts .text-button { font-size: 11px; }
-  .map-shortcuts .floor-legend i { width: 9px; height: 9px; }
 }

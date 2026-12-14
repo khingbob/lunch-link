@@ -2743,3 +2743,51 @@ button:disabled {
   .demo-reset { font-size: 11px; }
   .demo-reset svg { display: none; }
 }
+.chat-list {
+  max-width: 720px;
+}
+.chat-list ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.chat-list li + li {
+  border-top: 1px solid var(--border);
+}
+.chat-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  text-align: left;
+  color: var(--ink);
+}
+.chat-list button:hover {
+  background: var(--mint);
+}
+.chat-list button > span {
+  flex: 1;
+  min-width: 0;
+}
+.chat-list strong {
+  display: block;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-list small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chat-list button > svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}

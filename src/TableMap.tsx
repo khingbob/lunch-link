@@ -1,16 +1,9 @@
 import { Fragment, useState } from "react";
-import {
-  ArrowRight, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, ExternalLink,
-  MapPin, Map as MapIcon, Plus,
-} from "lucide-react";
-import {
-  dateKey, DEFAULT_MENSA, DEMO_USER, friendlyDate, hasOverlap, LUNCH_TIMES, occupiedTables,
-  TABLE_NUMBERS, TABLE_ZONES, tablePlace, tableZone, timeEnd, type Lobby, type Mensa,
-} from "./model";
+import { ArrowUp, ChevronDown, ExternalLink, MapPin, Map as MapIcon } from "lucide-react";
+import { TABLE_NUMBERS, TABLE_ZONES, tablePlace, tableZone, type Lobby } from "./model";
 import "./table-map.css";
 
 const buildingUrl = "https://nav.tum.de/building/5304";
-const floorPlanUrl = "https://www.tum.de/fileadmin/user_upload_87/ga45hiy/Mensa_GAR_1.OG_blau_75_.JPG";
 
 type MappedLunch = Lobby & { tableNumber: number };
 
@@ -158,133 +151,5 @@ export function TableLocator({ lunch, expanded }: { lunch: Lobby; expanded?: boo
       <p className="floor-note">Demo table numbers. Seats aren’t reserved.</p>
       <a href={buildingUrl} target="_blank" rel="noreferrer">Directions to the Mensa <ExternalLink size={14} /></a>
     </details>
-  );
-}
-
-export type TableChoice = { date: string; time: string; tableNumber: number };
-
-export function TableExplorer({ lobbies, initialDay, activeMensa = DEFAULT_MENSA, onOpen, onCreate, onSwitchMensa }: {
-  lobbies: Lobby[];
-  initialDay: string;
-  activeMensa?: Mensa;
-  onOpen: (lunch: Lobby) => void;
-  onCreate: (choice: TableChoice) => void;
-  onSwitchMensa?: (mensa: Mensa) => void;
-}) {
-  const [date, setDate] = useState(initialDay);
-  const [time, setTime] = useState("");
-  const [selection, setSelection] = useState<number>();
-  const visible = lobbies.filter((lunch): lunch is MappedLunch =>
-    lunch.location === DEFAULT_MENSA &&
-    lunch.tableNumber !== undefined && lunch.date >= dateKey() &&
-    (lunch.visibility === "public" || lunch.members.some(({ id }) => id === DEMO_USER.id)));
-  const groups = visible.filter((lunch) =>
-    lunch.date === date && (!time || lunch.time === time),
-  ).sort((a, b) => a.time.localeCompare(b.time));
-  const mine = groups.find((lunch) => lunch.members.some(({ id }) => id === DEMO_USER.id));
-  const blocked = time
-    ? occupiedTables(lobbies.filter(lunch => !groups.some(group => group.id === lunch.id)), {
-        date,
-        time,
-        location: DEFAULT_MENSA,
-      })
-    : new Set<number>();
-  const selected = selection ?? mine?.tableNumber ?? groups[0]?.tableNumber ?? TABLE_NUMBERS.find(n => !blocked.has(n)) ?? 1;
-  const open = [...new Set(groups.filter(lunch =>
-    lunch.members.length < lunch.capacity && !lunch.members.some(m => m.id === DEMO_USER.id) &&
-    !hasOverlap(lobbies, lunch, [DEMO_USER.id])
-  ).map(lunch => lunch.tableNumber))];
-  const nextOpen = open.length ? open[(open.indexOf(selected) + 1) % open.length] : undefined;
-  const here = groups.filter((lunch) => lunch.tableNumber === selected);
-  const free = LUNCH_TIMES.filter((start) => (!time || time === start) &&
-    !occupiedTables(lobbies, { date, time: start, location: DEFAULT_MENSA }).has(selected) &&
-    !hasOverlap(lobbies, { date, time: start }, [DEMO_USER.id]));
-  const start = free.includes("12:00") ? "12:00" : free[0];
-  const days = [...new Set([dateKey(), dateKey(1), dateKey(2), initialDay, date, ...visible.map(lunch => lunch.date)])].sort();
-  return (
-    <section className="table-explorer">
-      {activeMensa !== DEFAULT_MENSA && (
-        <div className="form-venue" style={{ gridColumn: "1 / -1", justifyContent: "space-between", flexWrap: "wrap" }}>
-          <span>
-            Showing Mensa Garching’s demo table map. {activeMensa} uses meeting landmarks instead of table numbers.
-          </span>
-          {onSwitchMensa && (
-            <button type="button" className="text-button" onClick={() => onSwitchMensa(DEFAULT_MENSA)}>
-              Switch to Mensa Garching
-            </button>
-          )}
-        </div>
-      )}
-      <div>
-        <div className="floor-controls">
-          <label>
-            <CalendarDays size={16} />
-            <select aria-label="Map day" value={date} onChange={(event) => {
-              setDate(event.target.value);
-              setSelection(undefined);
-            }}>
-              {days.map((day) => <option key={day} value={day}>{friendlyDate(day)}</option>)}
-            </select>
-          </label>
-          <label>
-            <Clock3 size={16} />
-            <select aria-label="Map start time" value={time} onChange={(event) => {
-              setTime(event.target.value);
-              setSelection(undefined);
-            }}>
-              <option value="">All starts</option>
-              {LUNCH_TIMES.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
-            </select>
-          </label>
-        </div>
-        <FloorPlan
-          selected={selected}
-          groups={groups}
-          occupied={blocked}
-          onSelect={setSelection}
-        />
-        <div className="map-shortcuts">
-          <Legend />
-          {nextOpen && nextOpen !== selected && (
-            <button type="button" className="text-button" onClick={() => setSelection(nextOpen)}>
-              Next open lunch <ArrowRight size={14} />
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="floor-info">
-        <div aria-live="polite">
-          <span className="floor-zone">{tableZone(selected)}</span>
-          <h2>Table {selected}</h2>
-        </div>
-        {here.map((lunch) => {
-          const going = lunch.members.some(({ id }) => id === DEMO_USER.id);
-          const remaining = lunch.capacity - lunch.members.length;
-          return (
-            <div key={lunch.id} className="floor-session">
-              <h3>{lunch.title}</h3>
-              <p>{lunch.time}–{timeEnd(lunch.time)} · {going ? "You’re going" : remaining ? `${remaining} open ${remaining === 1 ? "seat" : "seats"}` : "Full"}</p>
-              <button className="button primary" onClick={() => onOpen(lunch)}>
-                {going ? <Check size={16} /> : <ArrowRight size={16} />} View lunch
-              </button>
-            </div>
-          );
-        })}
-        {start ? (
-          <button
-            className={here.length ? "text-button host-here" : "button primary host-here"}
-            onClick={() => onCreate({ date, time: start, tableNumber: selected })}
-          >
-            <Plus size={16} /> Host here at {start}
-          </button>
-        ) : !here.length && <p>No free slot for this start time. Try another time.</p>}
-        <p>{tablePlace(selected).directions}</p>
-        <div className="floor-links">
-          <a href={buildingUrl} target="_blank" rel="noreferrer">Get directions <ExternalLink size={14} /></a>
-          <a href={floorPlanUrl} target="_blank" rel="noreferrer">TUM floor plan <ExternalLink size={14} /></a>
-        </div>
-        <p className="floor-note">Illustrative tables on the first floor of building 5304, Boltzmannstraße 19. LunchLink does not reserve seats or track real occupancy.</p>
-      </div>
-    </section>
   );
 }

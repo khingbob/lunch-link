@@ -54,6 +54,7 @@ import {
   MapPin,
   Menu,
   MessageCircle,
+  MessagesSquare,
   Minus,
   Mountain,
   Plus,
@@ -83,7 +84,7 @@ import {
 } from "./model";
 import { InterestOptions, LanguageOptions, MensaSelector, PreferenceForm } from "./PreferenceForm";
 import { Meetup, TableSign } from "./LunchPicks";
-import { TableExplorer, TableLocator, TablePicker, type TableChoice } from "./TableMap";
+import { TableLocator, TablePicker } from "./TableMap";
 
 import { calendarFile } from "./calendar";
 import { cadence, FrequencyPicker, HoursEditor, SeriesSummary } from "./ScheduleControls";
@@ -93,7 +94,7 @@ import { LunchAgain } from "./LunchAgain";
 import { BringFriend } from "./BringFriend";
 import { Discover } from "./Discover";
 
-type View = "discover" | "lunches" | "campus";
+type View = "discover" | "lunches" | "chat";
 type Modal =
   | "create"
   | "edit"
@@ -197,6 +198,40 @@ function EmptyState({
       <p>{children}</p>
       {action}
     </div>
+  );
+}
+
+function ChatList({ lunches, onOpen, onBrowse }: {
+  lunches: Lobby[];
+  onOpen: (lunch: Lobby) => void;
+  onBrowse: () => void;
+}) {
+  if (!lunches.length) return (
+    <EmptyState icon={MessagesSquare} title="No group chats yet">
+      Join a lunch to chat with your group before you meet.
+      <span className="empty-actions">
+        <button className="button primary" onClick={onBrowse}>Browse lunches</button>
+      </span>
+    </EmptyState>
+  );
+  return (
+    <section className="chat-list" aria-label="Group chats">
+      <p className="muted-note">One chat per upcoming lunch. Each chat closes when its lunch ends.</p>
+      <ul>
+        {lunches.map(lunch => (
+          <li key={lunch.id}>
+            <button onClick={() => onOpen(lunch)} aria-label={`Open chat for ${lunch.title}`}>
+              <AvatarStack members={lunch.members}/>
+              <span>
+                <strong>{lunch.title}</strong>
+                <small>{friendlyDate(lunch.date)} · {lunch.time}–{timeEnd(lunch.time)} · {lunch.location}</small>
+              </span>
+              <ChevronRight size={17}/>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -336,7 +371,6 @@ function LunchForm({
   lobbies,
   location = DEFAULT_MENSA,
   initialDate = dateKey(),
-  initialTable,
   initialTopic,
   reunion,
   windowFor,
@@ -347,7 +381,6 @@ function LunchForm({
   lobbies: Lobby[];
   location?: Mensa;
   initialDate?: string;
-  initialTable?: TableChoice;
   initialTopic?: Category;
   reunion?: NewLobby;
   windowFor: (date: string) => LunchHours;
@@ -358,7 +391,7 @@ function LunchForm({
   const spots = meetingSpotsFor(venue.name);
   const [draft, setDraft] = useState<NewLobby>(() => {
     if (reunion) return reunion;
-    const date = lunch?.date ?? initialTable?.date ?? initialDate;
+    const date = lunch?.date ?? initialDate;
     return {
       location: venue.name,
       title: lunch?.title ?? "",
@@ -367,9 +400,9 @@ function LunchForm({
       tags: lunch?.tags ?? [],
       languages: lunch?.languages ?? [defaultLanguage ?? "English"],
       date,
-      time: lunch?.time ?? initialTable?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "",
+      time: lunch?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "",
       meetingSpot: lunch?.meetingSpot ?? spots[0].name,
-      tableNumber: venue.hasTableMap ? lunch?.tableNumber ?? initialTable?.tableNumber : undefined,
+      tableNumber: venue.hasTableMap ? lunch?.tableNumber : undefined,
       mood: lunch?.mood ?? MOODS[0],
       newcomers: !!lunch?.newcomers,
       capacity: lunch?.capacity ?? 6,
@@ -562,7 +595,6 @@ export default function App() {
   });
   const [view, setView] = useState<View>("discover");
   const [reunion, setReunion] = useState<NewLobby>();
-  const [initialTable, setInitialTable] = useState<TableChoice>();
   const [modal, setModal] = useState<Modal>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [category, setCategory] = useState<Category | "All lunches">(
@@ -688,7 +720,6 @@ export default function App() {
   }
   function openCreate() {
     setReunion(undefined);
-    setInitialTable(undefined);
     setModal("create");
   }
   function openDetails(lobby: Lobby, reveal?: "map" | "people") {
@@ -696,6 +727,11 @@ export default function App() {
     setDetailView("Overview");
     setSelectedId(lobby.id);
     setModal("detail");
+  }
+  function openChat(lobby: Lobby) {
+    openDetails(lobby);
+    setDetailView("Chat");
+    if (campusNow() < lunchEnd(lobby)) void rooms.connect(lobby);
   }
   function showSign(lobby: Lobby) {
     toast.dismiss();
@@ -1016,9 +1052,10 @@ export default function App() {
   const titles = {
     discover: booking ? "Your lunch" : "Picked for you",
     lunches: "Lunches",
-    campus: "Table map",
+    chat: "Chat",
   };
   const filterCount = browsing ? [regularOnly, friendsOnly, seatsOnly, category !== "All lunches"].filter(Boolean).length : Number(hostingOnly);
+  const chats = upcoming.filter(lobby => campusNow() < lunchEnd(lobby));
   const hasPlans = rooms.waiting.length + upcoming.length > 0;
   const pastLunches = myLunches.filter(lobby => ended(lobby))
     .sort((first, second) => `${second.date}${second.time}`.localeCompare(`${first.date}${first.time}`));
@@ -1067,8 +1104,7 @@ export default function App() {
     report: "Keep our tables welcoming.",
   };
   const modalDescriptions: Record<Exclude<Modal, null>, string> = {
-    create: reunion ? `${reunion.location} · Starts invite-only. Invite people after creating the lunch.` :
-      initialTable ? DEFAULT_MENSA : venue.name,
+    create: reunion ? `${reunion.location} · Starts invite-only. Invite people after creating the lunch.` : venue.name,
     edit: "Changes apply to this lunch date.",
     detail: selected
       ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · ${selected.location}`
@@ -1198,14 +1234,11 @@ export default function App() {
           <Users size={19} />
           Friends
         </button>
-        <span className="nav-caption second-caption">AROUND CAMPUS</span>
-        <button
-          className={view === "campus" ? "nav-item active" : "nav-item"}
-          onClick={() => navigate("campus")}
-        >
-          <MapPin size={19} />
-          {venue.hasTableMap ? "Table map" : "Garching table map"}
+        <button className={view === "chat" ? "nav-item active" : "nav-item"} onClick={() => navigate("chat")}>
+          <MessagesSquare size={19} />
+          Chat
         </button>
+        <span className="nav-caption second-caption">AROUND CAMPUS</span>
         <button
           className="nav-item"
           onClick={() => {
@@ -1394,18 +1427,8 @@ export default function App() {
                 onJoin={lunch => join(lunch)}
                 onSign={showSign}
               />
-            ) : view === "campus" ? (
-              <TableExplorer
-                lobbies={state.lobbies}
-                initialDay={day}
-                activeMensa={activeMensa}
-                onOpen={openDetails}
-                onCreate={(choice) => {
-                  setReunion(undefined);
-                  setInitialTable(choice);
-                  setModal("create");
-                }}
-              />
+            ) : view === "chat" ? (
+              <ChatList lunches={chats} onOpen={openChat} onBrowse={browse}/>
             ) : (
               <section className="lobby-board" aria-label="Lunches">
                 {view === "lunches" && !browsing && proposals && <button className="button secondary" onClick={() => setModal("autopilot")}>Autopilot · {proposals}</button>}
@@ -1561,8 +1584,7 @@ export default function App() {
               <LunchForm
                 lobbies={state.lobbies}
                 reunion={reunion}
-                location={reunion?.location ?? (initialTable ? DEFAULT_MENSA : activeMensa)}
-                initialTable={initialTable}
+                location={reunion?.location ?? activeMensa}
                 initialDate={view === "discover" || browsing ? day : today}
                 initialTopic={browsing && category !== "All lunches" ? category : state.preferences?.topics[0]}
                 windowFor={date => lunchHours(state, date)}
@@ -1633,8 +1655,7 @@ export default function App() {
                     ) : isPast && isJoined ? (
                       <section className="detail-members">
                         <button className="button secondary full-width" onClick={() => {
-                          setInitialTable(undefined);
-                          setReunion(reunionDraft(state, selected));
+                                                setReunion(reunionDraft(state, selected));
                           setModal("create");
                         }}><CalendarPlus size={17}/> Plan a reunion</button>
                         <details className="personal-note">

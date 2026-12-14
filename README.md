@@ -22,7 +22,7 @@ Choose **Continue as a demo student** to enter instantly or **Register with my p
 - Tap **Any time** and drag the two ends of the timeline in 15-minute steps. Choose **Show lunches** for this date or open **Schedule settings → Weekly hours** and select days. A single-date change overrides the usual break for that date.
 - Try **Garching**, **English** and **Side projects** for the weekly sample. Join one date or the remaining series. **Manage** handles dates, calendar exports, leaving and cancellation.
 - Choose a meeting landmark when hosting. Garching defaults to the main stairs. Everyone sees the landmark and directions, even without a table. After joining, tap **Show table sign** so the group can spot you.
-- At Garching, **Add a table (optional)** adds a destination after the group meets. **Table map** shows one area at a time. Switch areas or jump to any of 96 table numbers. All indoor directions and tables are illustrative. No seats are reserved.
+- At Garching, **Add a table (optional)** adds a destination after the group meets. Open the lunch to see its table on the map. All indoor directions and tables are illustrative. No seats are reserved.
 - After joining, use **Invite** to add a past lunch-mate and open the demo inbox. You can also use **Enter invite code** with `LL-GARCH7`.
 - **Create lunch** supports one-time, daily, weekly and fortnightly schedules. Repeating lunches cover four weeks, including weekends for demonstrations.
 
@@ -37,7 +37,7 @@ Choose **Continue as a demo student** to enter instantly or **Register with my p
 - Enable **Smart reminders** and set walking time per Mensa plus a buffer. Keep the app open for alerts. Export a calendar alert for a reminder when LunchLink is closed.
 - Under **Lunch hours → Schedule settings**, import a university calendar (.ics). Review breaks, select dates and apply. Clear the timetable to restore manual hours. Only free windows are saved locally.
 - Add a past lunch-mate in **Friends**, open a lunch with two free seats and use **Bring a friend**. Confirm that your friend agreed before booking.
-- Join tomorrow’s lunch, then open **Invite** and create a QR invite. Scan with a second phone on the same Wi-Fi and join in its browser. Check **Arrivals** and **Chat** on both devices. Messages expire at lunch end. After lunch, **Friends → Lunch again?** shows a match only when both guests choose each other.
+- Join tomorrow’s lunch, then open **Invite** and create a QR invite. Scan with a second phone on the same Wi-Fi and join in its browser. Check **Arrivals** and **Chat** on both devices. The **Chat** page in the sidebar lists the group chat for each upcoming lunch. Messages expire at lunch end. After lunch, **Friends → Lunch again?** shows a match only when both guests choose each other.
 - Try **One more game?** under **Lunches**. Join the waitlist and simulate a cancellation. A real guest leaving a shared lunch also triggers an offer. Check **Lunches → My lunches** to accept or decline.
 
 The Vite demo server keeps shared dates in memory until restart. A static copy of the web build cannot serve these features. Use fictional information on a trusted network. There are no verified accounts or real Mensa reservations.
