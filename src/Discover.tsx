@@ -4,6 +4,7 @@ import {
   friendlyDate, lunchMeeting, mensaInfo, type Lobby, type LunchHours, matchReason, type Match,
 } from "./model";
 import { cadence } from "./ScheduleControls";
+import "./discover.css";
 import "./for-you.css";
 
 type Props = {
@@ -88,8 +89,7 @@ export function Discover({ afterHours, weekend, hours, next, pick, booking, alte
               <button className="fy-title fy-title-link" onClick={() => onOpen(lunch)}>{lunch.title}</button>
               <span className="fy-meta">
                 <Clock3 size={14}/>{friendlyDate(lunch.date)} · {lunch.time}
-                {lunch.tableNumber === undefined ? <><MapPin size={14}/>{mensaInfo(lunch.location).shortName}</>
-                  : <button onClick={() => onOpen(lunch, "map")}><MapPin size={14}/>Table {lunch.tableNumber}</button>}
+                <MapPin size={14}/>{mensaInfo(lunch.location).shortName}
                 {lunch.series && <span>· {cadence[lunch.series.frequency]}</span>}
               </span>
               <p className="fy-description">{lunch.description || lunch.category}</p>

@@ -63,60 +63,22 @@ describe("Mensa tables", () => {
       expect(restored.tableNumber).toBeUndefined();
       expect(restored.members).toEqual(lunch.members);
     }
-    const numbered = updateLobby(series[0], { ...input, tableNumber }, DEMO_USER);
-    expect(occupiedTables([numbered], input)).toContain(tableNumber);
-    const cleared = updateLobby(numbered, withoutTable, DEMO_USER);
-    expect(cleared.tableNumber).toBeUndefined();
+    // No Mensa has a table map any more, so a table number is never kept.
+    expect(updateLobby(series[0], { ...input, tableNumber }, DEMO_USER).tableNumber).toBeUndefined();
   });
 
-  it("maps 96 meeting points to distinct rows and positions in four sections", () => {
-    expect(TABLE_NUMBERS).toHaveLength(96);
-    expect(TABLE_ZONES).toHaveLength(4);
-    const places = TABLE_NUMBERS.map(tablePlace);
-    expect(new Set(places.map(({ zone, row, seat }) => [zone.name, row, seat].join("-"))).size).toBe(96);
-    expect(places[95]).toMatchObject({ row: 4, seat: 6 });
-    expect(createLobby({ ...input, tableNumber: 96 }, DEMO_USER).tableNumber).toBe(96);
-  });
-  it("keeps the host’s table through joining, leaving, editing and restoring", () => {
-    const state = initialState();
-    const host = createLobby({ ...input, tableNumber: 16 }, DEMO_USER);
-    const guest = state.lobbies[1].host;
-    const joined = joinLobby(host, guest);
-    expect(joined.tableNumber).toBe(16);
-    expect(leaveLobby(joined, guest.id).tableNumber).toBe(16);
-    const moved = updateLobby(joined, { ...input, tableNumber: 2 }, DEMO_USER);
-    state.lobbies.push(moved);
-    expect(restoreState(JSON.stringify(state)).lobbies.at(-1)).toMatchObject({
-      tableNumber: 2, members: joined.members,
-    });
-  });
   it.each([0, 97, 1.5])("rejects invalid table %s", (tableNumber) => {
     expect(() => createLobby({ ...input, tableNumber }, DEMO_USER)).toThrow(/table/i);
   });
-  it("keeps a table for one group per day, including invite-only lunches, and allows edits", () => {
-    const original = createLobby({ ...input, visibility: "private" }, DEMO_USER);
-    const other = { ...original, id: "another", time: "12:30" };
-    expect(occupiedTables([original], other)).toContain(1);
-    expect(() => assertTableFree([original], other)).toThrow(/table/i);
-    expect(() => assertTableFree([original], { ...other, time: "13:15" })).toThrow(/table/i);
-    expect(() => assertTableFree([original], { ...other, date: openDay(1) })).not.toThrow();
-    expect(() => assertTableFree([original], original)).not.toThrow();
-  });
-  it("upgrades old sessions without losing bookings or assigning conflicting tables", () => {
+  it("upgrades old sessions without losing bookings and drops old table numbers", () => {
     const state = initialState();
     state.lobbies[0] = joinLobby(state.lobbies[0], DEMO_USER);
     const old = state.lobbies.map(({ tableNumber, ...rest }) => rest);
     const upgraded = restoreDemo(JSON.stringify({ ...state, lobbies: old }));
     expect(upgraded.lobbies[0].members).toContainEqual(DEMO_USER);
-    for (const lunch of upgraded.lobbies) {
-      if (lunch.location === DEFAULT_MENSA) {
-        expect(lunch.tableNumber).toBeGreaterThanOrEqual(1);
-        expect(lunch.tableNumber).toBeLessThanOrEqual(96);
-      } else {
-        expect(lunch.tableNumber).toBeUndefined();
-      }
-      expect(() => assertTableFree(upgraded.lobbies, lunch)).not.toThrow();
-    }
+    for (const lunch of upgraded.lobbies) expect(lunch.tableNumber).toBeUndefined();
+    const numbered = restoreDemo(JSON.stringify({ ...state, lobbies: state.lobbies.map(l => ({ ...l, tableNumber: 12 })) }));
+    expect(numbered.lobbies.every(l => l.tableNumber === undefined)).toBe(true);
     expect(restoreDemo(JSON.stringify(upgraded))).toEqual(upgraded);
   });
 });

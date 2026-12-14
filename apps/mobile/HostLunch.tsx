@@ -5,7 +5,7 @@ import {
 } from "react-native";
 import {
   MOODS, CATEGORIES, suggestedStart, type LunchHours, friendlyDate, LANGUAGES, LUNCH_TIMES,
-  lunchMeeting, meetingSpotsFor, mensaInfo, TABLE_NUMBERS, tableZone,
+  lunchMeeting, meetingSpotsFor, mensaInfo,
   type Lobby, type Mensa, type NewLobby,
 } from "@lunchlink/core";
 
@@ -56,13 +56,10 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
   });
   const [frequency, setFrequency] = useState<Frequency>("once");
   const [expanded, setExpanded] = useState("");
-  const [showTable, setShowTable] = useState(false);
-  const [number, setNumber] = useState("");
   const [error, setError] = useState("");
-  const tableNumber = venue.hasTableMap && number.length ? Number(number) : undefined;
   const [step, setStep] = useState(0);
   const [attempted, setAttempted] = useState(false);
-  const { dates, issues } = inspectHostDraft(lobbies, { ...draft, tableNumber }, frequency);
+  const { dates, issues } = inspectHostDraft(lobbies, draft, frequency);
   const issue = error || ((attempted || step === 1) ? issues[step] : "");
   const last = step === hostSteps.length - 1;
 
@@ -98,7 +95,7 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
     }
     if (!last) return goTo(step + 1);
     try {
-      onSubmit({ ...draft, tableNumber }, frequency);
+      onSubmit(draft, frequency);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create lunch. Please try again.");
     }
@@ -200,26 +197,6 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
             spots.map(spot => spot.name),
             meetingSpot => change({ meetingSpot }))}
           <Text style={s.note}>{venue.name} · {venue.floor} · {lunchMeeting({ meetingSpot: draft.meetingSpot, location: venue.name }).directions}</Text>
-          {venue.hasTableMap && (
-            <View style={s.meeting}>
-              {!!tableNumber && !issues[1] && <Text style={s.label}>Table {tableNumber} · {tableZone(tableNumber)}</Text>}
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showTable }}
-                accessibilityLabel={showTable ? "Remove table" : "Add a table"}
-                style={s.link} onPress={() => {
-                  setShowTable(!showTable);
-                  setNumber("");
-                  setError("");
-                }}>
-                <Text style={s.action}>{showTable ? "Remove table" : "Add a table (optional)"}</Text>
-              </Pressable>
-              {showTable && (
-                <TextInput accessibilityLabel="Table number" keyboardType="number-pad"
-                  placeholder={`Demo table 1–${TABLE_NUMBERS.length}`} placeholderTextColor="#68796f"
-                  value={number} maxLength={2} style={s.input}
-                  onChangeText={value => { setNumber(value.replace(/\D/g, "")); setError(""); }} />
-              )}
-            </View>
-          )}
         </>}
         {last && <>
           <View style={s.summary}>
@@ -228,7 +205,7 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
               {friendlyDate(draft.date)} · {draft.time}
               {frequency !== "once" && ` · ${repeats[frequency]} × ${dates.length}`}
             </Text>
-            <Text style={s.note}>{venue.name} · {draft.meetingSpot}{tableNumber ? ` · Table ${tableNumber}` : ""}</Text>
+            <Text style={s.note}>{venue.name} · {draft.meetingSpot}</Text>
           </View>
           <View style={s.row}>
             <View style={s.flex}>

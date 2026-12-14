@@ -52,14 +52,14 @@ describe("regular lunches", () => {
     expect(new Set(dates.map((item) => item.inviteCode)).size).toBe(4);
     for (const date of dates) {
       expect(date.series).toEqual({ frequency: "weekly", id: dates[0].series?.id });
-      expect(date.tableNumber).toBe(8);
+      expect(date.tableNumber).toBeUndefined();
       expect(date.members).toEqual([host]);
     }
   });
 
-  it("refuses a table conflict or host conflict even on the last date", () => {
+  it("refuses a host conflict even on the last date", () => {
     const taken = createLobby({ ...lunch, date: "2100-01-08", time: "12:30" }, DEMO_USER);
-    expect(() => createSeries([taken], lunch, host, "weekly")).toThrow(/table 8/i);
+    expect(() => createSeries([taken], lunch, host, "weekly")).not.toThrow();
     expect(() => createSeries([taken], { ...lunch, tableNumber: 7 }, DEMO_USER, "weekly")).toThrow(/already have a lunch/i);
   });
 

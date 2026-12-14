@@ -2841,3 +2841,16 @@ button:disabled {
   color: var(--green);
   flex-shrink: 0;
 }
+
+.leave-link {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: #9a4a3a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.leave-link:hover { text-decoration: underline; }
+.leave-button { color: #9a4a3a; }

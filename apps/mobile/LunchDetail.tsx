@@ -12,7 +12,6 @@ import { Chat } from "./Chat";
 import { InviteQR, PlusOne } from "./InviteQR";
 import { arrivals, canRelease, type Rooms } from "../../packages/lunch-core/src/useRooms";
 import { BringFriend } from "./BringFriend";
-import { TableMap } from "./TableMap";
 import { Action, attempt, People, s } from "./ui";
 
 export function LunchDetail({ rooms, lunch, code, state, update, back, join, signing, toggleSign }: {
@@ -53,7 +52,6 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
       <Text style={s.glyph} accessibilityLabel={sign.name}>{sign.glyph}</Text>
       <Text style={[s.signText, { color: sign.ink }]}>{spot.name}</Text>
       <Text style={[s.h2, { color: sign.ink }]}>{time}</Text>
-      {lunch.tableNumber && <Text style={[s.h2, { color: sign.ink }]}>Table {lunch.tableNumber}</Text>}
       <Action kind="outline" label="Share meeting directions" press={() => {
         void Share.share({ message: meetingNote(lunch) }).catch(() => Alert.alert("Meeting directions", meetingNote(lunch)));
       }}/>
@@ -86,7 +84,6 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
       </View>}
       {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
       {joined && <LunchDNA lunch={lunch} state={state}/>}
-      {venue.hasTableMap && lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
       {!joined && lunch.newcomers && <Text style={s.note}>First time? You’ll be warmly welcomed. This table saves a seat for new faces.</Text>}
       {joined && <Chat lunch={lunch} rooms={rooms}/>}
       {joined ? <View style={s.stack}>

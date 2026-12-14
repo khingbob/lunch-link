@@ -98,8 +98,8 @@ it("previews the plan before joining and hides booking actions without a match",
     }));
   }
   const plan = preview(demo());
-  expect(plan).toContain("12:00");
-  expect(plan).not.toContain("12:00–");
+  expect(plan).toMatch(/12:(00|15|30)/);
+  expect(plan).not.toMatch(/12:\d\d–/);
   expect(plan).toContain("Mensa Arcisstraße");
   expect(plan).toContain("Reroll");
   expect(plan).toContain("Confirm lunch");

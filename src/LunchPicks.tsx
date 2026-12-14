@@ -33,7 +33,7 @@ export function TableSign({ lunch, onBack }: { lunch: Lobby; onBack: () => void 
       <p>LunchLink · {venue.name}</p>
       <Icon aria-hidden="true" strokeWidth={1.6} />
       <strong>{lunchMeeting(lunch).name}</strong>
-      <p>{venue.floor}{lunch.tableNumber && <> · <span>Table {lunch.tableNumber}</span></>}</p>
+      <p>{venue.floor}</p>
       <p>{friendlyDate(lunch.date)} · {lunch.time}</p>
       <p>Hold this up so your group can spot you.</p>
       <button className="button" onClick={shareDirections}>Share meeting directions</button>

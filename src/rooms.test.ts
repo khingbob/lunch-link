@@ -89,8 +89,8 @@ it("keeps bounded, temporary messages private to attendees while lunch is active
   expect(request({ op: "cancel", client: host, code }).messages).toEqual([]);
 });
 
-it.each([["2099-12-18", "13:00"], ["2099-07-17", "12:00"]])(
-  "expires messages when the Mensa closes, 14:00 on Fridays in Munich, on %s", (date, utc) => {
+it.each([["2099-12-18", "11:15"], ["2099-07-17", "10:15"]])(
+  "closes the chat and clears messages 15 minutes after the 12:00 start in Munich on %s", (date, utc) => {
     const end = Date.parse(date + "T" + utc + ":00Z");
     let now = end - 1;
     const request = createRooms(() => now);
@@ -99,7 +99,7 @@ it.each([["2099-12-18", "13:00"], ["2099-07-17", "12:00"]])(
     expect(send().messages).toHaveLength(1);
     now = end;
     expect(request({ op: "get", client: host, code })).toMatchObject({ chatEnded: true, messages: [] });
-    expect(() => send()).toThrow(/ended/i);
+    expect(() => send()).toThrow(/closed/i);
     now -= 1;
     expect(request({ op: "get", client: host, code }).messages).toEqual([]);
   },

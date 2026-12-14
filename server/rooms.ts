@@ -6,7 +6,7 @@ import type { Connect } from "vite";
 import {
   createLobby, DEMO_USER, joinLobby, leaveLobby, updateLobby, type Lobby, type Member, type NewLobby,
 } from "../packages/lunch-core/src/lunch";
-import { lunchEnd } from "../packages/lunch-core/src/chat";
+import { chatEnd, lunchEnd } from "../packages/lunch-core/src/chat";
 import { lunchStart } from "../packages/lunch-core/src/lunch";
 import type { GuestRequest, GuestReply, RoomRequest, RoomReply } from "../packages/lunch-core/src/room";
 
@@ -148,13 +148,15 @@ export function createRooms(now = Date.now) {
     if (!room) throw new Error("Invite unavailable. Ask for a new code.");
     const { lunch } = room;
     const at = now();
-    let chatEnded = at >= room.endsAt || room.cancelled;
-    if (chatEnded) room.messages.length = 0;
+    // The lunch is over when the Mensa closes. The chat closes 15 minutes after the start.
+    let over = at >= room.endsAt || room.cancelled;
+    let chatClosed = over || at >= chatEnd(lunch);
+    if (chatClosed) room.messages.length = 0;
     let guest = room.guests.get(client);
     const joined = lunch.members.some(m => m.id === guest?.id);
     if (room.cancelled && op !== "get") throw new Error("This lunch was cancelled.");
 
-    if (chatEnded && ["join", "acceptFriend", "wait", "arrival"].includes(op)) throw new Error("This lunch has ended.");
+    if (over && ["join", "acceptFriend", "wait", "arrival"].includes(op)) throw new Error("This lunch has ended.");
     switch (op) {
       case "open":
       case "get":
@@ -169,7 +171,7 @@ export function createRooms(now = Date.now) {
       }
       case "guestLink":
         if (!joined) throw new Error("Join this lunch before inviting a guest.");
-        if (chatEnded) throw new Error("This lunch has ended.");
+        if (over) throw new Error("This lunch has ended.");
         checkGuestSeat(room);
         guestToken = randomBytes(18).toString("hex");
         room.links.set(guestToken, {});
@@ -183,8 +185,9 @@ export function createRooms(now = Date.now) {
         room.broadcaster = undefined;
         room.lunch = updated;
         room.endsAt = lunchEnd(updated);
-        chatEnded = at >= room.endsAt;
-        if (chatEnded) room.messages.length = 0;
+        over = at >= room.endsAt;
+        chatClosed = over || at >= chatEnd(updated);
+        if (chatClosed) room.messages.length = 0;
         break;
       }
       case "acceptFriend":
@@ -238,7 +241,7 @@ export function createRooms(now = Date.now) {
         } else throw new Error("Choose an arrival status.");
         break;
       case "again": {
-        if (!chatEnded) throw new Error("Choose who to meet again after lunch.");
+        if (!over) throw new Error("Choose who to meet again after lunch.");
         const { target, selected } = input;
         if (!joined || !guest || !target || target === guest.id || typeof selected !== "boolean" ||
           !target.startsWith("guest-") || !lunch.members.some(m => m.id === target)) {
@@ -252,7 +255,7 @@ export function createRooms(now = Date.now) {
       }
       case "send": {
         if (!joined || !guest) throw new Error("Join this lunch to send a message.");
-        if (chatEnded) throw new Error("Lunch has ended. The group chat is closed.");
+        if (chatClosed) throw new Error("The group chat closed 15 minutes after the start.");
         const text = input.text?.trim();
         if (!text || text.length > 500) throw new Error("Write a message up to 500 characters.");
         room.messages.push({ name: guest.name, text, at });
@@ -275,13 +278,13 @@ export function createRooms(now = Date.now) {
     const attending = !room.cancelled && room.lunch.members.some(m => m.id === guest?.id);
     const statuses = attending ? Object.fromEntries([...room.statuses].map(([id, status]) =>
       [id === guest?.id ? DEMO_USER.id : id, status])) : {};
-    const picks = attending && chatEnded && guest ? [...(room.picks.get(guest.id) ?? [])] : [];
+    const picks = attending && over && guest ? [...(room.picks.get(guest.id) ?? [])] : [];
     const mutual = picks.filter(id => guest && room.picks.get(id)?.has(guest.id));
     const { position, offered, reserved } = seats(room, client);
     return {
       position, offered, reserved, picks, mutual, guestToken, broadcasting: !!room.broadcaster,
       lunch: { ...room.lunch, host: local(room.lunch.host), members: room.lunch.members.map(local) },
-      cancelled: room.cancelled, statuses, chatEnded: chatEnded || room.cancelled,
+      cancelled: room.cancelled, statuses, chatEnded: chatClosed || room.cancelled,
       messages: attending ? room.messages.map(m => m.name === guest?.name ? { ...m, name: "You" } : m) : [],
     };
   }

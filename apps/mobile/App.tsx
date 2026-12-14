@@ -498,7 +498,7 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
               <Pressable accessibilityRole="button" onPress={() => open(feature)}>
                 <Text style={s.cardTitle}>{feature.title}</Text>
               </Pressable>
-              <Text style={s.note}>{friendlyDate(feature.date)} · {feature.time} · {feature.tableNumber !== undefined ? "Table " + feature.tableNumber : mensaInfo(feature.location).shortName}</Text>
+              <Text style={s.note}>{friendlyDate(feature.date)} · {feature.time} · {mensaInfo(feature.location).shortName}</Text>
               <Text style={s.text} numberOfLines={2}>{feature.description || feature.category}</Text>
               {pick && <Text style={s.note}>{matchReason(pick, state.blind, hours)}</Text>}
               {feature.newcomers && <Text style={s.welcome}>New faces welcome</Text>}

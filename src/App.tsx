@@ -13,7 +13,7 @@ import { PhonePreview, inPhoneFrame, usePhonePreview } from "./PhonePreview";
 import { recap } from "../packages/lunch-core/src/recap";
 import { Recap, Streak } from "./Recap";
 import { Chat } from "./Chat";
-import { lunchEnd } from "../packages/lunch-core/src/chat";
+import { chatEnd, lunchEnd } from "../packages/lunch-core/src/chat";
 import { InviteQR, PlusOne } from "./InviteQR";
 import { arrivals, canRelease, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
 import { Roulette } from "./Roulette";
@@ -84,7 +84,6 @@ import {
 } from "./model";
 import { InterestOptions, LanguageOptions, MensaSelector, PreferenceForm } from "./PreferenceForm";
 import { Meetup, TableSign } from "./LunchPicks";
-import { TableLocator, TablePicker } from "./TableMap";
 
 import { calendarFile } from "./calendar";
 import { cadence, FrequencyPicker, HoursEditor, SeriesSummary } from "./ScheduleControls";
@@ -242,6 +241,7 @@ function LobbyCard({
   user,
   match,
   onOpen,
+  onLeave,
 }: {
   lobby: Lobby;
   blind?: boolean;
@@ -249,6 +249,7 @@ function LobbyCard({
   user: Member | null;
   match?: Match;
   onOpen: () => void;
+  onLeave?: () => void;
 }) {
   const Icon = categoryIcons[lobby.category];
   const joined = lobby.members.some((member) => member.id === user?.id);
@@ -304,6 +305,11 @@ function LobbyCard({
             <b>{lobby.members.length}</b>/{lobby.capacity} joined
           </span>
         </div>
+        {joined && !past && onLeave && (
+          <button className="leave-link" onClick={onLeave}>
+            {lobby.host.id === user?.id ? "Cancel" : "Leave"}
+          </button>
+        )}
         <button
           className={`join-button ${joined ? "joined" : ""}`}
           disabled={conflict && !joined && !past && !lobby.waitlist}
@@ -318,7 +324,7 @@ function LobbyCard({
           ) : full ? (
             "Join waitlist"
           ) : conflict ? (
-            "Time conflict"
+            "Booked that day"
           ) : (
             <>
               Join lunch <ArrowRight size={14} />
@@ -402,7 +408,6 @@ function LunchForm({
       date,
       time: lunch?.time ?? suggestedStart(lobbies, date, windowFor(date)) ?? "",
       meetingSpot: lunch?.meetingSpot ?? spots[0].name,
-      tableNumber: venue.hasTableMap ? lunch?.tableNumber : undefined,
       mood: lunch?.mood ?? MOODS[0],
       newcomers: !!lunch?.newcomers,
       capacity: lunch?.capacity ?? 6,
@@ -415,10 +420,9 @@ function LunchForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const heading = useRef<HTMLDivElement>(null);
-  const { dates, occupied, issues } = inspectHostDraft(lobbies, draft, frequency, lunch);
-  const { capacity, languages, date, time, meetingSpot, tableNumber, visibility } = draft;
+  const { dates, issues } = inspectHostDraft(lobbies, draft, frequency, lunch);
+  const { capacity, languages, date, time, meetingSpot, visibility } = draft;
   const last = step === hostSteps.length - 1;
-  const tableConflict = tableNumber !== undefined && occupied.has(tableNumber);
   const issue = error || ((attempted || step === 1) ? issues[step] : "");
 
   useEffect(() => {
@@ -520,15 +524,13 @@ function LunchForm({
             </select>
             <small className="meeting-hint">{lunchMeeting(draft).directions}</small>
           </label>
-          {venue.hasTableMap && <TablePicker selected={tableNumber} occupied={occupied}
-            onSelect={number => change({ tableNumber: number })}/>}
         </>}
         {last && <>
           <div className="form-venue">
             <MapPin size={16} aria-hidden="true"/>
             <span><strong>{draft.title}</strong><br/>
               {friendlyDate(date)} · {time}{frequency !== "once" && ` · ${cadence[frequency]} × ${dates.length}`}
-              <br/>{venue.name} · {meetingSpot}{tableNumber && ` · Table ${tableNumber}`}</span>
+              <br/>{venue.name} · {meetingSpot}</span>
           </div>
           <div className="capacity-row">
             <div>
@@ -573,7 +575,7 @@ function LunchForm({
           </label>
         </>}
       </section>
-      {issue && !(step === 1 && tableConflict) && <p className="form-error" role="alert">{issue}</p>}
+      {issue && <p className="form-error" role="alert">{issue}</p>}
       <div className="form-footer">
         {step > 0 && <button className="text-button" type="button" disabled={saving} onClick={() => goTo(step - 1)}>Back</button>}
         <button className="button primary" type="submit" disabled={saving || (step === 1 && !!issue)}>
@@ -1065,7 +1067,7 @@ export default function App() {
     chat: "Chat",
   };
   const filterCount = browsing ? [regularOnly, friendsOnly, seatsOnly, category !== "All lunches"].filter(Boolean).length : Number(hostingOnly);
-  const chats = upcoming.filter(lobby => campusNow() < lunchEnd(lobby));
+  const chats = upcoming.filter(lobby => campusNow() < chatEnd(lobby));
   const hasPlans = rooms.waiting.length + upcoming.length > 0;
   const pastLunches = myLunches.filter(lobby => ended(lobby))
     .sort((first, second) => `${second.date}${second.time}`.localeCompare(`${first.date}${first.time}`));
@@ -1529,6 +1531,7 @@ export default function App() {
                         blind={blindPreview(lobby, state.blind)}
                         match={browsing && !state.blind ? matchesById.get(lobby.id) : undefined}
                         onOpen={() => openDetails(lobby)}
+                        onLeave={() => { openDetails(lobby); setModal(lobby.host.id === state.user?.id ? "cancel" : "leave"); }}
                         conflict={hasOverlap(state.lobbies, lobby, [DEMO_USER.id])}
                       />
                     ))}
@@ -1619,7 +1622,7 @@ export default function App() {
                   <div className="booking-nav" role="group" aria-label="Lunch details">
                     {(["Overview", "Chat", "Invite", "Manage"] as const).map(tab => (
                       <button key={tab} aria-pressed={tab === detailView} onClick={() => { setExpand(undefined); setDetailView(tab);
-                        if (tab === "Chat" && !rooms.reply && campusNow() < lunchEnd(selected)) void rooms.connect(selected); }}>
+                        if (tab === "Chat" && !rooms.reply && campusNow() < chatEnd(selected)) void rooms.connect(selected); }}>
                         {tab}
                       </button>
                     ))}
@@ -1655,7 +1658,6 @@ export default function App() {
                         <LunchDNA lunch={selected} state={state}/>
                       </>
                     )}
-                    {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
                     {!isJoined && rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
                     {blindPreview(selected, state.blind) ? (
                       <div className="lunch-group">
@@ -1713,6 +1715,11 @@ export default function App() {
                         </>}
                       </details>
                     )}
+                    {isJoined && !isPast && (
+                      <button className="button secondary full-width leave-button" onClick={() => setModal(isHost ? "cancel" : "leave")}>
+                        {isHost ? "Cancel lunch" : "Leave lunch"}
+                      </button>
+                    )}
                     {!isJoined && selected.newcomers && <p className="welcome-note">First time? You’ll be warmly welcomed. This table saves a seat for new faces.</p>}
                     {!isJoined && selected.description && <p className="lunch-note">{selected.description}</p>}
                     {!isJoined && !!selected.tags?.length && (
@@ -1724,7 +1731,7 @@ export default function App() {
                           <strong role="status">{selected.waitlist.offered ? "A seat is yours if you want it." :
                             "You’re #" + selected.waitlist.position + " on the waitlist."}</strong>
                           {selected.waitlist.offered && <button className="button primary full-width" disabled={conflict}
-                            onClick={() => join(selected)}>{conflict ? "Overlaps another lunch" : "Accept seat"}</button>}
+                            onClick={() => join(selected)}>{conflict ? "You have lunch that day" : "Accept seat"}</button>}
                           <button className="button secondary full-width" onClick={() => rooms.act(selected, { op: "withdraw" })}>
                             {selected.waitlist.offered ? "Decline seat" : "Leave waitlist"}
                           </button>
@@ -1734,7 +1741,7 @@ export default function App() {
                         </> : <>
                           <p>Full for now. We’ll offer seats in order under My lunches.</p>
                           <button className="button primary full-width" disabled={conflict}
-                            onClick={() => rooms.act(selected, { op: "wait" })}>{conflict ? "Overlaps another lunch" : "Join waitlist"}</button>
+                            onClick={() => rooms.act(selected, { op: "wait" })}>{conflict ? "You have lunch that day" : "Join waitlist"}</button>
                         </>}
                       </div>
                     )}
@@ -1757,7 +1764,7 @@ export default function App() {
                             disabled={conflict || selected.members.length >= selected.capacity}
                             onClick={() => join(selected, inviteCode)}
                           >
-                            {conflict ? "Overlaps another lunch" : selected.members.length >= selected.capacity ? (
+                            {conflict ? "You have lunch that day" : selected.members.length >= selected.capacity ? (
                               "This table is full"
                             ) : (
                               <>

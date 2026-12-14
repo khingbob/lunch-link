@@ -103,7 +103,7 @@ export const MENSAS = [
     address: "Boltzmannstraße 19",
     floor: "1. OG",
     kind: "Mensa",
-    hasTableMap: true,
+    hasTableMap: false,
     meetingSpots: [
       { name: "Main stairs", directions: "Wait at the top of the main stairs, on the side facing the food counters." },
       { name: "Courtyard", directions: "From the stairs, turn left. Wait at the nearest corner of the courtyard." },
@@ -488,7 +488,6 @@ export const TABLE_ZONES = [
   { name: "Far side", color: "#498bc9", cue: "blue", route: "Walk away from the counters to the far windows." },
 ].map((zone, index) => ({ ...zone, first: 1 + index * 24, last: (index + 1) * 24 }));
 export const TABLE_NUMBERS = Array.from({ length: TABLE_ZONES.length * 24 }, (_, index) => index + 1);
-const SAMPLE_TABLES = [10, 31, 51, 86, 5, 68, 8];
 
 export function tablePlace(number: number) {
   const offset = (number - 1) % 24;
@@ -767,7 +766,6 @@ export function initialState(): AppState {
       return {
         id: `lunch-${index + 1}`,
         meetingSpot: index === 1 ? "Courtyard" : index === 4 ? "Windows" : "Main stairs",
-        tableNumber: SAMPLE_TABLES[index],
         mood: (["Meet new people", "Networking", "Relaxed chat", "Quiet lunch", "Relaxed chat", "Meet new people", "Relaxed chat"] as const)[index],
         newcomers: index === 0 || index === 2,
         title, description, category, tags, languages, time, capacity,

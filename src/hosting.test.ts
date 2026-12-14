@@ -20,12 +20,11 @@ it("keeps a table optional and flags issues on the step where they can be correc
 });
 
 it("checks all recurring dates before moving past time and place", () => {
-  const later = { ...draft, date: dateKey(21), tableNumber: 24 };
+  const later = { ...draft, date: dateKey(21) };
   const taken = createLobby(later, guest);
-  const weekly = inspectHostDraft([taken], { ...draft, tableNumber: 24 }, "weekly");
+  const weekly = inspectHostDraft([taken], draft, "weekly");
   expect(weekly.dates).toHaveLength(4);
-  expect(weekly.occupied).toContain(24);
-  expect(weekly.issues[1]).toMatch(/table/i);
+  expect(weekly.issues[1]).toBe("");
   expect(inspectHostDraft([taken], draft, "weekly").issues[1]).toBe("");
   expect(inspectHostDraft([createLobby(later, DEMO_USER)], draft, "weekly").issues[1]).toMatch(/overlap/i);
 });

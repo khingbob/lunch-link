@@ -39,7 +39,7 @@ it("consumes a link only after a valid join and restores the same seat on refres
   for (const invalid of ["  ", "x".repeat(41)]) expect(() => join("first", invalid)).toThrow(/name/i);
   const confirmed = join("first", "  Renée  ");
   expect(confirmed).toMatchObject({
-    status: "joined", name: "Renée", lunch: { meetingSpot: "Windows", tableNumber: 8 },
+    status: "joined", name: "Renée", lunch: { meetingSpot: "Windows" },
   });
   expect(confirmed.lunch).not.toHaveProperty("inviteCode");
   expect(request({ op: "guestPreview", token, client: "first" })).toEqual(confirmed);
