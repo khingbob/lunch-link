@@ -10,7 +10,7 @@ import { canOffer } from "../../packages/lunch-core/src/hungry";
 import { LunchDNA } from "./LunchDNA";
 import { Chat } from "./Chat";
 import { InviteQR, PlusOne } from "./InviteQR";
-import { arrivals, canRelease, type Rooms } from "../../packages/lunch-core/src/useRooms";
+import { canRelease, type Rooms } from "../../packages/lunch-core/src/useRooms";
 import { BringFriend } from "./BringFriend";
 import { Action, attempt, People, s } from "./ui";
 
@@ -72,27 +72,17 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
         <Text style={s.text}>{spot.directions}</Text>
       </View>
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
-      {joined && <View style={s.stack}>
-        <Text style={s.note}>Share your arrival</Text>
-        <View style={s.row}>
-          {arrivals.map(status => {
-            const active = rooms.reply?.statuses.you === status;
-            return <Action key={status} label={status} selected={active} kind="outline"
-              press={() => rooms.act(lunch, { op: "arrival", status: active ? "" : status })}/>;
-          })}
-        </View>
-      </View>}
       {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
       {joined && <LunchDNA lunch={lunch} state={state}/>}
       {!joined && lunch.newcomers && <Text style={s.note}>First time? You’ll be warmly welcomed. This table saves a seat for new faces.</Text>}
       {joined && <Chat lunch={lunch} rooms={rooms}/>}
       {joined ? <View style={s.stack}>
-        <Action label={showArrival ? "Hide group details" : `View arrivals · ${lunch.members.length} of ${lunch.capacity} going`}
+        <Action label={showArrival ? "Hide group details" : `Who’s going · ${lunch.members.length} of ${lunch.capacity}`}
           press={() => setShowArrival(!showArrival)}/>
         {showArrival && <>
           <Text style={s.note}>Hosted by {host ? "you" : lunch.host.name} · {lunch.languages.join(", ")}</Text>
           {lunch.members.map(m => <Text style={s.text} key={m.id}>
-            {m.id === DEMO_USER.id ? "You" : m.name} · {rooms.reply?.statuses[m.id] ?? "—"}
+            {m.id === DEMO_USER.id ? "You" : m.name}
           </Text>)}
           {!!lunch.description && <Text style={s.text}>{lunch.description}</Text>}
         </>}

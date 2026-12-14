@@ -15,7 +15,7 @@ import { Recap, Streak } from "./Recap";
 import { Chat } from "./Chat";
 import { chatEnd, lunchEnd } from "../packages/lunch-core/src/chat";
 import { InviteQR, PlusOne } from "./InviteQR";
-import { arrivals, canRelease, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
+import { canRelease, makeUseRooms, shared } from "../packages/lunch-core/src/useRooms";
 import { Roulette } from "./Roulette";
 import {
   useEffect,
@@ -70,6 +70,7 @@ import {
   Gamepad2,
   Lightbulb,
   type LucideIcon,
+  UserPlus, Pencil,
 } from "lucide-react";
 import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
@@ -615,7 +616,7 @@ export default function App() {
   const [passed, setPassed] = useState<string[]>([]);
   const [expand, setExpand] = useState<"map" | "people">();
   const [returnToInvite, setReturnToInvite] = useState(false);
-  const [detailView, setDetailView] = useState<"Overview" | "Chat" | "Invite" | "Manage">("Overview");
+  const [detailView, setDetailView] = useState<"Overview" | "Chat" | "Invite">("Overview");
   const [regularOnly, setRegularOnly] = useState(false);
   const [friendsOnly, setFriendsOnly] = useState(false);
   const [registering, setRegistering] = useState(false);
@@ -1620,7 +1621,7 @@ export default function App() {
               <div className="lobby-detail">
                 {isJoined && !isPast && (
                   <div className="booking-nav" role="group" aria-label="Lunch details">
-                    {(["Overview", "Chat", "Invite", "Manage"] as const).map(tab => (
+                    {(["Overview", "Chat"] as const).map(tab => (
                       <button key={tab} aria-pressed={tab === detailView} onClick={() => { setExpand(undefined); setDetailView(tab);
                         if (tab === "Chat" && !rooms.reply && campusNow() < chatEnd(selected)) void rooms.connect(selected); }}>
                         {tab}
@@ -1642,18 +1643,6 @@ export default function App() {
                     {isJoined && !isPast && (
                       <>
                         <Meetup lunch={selected} onSign={() => showSign(selected)} />
-                        <fieldset className="arrival-controls">
-                          <legend>Share your arrival</legend>
-                          <div>
-                            {arrivals.map(status => {
-                              const active = rooms.reply?.statuses.you === status;
-                              return <button key={status} aria-pressed={active}
-                                onClick={() => rooms.act(selected, { op: "arrival", status: active ? "" : status })}>
-                                {active && <Check size={14} aria-hidden="true"/>}{status}
-                              </button>;
-                            })}
-                          </div>
-                        </fieldset>
                         {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
                         <LunchDNA lunch={selected} state={state}/>
                       </>
@@ -1695,16 +1684,15 @@ export default function App() {
                           <AvatarStack members={selected.members}/>
                           <span>
                             <strong>{isHost ? "You’re hosting" : `Hosted by ${selected.host.name}`}</strong>
-                            <small>{selected.members.length} of {selected.capacity} going · {isJoined ? "View arrivals" : selected.languages.join(", ")}</small>
+                            <small>{selected.members.length} of {selected.capacity} going · {selected.languages.join(", ")}</small>
                           </span>
                           <ChevronDown size={16} aria-hidden="true"/>
                         </summary>
-                        <div className={isJoined ? "member-list arrival-roster" : "member-list"}>
+                        <div className="member-list">
                           {selected.members.map(member => (
                             <div key={member.id}>
                               <Avatar member={member}/>
                               <span>{member.id === state.user?.id ? "You" : member.name}</span>
-                              {isJoined && rooms.reply?.statuses[member.id] && <small>{rooms.reply.statuses[member.id]}</small>}
                             </div>
                           ))}
                         </div>
@@ -1716,9 +1704,21 @@ export default function App() {
                       </details>
                     )}
                     {isJoined && !isPast && (
-                      <button className="button secondary full-width leave-button" onClick={() => setModal(isHost ? "cancel" : "leave")}>
-                        {isHost ? "Cancel lunch" : "Leave lunch"}
-                      </button>
+                      <div className="detail-actions" role="group" aria-label="Lunch options">
+                        <button onClick={() => setDetailView("Invite")}><UserPlus size={15}/> Invite</button>
+                        <button onClick={() => exportCalendar(bookedDates.length > 1 ? bookedDates : [selected])}>
+                          <CalendarPlus size={15}/> {bookedDates.length > 1 ? `Add ${bookedDates.length} dates to calendar` : "Add to calendar"}
+                        </button>
+                        {selected.series && !isHost && bookedDates.length < remaining.length && (
+                          <button onClick={() => join(selected, inviteCode, true)}>
+                            <CalendarDays size={15}/> Join remaining dates ({remaining.length - bookedDates.length})
+                          </button>
+                        )}
+                        {isHost && <button onClick={() => setModal("edit")}><Pencil size={15}/> Edit</button>}
+                        <button className="danger-text" onClick={() => setModal(isHost ? "cancel" : "leave")}>
+                          {isHost ? "Cancel lunch" : "Leave lunch"}
+                        </button>
+                      </div>
                     )}
                     {!isJoined && selected.newcomers && <p className="welcome-note">First time? You’ll be warmly welcomed. This table saves a seat for new faces.</p>}
                     {!isJoined && selected.description && <p className="lunch-note">{selected.description}</p>}
@@ -1781,6 +1781,7 @@ export default function App() {
                 {isJoined && !isPast && detailView === "Chat" && <Chat lunch={selected} rooms={rooms}/>}
                 {isJoined && !isPast && detailView === "Invite" && (
                   <>
+                    <button className="text-button detail-back" onClick={() => setDetailView("Overview")}>‹ Back to overview</button>
                     <InviteFriends lunch={selected} friends={friends} lobbies={state.lobbies}
                       invites={state.invitations} onInvite={inviteFriend} onOpenFriends={() => {
                         setReturnToInvite(true);
@@ -1807,49 +1808,7 @@ export default function App() {
                     </div>
                   </>
                 )}
-                {isJoined && !isPast && detailView === "Manage" && (
-                  <>
-                    {selected.series && (
-                      <>
-                        <SeriesSummary lunches={remaining} />
-                        {!isHost && bookedDates.length < remaining.length && (
-                          <button
-                            className="button secondary full-width series-join"
-                            onClick={() => join(selected, inviteCode, true)}
-                          >
-                            <CalendarDays size={16} /> {`Join remaining dates (${remaining.length - bookedDates.length})`}
-                          </button>
-                        )}
-                      </>
-                    )}
-                    <div className="booking-actions">
-                      <button
-                        className="button secondary"
-                        onClick={() => exportCalendar([selected])}
-                      >
-                        <CalendarPlus size={16} />
-                        Add to calendar
-                      </button>
-                      {bookedDates.length > 1 && (
-                        <button className="button secondary" onClick={() => exportCalendar(bookedDates)}>
-                          <CalendarPlus size={16} /> Export {bookedDates.length} dates
-                        </button>
-                      )}
-                      {isHost && (
-                        <button className="button secondary" onClick={() => setModal("edit")}>
-                          Edit lunch
-                        </button>
-                      )}
-                      <button
-                        className="text-button danger-text"
-                        onClick={() => setModal(isHost ? "cancel" : "leave")}
-                      >
-                        {isHost ? "Cancel lunch" : "Leave lunch"}
-                      </button>
-                    </div>
-                  </>
-                )}
-                {(!isJoined || isPast || detailView === "Manage") && (
+                {(!isJoined || isPast || detailView === "Overview") && (
                   <button className="report-link" onClick={() => setModal("report")}>Report a concern</button>
                 )}
               </div>

@@ -2853,4 +2853,25 @@ button:disabled {
   font-weight: 600;
 }
 .leave-link:hover { text-decoration: underline; }
-.leave-button { color: #9a4a3a; }
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.detail-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.detail-actions button:hover { text-decoration: underline; }
+.detail-actions .danger-text { margin-left: auto; color: #9a4a3a; }
+.detail-back { align-self: flex-start; font-size: 13px; }
