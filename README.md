@@ -2,7 +2,7 @@
 
 A campus lunch demo covering every Mensa and StuBistroMensa run by the Studierendenwerk München Oberbayern (24 venues). Lunches have a start time only and last until the Mensa closes: 14:30 Monday to Thursday, 14:00 on Friday. Mensas are closed at weekends, so lunches can only be planned on weekdays, and each student has at most one lunch per day.
 
-To make the demo easy to try, the apps fill the next ten Mensa days with lunches hosted by 32 fictional students (`packages/lunch-core/src/crowd.ts`). Presentation mode (`?demo=1`) leaves them out. Sign-up starts by choosing your usual Mensa.
+To make the demo easy to try, the apps fill the next ten Mensa days with lunches hosted by 32 fictional students (`packages/lunch-core/src/crowd.ts`). The demo student also arrives with about seven weeks of past lunches, four friends, two lunch notes and two lunches already booked this week, and group chats for those lunches open with a short planning thread. This is set up once, on the first visit, so your own changes stick. Presentation mode (`?demo=1`) leaves all of this out. Sign-up starts by choosing your usual Mensa.
 
 ## Monday presentation
 

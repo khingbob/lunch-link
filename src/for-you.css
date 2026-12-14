@@ -126,7 +126,10 @@
   color: #b06a2c;
 }
 .fy-next-body {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
   width: 100%;
   margin: 0;
   padding: 0;

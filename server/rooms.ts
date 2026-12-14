@@ -43,7 +43,7 @@ function details(input: Lobby): NewLobby {
     capacity, date, time, location, tableNumber, meetingSpot, visibility };
 }
 
-function openRoom(input: Lobby, code: string, client: string): Room {
+function openRoom(input: Lobby, code: string, client: string, at: number): Room {
   if (!input || typeof input.id !== "string" || !input.id || !Array.isArray(input.members) ||
       input.members.length > input.capacity) throw new Error("Invalid lunch.");
   const members = input.members.map(member);
@@ -58,6 +58,18 @@ function openRoom(input: Lobby, code: string, client: string): Room {
   lunch.inviteCode = code;
   lunch.members = members.map(m => m.id === DEMO_USER.id ? addGuest(room, client) : m);
   lunch.host = lunch.members[members.indexOf(host)];
+  // Demo lunches hosted by fictional students start with a short planning thread.
+  if (input.id.startsWith("crowd-")) {
+    const others = lunch.members.filter(m => m.id !== DEMO_USER.id && !m.id.startsWith("guest-"));
+    const spot = (input.meetingSpot ?? "entrance").toLowerCase();
+    const lines = [
+      `Hi all! I’ll be by the ${spot} a few minutes before ${input.time}.`,
+      "Sounds good. I’ll grab a tray and come find you.",
+      "Running from a lecture, might be 5 minutes late. Save me a seat!",
+    ];
+    others.slice(0, 3).forEach((m, index) =>
+      room.messages.push({ name: m.name, text: lines[index], at: at - (90 - index * 25) * 60_000 }));
+  }
   return room;
 }
 
@@ -140,7 +152,7 @@ export function createRooms(now = Date.now) {
     let code = input.code?.trim().toUpperCase() ?? "";
     if (op === "open" && input.lunch) {
       do { code = "LL-R-" + randomBytes(5).toString("hex").toUpperCase(); } while (rooms.has(code));
-      const created = openRoom(input.lunch, code, client);
+      const created = openRoom(input.lunch, code, client, now());
       if (rooms.size >= 500) rooms.delete(rooms.keys().next().value!);
       rooms.set(code, created);
     }

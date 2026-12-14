@@ -1,5 +1,5 @@
 import {
-  LUNCH_TIMES, MENSAS, MOODS, openDay,
+  DEFAULT_MENSA, DEMO_USER, LUNCH_TIMES, mensaInfo, MENSAS, MOODS, openDay, previousOpenDay, dateKey,
   type Category, type Language, type Lobby, type Member,
 } from "./lunch";
 
@@ -113,3 +113,52 @@ export function crowdLunches(): Lobby[] {
   }
   return lunches;
 }
+
+const person = (id: string) => CROWD.find(member => member.id === id)!;
+
+// Regulars the demo student keeps running into, so friendships and recaps have something to show.
+const REGULARS = ["sophie", "daniel", "crowd-mehmet", "crowd-priya", "maya", "crowd-jonas", "crowd-chiara"];
+export const HISTORY_FRIENDS = ["sophie", "daniel", "crowd-mehmet", "crowd-priya"];
+
+/** About seven weeks of lunches the demo student has already had, two or three a week. */
+export function crowdHistory(): Lobby[] {
+  const lunches: Lobby[] = [];
+  let date = dateKey();
+  for (let index = 0; index < 18; index++) {
+    // Skip a day now and then, so there are two or three lunches a week.
+    date = previousOpenDay(date);
+    if (index % 2 === 1) date = previousOpenDay(date);
+    const pick = hash("history" + index);
+    const idea = IDEAS[(index * 5 + 3) % IDEAS.length];
+    const location = index % 6 === 4 ? "Mensa Arcisstraße" : DEFAULT_MENSA;
+    const venue = mensaInfo(location);
+    const regulars = [REGULARS[index % REGULARS.length], REGULARS[(index + 2) % REGULARS.length]];
+    const stranger = CROWD[6 + (pick % (CROWD.length - 6))];
+    const others = [...new Set([...regulars, stranger.id])].map(person).slice(0, 2 + (pick % 2));
+    const members = [others[0], DEMO_USER, ...others.slice(1)];
+    lunches.push({
+      id: `history-${index}`,
+      title: idea.title,
+      description: idea.description,
+      category: idea.category,
+      tags: idea.tags,
+      languages: idea.languages,
+      mood: MOODS[pick % MOODS.length],
+      capacity: Math.max(members.length, 4 + (pick % 3)),
+      date,
+      time: LUNCH_TIMES[3 + (pick % 4)],
+      location,
+      meetingSpot: venue.meetingSpots[pick % venue.meetingSpots.length].name,
+      visibility: "public",
+      inviteCode: `LL-H${index}`,
+      host: members[0],
+      members,
+    });
+  }
+  return lunches;
+}
+
+export const HISTORY_NOTES: Record<string, string> = {
+  "history-0": "Mehmet knows a great bouldering gym near Garching. Ask for the name.",
+  "history-3": "Priya is organising a board game night. Bring Catan.",
+};

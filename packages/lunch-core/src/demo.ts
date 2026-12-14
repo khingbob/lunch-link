@@ -1,6 +1,6 @@
 import { invitationLunch, type FriendInvite } from "./invitations";
 import { seriesDates } from "./series";
-import { crowdLunches } from "./crowd";
+import { crowdHistory, crowdLunches, HISTORY_FRIENDS, HISTORY_NOTES } from "./crowd";
 import { restoreTimetable, restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
 import {
   assignDemoTables, dateKey, ended, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
@@ -143,12 +143,27 @@ export function nearestOpening(options: Lobby[], availability: TimeWindow): Lobb
 // so there is plenty to browse, join and chat in. Presentations leave them out.
 export function restoreStudent(raw: string | null, crowd = true) {
   const state = restoreDemo(raw);
-  if (!state.friends.length && !state.lunchNotes?.["demo-past-1"]) {
+  // The generated history replaces the single sample past lunch.
+  const history = state.lobbies.some(({ id }) => id.startsWith("history-"));
+  if ((!state.friends.length && !state.lunchNotes?.["demo-past-1"]) || (crowd && history)) {
     state.lobbies = state.lobbies.filter(lunch => lunch.id !== "demo-past-1");
   }
   if (crowd) {
     const known = new Set(state.lobbies.map(({ id }) => id));
     state.lobbies = assignDemoTables([...state.lobbies, ...crowdLunches().filter(({ id }) => !known.has(id))]);
+    // The first visit sets up a student who has used LunchLink for a while: past lunches,
+    // a few friends, notes and two lunches already booked. Later visits keep their changes.
+    if (!state.lobbies.some(({ id }) => id.startsWith("history-"))) {
+      state.lobbies.push(...crowdHistory());
+      if (!state.friends.length) state.friends = [...HISTORY_FRIENDS];
+      state.lunchNotes = { ...HISTORY_NOTES, ...state.lunchNotes };
+      for (const date of [openDay(1), openDay(3)]) {
+        const lunch = state.lobbies.find(l => l.id.startsWith("crowd-") && l.date === date &&
+          l.location === DEFAULT_MENSA && l.members.length < l.capacity &&
+          !l.members.some(({ id }) => id === DEMO_USER.id));
+        if (lunch && !hasOverlap(state.lobbies, lunch, [DEMO_USER.id])) lunch.members = [...lunch.members, DEMO_USER];
+      }
+    }
   }
   return state;
 }
