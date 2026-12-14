@@ -67,7 +67,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
       <Text accessibilityRole="header" style={s.title}>{lunch.title}</Text>
       <Text style={s.text}>{time} · {lunch.location}</Text>
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
-      {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
+      {rooms.error && !rooms.offline && <Text style={s.note}>{rooms.error}</Text>}
       {joined && <LunchDNA lunch={lunch} state={state}/>}
       {!joined && lunch.newcomers && <Text style={s.note}>First time? You’ll be warmly welcomed. This table saves a seat for new faces.</Text>}
       {joined && <Chat lunch={lunch} rooms={rooms}/>}
@@ -134,7 +134,8 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
               {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
                 <Action label={rooms.error ? "Reconnect QR invite" : "Create QR invite"} kind="outline" press={() => rooms.connect(lunch)}/>}
               <Text selectable style={s.h2}>Invite code · {lunch.inviteCode}</Text>
-              <Text style={s.note}>Share a QR invite on the same Wi-Fi. Simulate friends’ replies below.</Text>
+              <Text style={s.note}>{rooms.offline ? "Offline demo · This QR is a mock-up. Other phones can scan it once the demo server is back." :
+                "Share a QR invite on the same Wi-Fi."} Simulate friends’ replies below.</Text>
               {!friends.length && <Text style={s.text}>Add past lunch mates in Profile to invite them.</Text>}
               {friends.map(friend => {
                 const invite = state.invitations.find(i => i.friendId === friend.id && i.lunchId === lunch.id);

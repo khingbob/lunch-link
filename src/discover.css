@@ -183,3 +183,12 @@
 .match-variety button { min-height: 44px; padding: 0; font-size: 13px; color: inherit; }
 .match-variety button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 4px; font-weight: 800; }
 .match-variety .muted-note { margin: 2px 0 8px; }
+.offline-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f4efe2;
+  color: #6b5a2e;
+  font-size: 13px;
+  line-height: 1.45;
+}

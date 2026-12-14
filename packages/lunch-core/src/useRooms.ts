@@ -1,4 +1,5 @@
-import { campusNow, isPresentation, inviteSuffix, roomPath } from "./clock";
+import { campusNow, isPresentation, inviteSuffix } from "./clock";
+import { callRooms, offlineRooms } from "./roomClient";
 import type * as React from "react";
 import { attending, type Demo } from "./bookings";
 import { ended, type Lobby } from "./lunch";
@@ -76,19 +77,16 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6500);
       try {
-        const response = await fetch(base + roomPath(), {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...action, client: device }), signal: controller.signal,
-        });
-        const data: RoomReply & { error?: string; expired?: boolean } = await response.json();
+        const { ok, data } = await callRooms<RoomReply>(base, { ...action, client: device }, controller.signal);
         if (quiet && revisions.current.get(key) !== revision) return;
         if (data.expired && action.code && state.lobbies.some(l => l.inviteCode === key)) {
           update(current => detachRoom(current, key));
-          notify("This shared session ended. Your booking stays local and any waitlist has closed.");
+          // Offline, the room simply reopens on this device the next time it's needed.
+          if (!offlineRooms()) notify("This shared session ended. Your booking stays local and any waitlist has closed.");
           return;
         }
         if (data.error) throw new Error(data.error);
-        if (!response.ok || !data.lunch) throw new Error("Demo server unavailable.");
+        if (!ok || !data.lunch) throw new Error("Demo server unavailable.");
         const code = data.lunch.inviteCode;
         if (quiet && !state.lobbies.some(l => l.inviteCode === code)) return;
         const existing = state.lobbies.find(l => l.id === data.lunch.id);
@@ -179,6 +177,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
       return true;
     }
-    return { device, guestLink, replies, offered, waiting, run, act, reply, url, connect, book, depart, error: errors[activeCode] };
+    return { device, guestLink, replies, offered, waiting, run, act, reply, url, connect, book, depart,
+      error: errors[activeCode], offline: offlineRooms() };
   };
 }

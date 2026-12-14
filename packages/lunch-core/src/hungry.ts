@@ -1,4 +1,5 @@
-import { campusNow, roomPath } from "./clock";
+import { campusNow } from "./clock";
+import { callRooms } from "./roomClient";
 import type * as React from "react";
 import type { Rooms } from "./useRooms";
 import type { Demo } from "./bookings";
@@ -56,11 +57,7 @@ export function makeUseHungry({ useEffect, useState }: Hooks, base: string) {
         if (refreshing) return;
         refreshing = true;
         try {
-          const response = await fetch(base + roomPath(), {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ op: "nearby", location, client }), signal: controller.signal,
-          });
-          const data = await response.json();
+          const { data } = await callRooms<{ offers: Lobby[] }>(base, { op: "nearby", location, client }, controller.signal, false);
           if (!Array.isArray(data.offers)) throw Error();
           if (!stopped) { setOffers(data.offers); setOffline(false); }
         } catch {

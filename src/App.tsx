@@ -951,7 +951,9 @@ export default function App() {
       if (room) {
         window.history.replaceState(null, "", isPresentation() ? "?demo=1" : window.location.pathname);
         openDetails(room.lunch);
-      } else setInviteError("Check the code and make sure you’re on the same Wi-Fi.");
+      } else setInviteError(rooms.offline
+        ? "You’re offline, so invites from other phones can’t open right now. Try LL-GARCH7 for a sample invite."
+        : "Check the code and make sure you’re on the same Wi-Fi.");
       return;
     }
     const lobby = state.lobbies.find(
@@ -1137,8 +1139,11 @@ export default function App() {
     report: "This form saves your concern on this device.",
   };
 
+  // Signing out inside the phone preview signs out this page too. Keep the frame open.
+  const preview = phonePreview && <PhonePreview onClose={closePhonePreview}/>;
+
   if (registering || (state.user && !state.preferences)) {
-    return (
+    return (<>
       <main className="demo-landing registration-screen">
         <div className="demo-landing-copy">
           <div className="brand">
@@ -1160,11 +1165,12 @@ export default function App() {
         </div>
         <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" />
       </main>
-    );
+      {preview}
+    </>);
   }
 
   if (!state.user && signingUp) {
-    return (
+    return (<>
       <main className="demo-landing registration-screen">
         <div className="demo-landing-copy">
           <div className="brand">
@@ -1180,11 +1186,12 @@ export default function App() {
         </div>
         <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" />
       </main>
-    );
+      {preview}
+    </>);
   }
 
   if (!state.user) {
-    return (
+    return (<>
       <main className="demo-landing">
         <div className="demo-landing-copy">
           <div className="brand">
@@ -1213,7 +1220,8 @@ export default function App() {
         </div>
         <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" fetchPriority="high" />
       </main>
-    );
+      {preview}
+    </>);
   }
 
   const weeks = recap(state).streak.current;
@@ -1647,11 +1655,11 @@ export default function App() {
                     {isJoined && !isPast && (
                       <>
                         <Meetup lunch={selected} onSign={() => showSign(selected)} />
-                        {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
+                        {rooms.error && !rooms.offline && <p role="status" className="muted-note">{rooms.error}</p>}
                         <LunchDNA lunch={selected} state={state}/>
                       </>
                     )}
-                    {!isJoined && rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
+                    {!isJoined && rooms.error && !rooms.offline && <p role="status" className="muted-note">{rooms.error}</p>}
                     {blindPreview(selected, state.blind) ? (
                       <div className="lunch-group">
                         <Users size={20}/>
@@ -1808,7 +1816,8 @@ export default function App() {
                           <Copy size={14} /> {rooms.url ? "Copy invite" : "Copy code"}
                         </button>
                       </div>
-                      <small>{rooms.url ? "Share this date on the same Wi-Fi." : "Create a QR invite to share across devices."}</small>
+                      <small>{rooms.offline ? "Offline demo · This QR is a mock-up. Other phones can scan it once the demo server is back." :
+                        rooms.url ? "Share this date on the same Wi-Fi." : "Create a QR invite to share across devices."}</small>
                     </div>
                   </>
                 )}
@@ -2271,7 +2280,7 @@ export default function App() {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-      {phonePreview && <PhonePreview onClose={closePhonePreview}/>}
+      {preview}
       {state.user && !isPresentation() && <ReminderWatch state={state} onOpen={openDetails}/>}
       <Toaster
         position="bottom-right"

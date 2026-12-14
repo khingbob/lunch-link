@@ -1,4 +1,4 @@
-import { roomPath } from "../packages/lunch-core/src/clock";
+import { callRooms } from "../packages/lunch-core/src/roomClient";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CheckCircle2, MapPin, UtensilsCrossed } from "lucide-react";
 import { friendlyDate, lunchMeeting, meetingPoint, mensaInfo } from "./model";
@@ -39,16 +39,12 @@ export function GuestPage({ token }: { token: string }) {
         return;
       }
       const body: GuestRequest = { op, token, client, name: op === "guestJoin" ? name : undefined };
-      const response = await fetch(roomPath(), {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body), signal: controller.signal,
-      });
-      const result: GuestReply & { error?: string } = await response.json();
+      const { ok, data: result } = await callRooms<GuestReply>("", body, controller.signal);
       if (pending.current !== controller) return;
       if (result.error) {
         setReply(undefined);
         setError(result.error);
-      } else if (response.ok && result.lunch) {
+      } else if (ok && result.lunch) {
         setReply(result);
         setError("");
       } else throw new Error();

@@ -229,3 +229,18 @@
   .fy-pick { padding-block: 18px; }
   .fy-explore { padding: 14px 16px; }
 }
+
+/* Your next lunch: a medium green, lighter than the main buttons. */
+.fy-next {
+  background: #3d7a64;
+  border-color: #3d7a64;
+}
+.fy-next .fy-label,
+.fy-next .fy-when,
+.fy-next .fy-more { color: #e2f0e7; }
+.fy-next .fy-title { color: #fff; }
+.fy-next .fy-meta,
+.fy-next .fy-footer,
+.fy-next .fy-empty p { color: #d3e6da; }
+.fy-next .fy-meta svg { color: #bfdcca; }
+.fy-next .fy-empty .button.secondary { background: #fff; border-color: #fff; color: var(--green-dark); }
