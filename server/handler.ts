@@ -1,5 +1,5 @@
-import { createRooms } from "../server/rooms.js";
-import { presentationNow } from "../packages/lunch-core/src/clock.js";
+import { createRooms } from "./rooms";
+import { presentationNow } from "../packages/lunch-core/src/clock";
 
 // Disposable demo sessions only. Each warm instance has its own bounded stores.
 const live = createRooms();

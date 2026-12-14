@@ -59,6 +59,6 @@ npm run build
 
 ## Vercel demo
 
-Deploy the repository root with the Vite preset. Run `npm ci` and `npm run build` for the web build. The Node function at `api/rooms.ts` serves the same room actions as the local server. Append `?demo=1` for the resettable presentation.
+Deploy the repository root with the Vite preset. Run `npm ci` and `npm run build` for the web build. The Node function at `api/rooms.mjs` serves the same room actions as the local server. Append `?demo=1` for the resettable presentation.
 
 Use fictional data only. The demo has no verified accounts. Room state belongs to one warm function instance and may disappear between requests or after a restart. For reliable multi-device demonstrations use the local Vite server on a shared network.
