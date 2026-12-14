@@ -1,3 +1,4 @@
+import { campusNow } from "../../packages/lunch-core/src/clock";
 import { useMemo, useState } from "react";
 import { Alert, Share, Text, View } from "react-native";
 import { toQR } from "toqr";
@@ -48,7 +49,7 @@ import { lunchEnd } from "../../packages/lunch-core/src/chat";
 
 export function PlusOne({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
   const [link, setLink] = useState("");
-  if (lunch.members.length >= lunch.capacity || lunch.reserved || Date.now() >= lunchEnd(lunch)) return null;
+  if (lunch.members.length >= lunch.capacity || lunch.reserved || campusNow() >= lunchEnd(lunch)) return null;
   return <View style={s.stack}>
     <Action label="Plus One · Invite without signup" kind="outline" press={async () => {
       const url = link || await rooms.guestLink(lunch);

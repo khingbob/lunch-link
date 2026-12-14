@@ -1,3 +1,4 @@
+import { campusNow } from "../packages/lunch-core/src/clock";
 import { useEffect, useRef, useState } from "react";
 import { Bell, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -27,7 +28,7 @@ export function ReminderWatch({ state, onOpen }: WatchProps) {
         const updated = reminderPlans(current.state).find(p => p.key === plan.key);
         if (updated) current.onOpen(updated.lunch);
       };
-      toast(title, { description: plan.message, duration: Math.min(60_000, plan.start - Date.now()),
+      toast(title, { description: plan.message, duration: Math.min(60_000, plan.start - campusNow()),
         action: { label: "View lunch", onClick: open } });
       if (browser) {
         try {

@@ -1,6 +1,7 @@
+import { campusNow, isPresentation, inviteSuffix, roomPath } from "./clock";
 import type * as React from "react";
 import { attending, type Demo } from "./bookings";
-import { dateKey, type Lobby } from "./lunch";
+import { ended, type Lobby } from "./lunch";
 import type { RoomRequest, RoomReply } from "./room";
 import { lunchEnd } from "./chat";
 import { isLocalInvite } from "./qr";
@@ -48,6 +49,13 @@ export type Rooms = ReturnType<ReturnType<typeof makeUseRooms>>;
 export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: string, newId: () => string) {
   return function useRooms(state: Demo, update: React.Dispatch<React.SetStateAction<Demo>>,
     active: Lobby | undefined, notify: (message: string) => void, checkReunions = false) {
+    // Refresh open screens as slots end, even when nobody interacts with them.
+    const [tick, setTick] = useState(0);
+    useEffect(() => {
+      if (isPresentation()) return;
+      const timer = setTimeout(() => setTick(tick + 1), 60_000 - campusNow() % 60_000);
+      return () => clearTimeout(timer);
+    }, [tick]);
     const [localId] = useState(newId);
     const device = state.deviceId || localId;
     const [replies, setReplies] = useState<Record<string, RoomReply>>({});
@@ -68,7 +76,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6500);
       try {
-        const response = await fetch(base + "/api/rooms", {
+        const response = await fetch(base + roomPath(), {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...action, client: device }), signal: controller.signal,
         });
@@ -111,9 +119,9 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       }
     }
 
-    const waiting = state.lobbies.filter(l => l.waitlist && l.date >= dateKey());
+    const waiting = state.lobbies.filter(l => l.waitlist && !ended(l));
     const offered = waiting.find(l => l.waitlist?.offered);
-    const completed = checkReunions ? state.lobbies.filter(l => shared(l) && attending(l) && lunchEnd(l) <= Date.now()) : [];
+    const completed = checkReunions ? state.lobbies.filter(l => shared(l) && attending(l) && lunchEnd(l) <= campusNow()) : [];
     const watched = [...new Set([activeCode, ...waiting.map(l => l.inviteCode), ...completed.map(l => l.inviteCode)])].filter(Boolean).join(",");
     useEffect(() => {
       if (!watched || !state.user) return;
@@ -128,7 +136,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
     }, [watched, state.user?.id, device]);
 
     const origin = reply?.origin && isLocalInvite(base) ? reply.origin : base;
-    const url = activeCode && reply ? origin + "/?invite=" + activeCode : "";
+    const url = activeCode && reply ? origin + "/?invite=" + activeCode + inviteSuffix() : "";
     async function connect(lunch: Lobby) {
       return shared(lunch)
         ? run({ op: "get", code: lunch.inviteCode }) : run({ op: "open", lunch });
@@ -141,7 +149,7 @@ export function makeUseRooms({ useState, useEffect, useRef }: Hooks, base: strin
       const result = await act(lunch, { op: "guestLink" });
       if (!result?.guestToken) return;
       const host = isLocalInvite(base) && result.origin ? result.origin : base;
-      return host + "/?guest=" + result.guestToken;
+      return host + "/?guest=" + result.guestToken + inviteSuffix();
     }
     async function book(next: Demo) {
       // Existing local booking rules validate the entire selection before requesting shared seats.

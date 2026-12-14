@@ -1,3 +1,4 @@
+import { campusNow, roomPath } from "./clock";
 import type * as React from "react";
 import type { Rooms } from "./useRooms";
 import type { Demo } from "./bookings";
@@ -6,11 +7,11 @@ import type { Match } from "./discovery";
 import { fitsHours, LUNCH_MINUTES, recommendLunches, userMensa, type Lobby } from "./lunch";
 import { lunchHours } from "./schedule";
 
-export function watchUntil(minutes: number, now = Date.now()) {
+export function watchUntil(minutes: number, now = campusNow()) {
   return [15, 30, 60].includes(minutes) ? now + minutes * 60_000 : 0;
 }
 const start = (lunch: Lobby) => lunchEnd(lunch) - LUNCH_MINUTES * 60_000;
-export function canOffer(lunch: Lobby, now = Date.now()) {
+export function canOffer(lunch: Lobby, now = campusNow()) {
   return lunch.visibility === "public" && start(lunch) >= now && start(lunch) <= now + 3600_000;
 }
 
@@ -23,7 +24,7 @@ export function hungryChoice(state: Demo, matches: Match[], now: number, until: 
       existing.inviteCode !== l.inviteCode));
   if (state.user && state.preferences && live.length) {
     const best = recommendLunches([...state.lobbies, ...live], state.preferences, state.user.id,
-      { friends: state.friends }).find(m => live.includes(m.lobby));
+      { now, friends: state.friends }).find(m => live.includes(m.lobby));
     if (best) return { lunch: best.lobby, immediate: true, live: true };
   }
   const lunch = matches.map(m => m.lobby).filter(eligible).sort((a,b) => start(a)-start(b))[0];
@@ -37,7 +38,7 @@ type Hooks = Pick<typeof React, "useState"> & {
 export function makeUseHungry({ useEffect, useState }: Hooks, base: string) {
   return function useHungry(state: Demo, matches: Match[], rooms: Rooms, open: boolean,
     onOpen: (lunch: Lobby) => void, notify: (title: string) => void) {
-    const [now, setNow] = useState(Date.now);
+    const [now, setNow] = useState(campusNow);
     const [until, setUntil] = useState(0);
     const [offers, setOffers] = useState<Lobby[]>([]);
     const [offline, setOffline] = useState(false);
@@ -52,11 +53,11 @@ export function makeUseHungry({ useEffect, useState }: Hooks, base: string) {
       const controller = new AbortController();
       let refreshing = false;
       async function refresh() {
-        setNow(Date.now());
+        setNow(campusNow());
         if (refreshing) return;
         refreshing = true;
         try {
-          const response = await fetch(base + "/api/rooms", {
+          const response = await fetch(base + roomPath(), {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ op: "nearby", location, client }), signal: controller.signal,
           });
@@ -72,18 +73,18 @@ export function makeUseHungry({ useEffect, useState }: Hooks, base: string) {
       return () => { stopped = true; clearInterval(timer); controller.abort(); };
     }, [watching, location, client]);
 
-    const choice = hungryChoice(state, matches, watching ? Date.now() : now, until, watching ? offers : []);
+    const choice = hungryChoice(state, matches, watching ? campusNow() : now, until, watching ? offers : []);
     const code = choice.live ? choice.lunch?.inviteCode : undefined;
     useEffect(() => {
       if (code && active && !open) notify(choice.lunch!.title);
     }, [code, active]);
     function watch(minutes: number) {
-      setNow(Date.now());
+      setNow(campusNow());
       setUntil(watchUntil(minutes));
     }
     async function review() {
-      const current = hungryChoice(state, matches, Date.now(), until, offers);
-      if (!current.lunch || current.lunch.inviteCode !== choice.lunch?.inviteCode) { setNow(Date.now()); return; }
+      const current = hungryChoice(state, matches, campusNow(), until, offers);
+      if (!current.lunch || current.lunch.inviteCode !== choice.lunch?.inviteCode) { setNow(campusNow()); return; }
       const lunch = current.live
         ? (await rooms.run({ op: "get", code: current.lunch.inviteCode }))?.lunch : current.lunch;
       if (lunch) { watch(0); onOpen(lunch); }

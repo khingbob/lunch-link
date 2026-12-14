@@ -1,3 +1,4 @@
+import { campusDay, campusNow, campusTime } from "./clock";
 export const CATEGORIES = [
   "Just chatting",
   "Tech & ideas",
@@ -375,10 +376,18 @@ export function fitsHours(lunch: Pick<Lobby, "date" | "time">, hours: LunchHours
   return fitsWindow(lunch, { date: lunch.date, ...hours });
 }
 
-export function dateKey(offset = 0): string {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+export const dateKey = campusDay;
+
+export function lunchEnd(lunch: Pick<Lobby, "date" | "time">) {
+  return campusTime(lunch.date, timeEnd(lunch.time));
+}
+
+export function ended(lunch: Pick<Lobby, "date" | "time">, now = campusNow()) {
+  return lunchEnd(lunch) <= now;
+}
+
+export function lunchDayOver() {
+  return ended({ date: dateKey(), time: LUNCH_TIMES[LUNCH_TIMES.length - 1] });
 }
 
 export function friendlyDate(date: string): string {
@@ -606,8 +615,10 @@ export function joinLobby(
   lobby: Lobby,
   member: Member,
   inviteCode?: string,
+  now = campusNow(),
 ): Lobby {
   if (lobby.members.some((existing) => existing.id === member.id)) return lobby;
+  if (ended(lobby, now)) throw new Error("This lunch has ended.");
   if (lobby.members.length >= lobby.capacity)
     throw new Error(
       "This table is full. There is another seat out there for you!",
@@ -694,7 +705,7 @@ export function assertNoOverlap(
 export function getPastLunchMates(lobbies: Lobby[], userId: string, today = dateKey()): Member[] {
   const mates = new Map<string, Member>();
   for (const lunch of lobbies) {
-    if (lunch.date >= today || !lunch.members.some((member) => member.id === userId)) continue;
+    if ((lunch.date > today || (lunch.date === today && !ended(lunch))) || !lunch.members.some((member) => member.id === userId)) continue;
     for (const member of lunch.members) {
       if (member.id !== userId) mates.set(member.id, member);
     }
@@ -750,9 +761,10 @@ export function recommendLunches(
   lobbies: Lobby[],
   preferences: Preferences,
   userId: string,
-  { today = dateKey(), availability = null, friends = [], variety = "Balanced" }: {
+  { today = dateKey(), now = campusNow(), availability = null, friends = [], variety = "Balanced" }: {
     variety?: Variety;
     today?: string;
+    now?: number;
     availability?: LunchHours;
     friends?: readonly string[];
   } = {},
@@ -773,7 +785,7 @@ export function recommendLunches(
     .filter((lobby) =>
       mensaInfo(lobby.location).name === mensa &&
       lobby.visibility === "public" &&
-      lobby.date >= today &&
+      lobby.date >= today && !ended(lobby, now) &&
       (!availability || (lobby.date === today && fitsHours(lobby, availability))) &&
       lobby.members.length < lobby.capacity && !lobby.reserved && !lobby.waitlist &&
       !lobby.members.some((member) => member.id === userId) &&

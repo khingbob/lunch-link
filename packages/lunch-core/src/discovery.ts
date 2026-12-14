@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import { fitsHours, type Lobby, type recommendLunches, type LunchHours } from "./lunch";
 
 export type Match = ReturnType<typeof recommendLunches>[number];
@@ -27,16 +28,19 @@ export function lunchRound(matches: Match[], date: string, window: LunchHours, p
   return { pick, total };
 }
 
-export function matchReason(match: Match, blind = false) {
+export function matchReason(match: Match, blind = false, hours: LunchHours = null) {
+  const windows = Array.isArray(hours) ? hours : hours ? [hours] : [];
+  const slot = windows.find(window => fitsHours(match.lobby, window));
   const reasons = [];
+  if (match.sharedInterests.length) reasons.push(`You picked “${match.sharedInterests[0]}”`);
+  else if (match.topicMatch) reasons.push(`You’re into ${match.lobby.category}`);
+  if (slot) reasons.push(`Fits your ${slot.start}–${slot.end} break`);
   if (match.moodMatch) reasons.push(`${match.lobby.mood} fits your mood`);
-  if (match.sharedInterests.length) reasons.push(`Matches ${match.sharedInterests.slice(0, 2).join(" & ")}`);
-  else if (match.topicMatch) reasons.push(`Related topic · ${match.lobby.category}`);
   const friend = match.friendsAtTable[0];
   const familiar = match.pastLunchMates[0];
   if (friend && !blind) reasons.push(`Your friend ${friend.name} is going`);
   else if (familiar && !blind) reasons.push(`You’ve had lunch with ${familiar.name} before`);
-  if (match.sharedLanguages.length) reasons.push(`You speak ${match.sharedLanguages[0]}`);
+  if (match.sharedLanguages.length) reasons.push(`Chat in ${match.sharedLanguages[0]}`);
   return reasons.slice(0, 2).join(" · ") || (blind ? "Meet the group after joining" : `${match.lobby.host.name} has room at the table`);
 }
 
@@ -49,7 +53,7 @@ export function surprisePick(matches: Match[], date: string, window: LunchHours,
 }
 
 // Compare campus wall times even when a student’s phone is set to a different zone.
-export function lastMinute(matches: Match[], now = new Date()) {
+export function lastMinute(matches: Match[], now = new Date(campusNow())) {
   const parts = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "medium", hourCycle: "h23",
   }).formatToParts(now);

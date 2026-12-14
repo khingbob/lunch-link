@@ -1,5 +1,5 @@
 import { joinSeries, seriesFrom } from "./series";
-import { dateKey, DEMO_USER, hasOverlap, type Lobby, type Member } from "./lunch";
+import { ended, DEMO_USER, hasOverlap, type Lobby, type Member } from "./lunch";
 
 export type FriendInvite = {
   lunchId: string;
@@ -8,7 +8,7 @@ export type FriendInvite = {
 };
 
 export function invitationLunch(lobbies: Lobby[], lunchId: string) {
-  return lobbies.find((lunch) => lunch.id === lunchId && lunch.date >= dateKey() &&
+  return lobbies.find((lunch) => lunch.id === lunchId && !ended(lunch) &&
     lunch.members.some(({ id }) => id === DEMO_USER.id));
 }
 

@@ -1,3 +1,4 @@
+import { campusNow, isPresentation } from "../packages/lunch-core/src/clock";
 import { reunionDraft } from "../packages/lunch-core/src/reunionDraft";
 import { exploreOptions } from "../packages/lunch-core/src/explore";
 import { hostSteps, inspectHostDraft } from "../packages/lunch-core/src/hosting";
@@ -69,8 +70,8 @@ import {
 import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
-  assertNoOverlap, assertTableFree, dateKey, fitsHours, friendlyDate, getPastLunchMates,
-  hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreDemo,
+  assertNoOverlap, assertTableFree, dateKey, ended, lunchDayOver, fitsHours, friendlyDate, getPastLunchMates,
+  hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreStudent, presentationStudent,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries,
   seriesFrom, type Frequency, activeBreak, withWeeklyBreaks, withDayBreak, type WeeklyHours, respondInvite, sendInvite,
@@ -215,7 +216,7 @@ function LobbyCard({
   const joined = lobby.members.some((member) => member.id === user?.id);
   const full = lobby.reserved || lobby.members.length >= lobby.capacity;
   const almostFull = lobby.capacity - lobby.members.length <= 2 && !full;
-  const past = lobby.date < dateKey();
+  const past = ended(lobby);
   const friends = match?.friendsAtTable.map((member) => member.name).join(" and ");
   const familiar = match?.pastLunchMates.map((member) => member.name).join(" and ");
   const matchReason = friends ? `Friends at this table: ${friends}` : familiar ? `Past lunch with ${familiar}` : null;
@@ -548,11 +549,12 @@ const useRooms = makeUseRooms({ useEffect, useRef, useState }, window.location.o
   () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"));
 
 export default function App() {
-  const [state, setState] = useState<ReturnType<typeof restoreDemo>>(() => {
+  const [state, setState] = useState<ReturnType<typeof restoreStudent>>(() => {
+    if (isPresentation()) return presentationStudent();
     try {
-      return restoreDemo(localStorage.getItem(STORAGE_KEY));
+      return restoreStudent(localStorage.getItem(STORAGE_KEY));
     } catch {
-      return restoreDemo(null);
+      return restoreStudent(null);
     }
   });
   const [view, setView] = useState<View>("discover");
@@ -609,7 +611,7 @@ export default function App() {
     lobby.members.some((member) => member.id === state.user?.id),
   );
   const upcoming = myLunches
-    .filter((lobby) => lobby.date >= dateKey())
+    .filter((lobby) => !ended(lobby))
     .sort((first, second) =>
       `${first.date}${first.time}`.localeCompare(
         `${second.date}${second.time}`,
@@ -625,6 +627,7 @@ export default function App() {
 
   useEffect(() => {
     try {
+      if (isPresentation()) return;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       if (!storageWarning.current) {
@@ -643,7 +646,7 @@ export default function App() {
       setModal("invite");
     }
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) setState(restoreDemo(event.newValue));
+      if (!isPresentation() && event.key === STORAGE_KEY) setState(restoreStudent(event.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -817,7 +820,8 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   async function join(lobby: Lobby, code?: string, regular = false) {
-    if (!state.user || lobby.date < today) return;
+    if (!state.user) return;
+    if (ended(lobby)) return void toast.error("This lunch has ended.");
     try {
       const lobbies = joinSeries(state.lobbies, lobby, state.user, regular, shared(lobby) ? lobby.inviteCode : code);
       if (!await rooms.book({ ...state, lobbies })) return;
@@ -894,8 +898,9 @@ export default function App() {
     const code = inviteCode.trim().toUpperCase();
     if (code.startsWith("LL-R-")) {
       const room = await rooms.run({ op: "get", code });
+      if (room && ended(room.lunch)) return setInviteError("This lunch has ended.");
       if (room) {
-        window.history.replaceState(null, "", window.location.pathname);
+        window.history.replaceState(null, "", isPresentation() ? "?demo=1" : window.location.pathname);
         openDetails(room.lunch);
       } else setInviteError("Check the code and make sure you’re on the same Wi-Fi.");
       return;
@@ -909,6 +914,7 @@ export default function App() {
       );
       return;
     }
+    if (ended(lobby)) return setInviteError("This lunch has ended.");
     setInviteError("");
     openDetails(lobby);
   }
@@ -958,7 +964,7 @@ export default function App() {
     visibleLobbies = visibleLobbies.filter(
       (lobby) =>
         lobby.location === activeMensa &&
-        lobby.date === day &&
+        lobby.date === day && !ended(lobby) &&
         (category === "All lunches" || lobby.category === category) &&
         fitsHours(lobby, availability) &&
         (!regularOnly || lobby.series) &&
@@ -1009,7 +1015,7 @@ export default function App() {
   };
   const filterCount = browsing ? [regularOnly, friendsOnly, seatsOnly, category !== "All lunches"].filter(Boolean).length : Number(hostingOnly);
   const hasPlans = rooms.waiting.length + upcoming.length > 0;
-  const pastLunches = myLunches.filter(lobby => lobby.date < today)
+  const pastLunches = myLunches.filter(lobby => ended(lobby))
     .sort((first, second) => `${second.date}${second.time}`.localeCompare(`${first.date}${first.time}`));
   const isJoined = selected?.members.some(
     (member) => member.id === state.user?.id,
@@ -1017,7 +1023,7 @@ export default function App() {
   const remaining = selected ? seriesFrom(state.lobbies, selected) : [];
   const bookedDates = remaining.filter(lunch => lunch.members.some(m => m.id === state.user?.id));
   const isHost = selected?.host.id === state.user?.id;
-  const isPast = Boolean(selected && selected.date < today);
+  const isPast = Boolean(selected && ended(selected));
   const conflict = selected && !isJoined && hasOverlap(state.lobbies, selected, [DEMO_USER.id]);
   const showingSign = modal === "sign" && selected && isJoined && !isPast;
   useEffect(() => {
@@ -1130,6 +1136,7 @@ export default function App() {
           <button className="text-button register-link" onClick={() => setRegistering(true)}>
             Register with my preferences
           </button>
+          <a className="text-button" href="?demo=1">Start presentation · 11:55</a>
           <p className="demo-landing-note">
             Student project prototype. Try fictional lunches without a TUM
             account or password. Shared lunches use the demo server.
@@ -1264,18 +1271,18 @@ export default function App() {
               >
                 <Menu size={23} />
               </button>
-              <span className="topbar-label">{view === "discover" ? "LunchLink · Campus demo" : venue.name}</span>
-              <button className="mobile-brand" onClick={() => navigate("discover")}>lunchlink.</button>
+              {isPresentation() ? <button className="demo-reset" onClick={() => location.replace("?demo=1")}><Undo2 size={15}/> Reset demo · 11:55</button> : <span className="topbar-label">{view === "discover" ? "LunchLink · Campus demo" : venue.name}</span>}
+              {!isPresentation() && <button className="mobile-brand" onClick={() => navigate("discover")}>lunchlink.</button>}
             </div>
             <div className="topbar-actions">
               {view === "discover" && <>
                 <MensaSelector selected={activeMensa} onSelect={switchMensa}/>
                 <span className="topbar-divider"/>
               </>}
-              <button className="streak-link" aria-label={`Lunch streak, ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
+              {weeks > 0 && <button className="streak-link" aria-label={`Lunch streak, ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
                 onClick={() => setModal("streak")}>
                 <Flame size={18}/>{weeks}
-              </button>
+              </button>}
               <button
                 className="icon-button notification-button"
                 aria-label="Notifications"
@@ -1356,6 +1363,8 @@ export default function App() {
             )}
             {view === "discover" ? (
               <Discover
+                afterHours={lunchDayOver()}
+                hours={availability}
                 booking={booking}
                 pick={round.pick}
                 total={round.total}
@@ -1365,7 +1374,7 @@ export default function App() {
                 alternative={alternative}
                 onPass={pass}
                 onUndo={undoPass}
-                onSearch={browse}
+                onSearch={() => { browse(); if (lunchDayOver()) setDay(dateKey(1)); }}
                 onPreferences={() => setRegistering(true)}
                 onAdjust={lunch => setBreak({ start: lunch.time, end: timeEnd(lunch.time) })}
                 onOpen={openDetails}
@@ -1563,7 +1572,7 @@ export default function App() {
                   <div className="booking-nav" role="group" aria-label="Lunch details">
                     {(["Overview", "Chat", "Invite", "Manage"] as const).map(tab => (
                       <button key={tab} aria-pressed={tab === detailView} onClick={() => { setExpand(undefined); setDetailView(tab);
-                        if (tab === "Chat" && !rooms.reply && Date.now() < lunchEnd(selected)) void rooms.connect(selected); }}>
+                        if (tab === "Chat" && !rooms.reply && campusNow() < lunchEnd(selected)) void rooms.connect(selected); }}>
                         {tab}
                       </button>
                     ))}
@@ -1580,12 +1589,27 @@ export default function App() {
                         </div>
                       </div>
                     )}
-                    {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
                     {isJoined && !isPast && (
-                      <Meetup key={"meetup-" + selected.id} lunch={selected} onSign={() => showSign(selected)} />
+                      <>
+                        <Meetup lunch={selected} onSign={() => showSign(selected)} />
+                        <fieldset className="arrival-controls">
+                          <legend>Share your arrival</legend>
+                          <div>
+                            {arrivals.map(status => {
+                              const active = rooms.reply?.statuses.you === status;
+                              return <button key={status} aria-pressed={active}
+                                onClick={() => rooms.act(selected, { op: "arrival", status: active ? "" : status })}>
+                                {active && <Check size={14} aria-hidden="true"/>}{status}
+                              </button>;
+                            })}
+                          </div>
+                        </fieldset>
+                        {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
+                        <LunchDNA lunch={selected} state={state}/>
+                      </>
                     )}
-                    {isJoined && !isPast && <LunchDNA lunch={selected} state={state}/>}
-                    {rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
+                    {!isPast && <TableLocator key={selected.id} lunch={selected} expanded={expand === "map"} />}
+                    {!isJoined && rooms.error && <p role="status" className="muted-note">{rooms.error}</p>}
                     {blindPreview(selected, state.blind) ? (
                       <div className="lunch-group">
                         <Users size={20}/>
@@ -1618,49 +1642,35 @@ export default function App() {
                           friends={state.friends} onToggle={changeFriend} />
                       </section>
                     ) : (
-                      <>
-                        <div className="lunch-group">
+                      <details className="group-names lunch-roster" open={expand === "people"}>
+                        <summary className="lunch-group">
                           <AvatarStack members={selected.members}/>
                           <span>
                             <strong>{isHost ? "You’re hosting" : `Hosted by ${selected.host.name}`}</strong>
-                            <small>{selected.members.length} of {selected.capacity} going · {selected.languages.join(", ")}</small>
+                            <small>{selected.members.length} of {selected.capacity} going · {isJoined ? "View arrivals" : selected.languages.join(", ")}</small>
                           </span>
-                        </div>
-                        <details className="group-names" open={expand === "people"}>
-                          <summary>{isJoined ? "Arrivals" + (rooms.reply?.statuses.you ? " · " + rooms.reply.statuses.you : "") : "Who’s going?"}</summary>
-                          {isJoined && (
-                            <div className="category-filters" role="group" aria-label="Share arrival">
-                              {arrivals.map(status => {
-                                const active = rooms.reply?.statuses.you === status;
-                                return <button key={status} aria-pressed={active} className={"category-chip" + (active ? " selected" : "")}
-                                  onClick={() => rooms.act(selected, { op: "arrival", status: active ? "" : status })}>{status}</button>;
-                              })}
+                          <ChevronDown size={16} aria-hidden="true"/>
+                        </summary>
+                        <div className={isJoined ? "member-list arrival-roster" : "member-list"}>
+                          {selected.members.map(member => (
+                            <div key={member.id}>
+                              <Avatar member={member}/>
+                              <span>{member.id === state.user?.id ? "You" : member.name}</span>
+                              {isJoined && rooms.reply?.statuses[member.id] && <small>{rooms.reply.statuses[member.id]}</small>}
                             </div>
-                          )}
-                          <div className={isJoined ? "member-list arrival-roster" : "member-list"}>
-                            {selected.members.map(member => (
-                              <div key={member.id}>
-                                <Avatar member={member}/>
-                                <span>{member.id === state.user?.id ? "You" : member.name}</span>
-                                {isJoined && rooms.reply?.statuses[member.id] && <small>{rooms.reply.statuses[member.id]}</small>}
-                              </div>
-                            ))}
-                          </div>
-                        </details>
-                      </>
+                          ))}
+                        </div>
+                        {isJoined && <>
+                          <p className="lunch-note">{selected.category} · {selected.visibility === "private" ? "Invite only" : "Open table"} · {selected.languages.join(", ")}</p>
+                          {!!selected.tags?.length && <p className="lunch-note">Interests: {selected.tags.join(", ")}</p>}
+                          {selected.description && <p className="lunch-note">{selected.description}</p>}
+                        </>}
+                      </details>
                     )}
                     {!isJoined && selected.newcomers && <p className="welcome-note">First time? Your host welcomes newcomers.</p>}
                     {!isJoined && selected.description && <p className="lunch-note">{selected.description}</p>}
                     {!isJoined && !!selected.tags?.length && (
                       <p className="muted-note">Interests: {selected.tags.join(", ")}</p>
-                    )}
-                    {isJoined && !isPast && (
-                      <details className="group-names">
-                        <summary>About this lunch</summary>
-                        <p className="lunch-note">{selected.category} · {selected.visibility === "private" ? "Invite only" : "Open table"}</p>
-                        {!!selected.tags?.length && <p className="lunch-note">Interests: {selected.tags.join(", ")}</p>}
-                        {selected.description && <p className="lunch-note">{selected.description}</p>}
-                      </details>
                     )}
                     {!isJoined && !isPast && (selected.waitlist || selected.reserved || selected.members.length >= selected.capacity) && (
                       <div className="explore-options">
@@ -2162,12 +2172,15 @@ export default function App() {
                 <button onClick={() => setModal("history")}>
                   <Sparkles/> Lunch history <ChevronRight/>
                 </button>
-                <button className="account-exit" onClick={() => {
+                <button onClick={() => location.assign(isPresentation() ? location.pathname : "?demo=1")}>
+                  <Clock3/> {isPresentation() ? "Exit presentation" : "Start presentation · 11:55"} <ChevronRight/>
+                </button>
+                {!isPresentation() && <button className="account-exit" onClick={() => {
                   navigate("discover");
                   setState(current => ({ ...current, user: null }));
                   setModal(null);
                   toast("You have signed out of the demo.");
-                }}><LogOut/> Sign out</button>
+                }}><LogOut/> Sign out</button>}
               </div>
             )}
             {(modal === "leave" || modal === "cancel") && selected && isJoined && !isPast && (
@@ -2242,13 +2255,13 @@ export default function App() {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-      {state.user && <ReminderWatch state={state} onOpen={openDetails}/>}
+      {state.user && !isPresentation() && <ReminderWatch state={state} onOpen={openDetails}/>}
       <Toaster
         position="bottom-right"
         richColors
         closeButton
         toastOptions={{
-          style: { fontFamily: "DM Sans, sans-serif", borderRadius: "8px" },
+          style: { fontFamily: "DM Sans Variable, sans-serif", borderRadius: "8px" },
         }}
       />
     </>

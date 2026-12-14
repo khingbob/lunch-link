@@ -1,6 +1,6 @@
 import type { Demo } from "./bookings";
 import {
-  assertNoOverlap, createLobby, dateKey, DEMO_USER, fitsHours, fitsWindow, hasOverlap, LUNCH_TIMES,
+  assertNoOverlap, createLobby, dateKey, ended, DEMO_USER, fitsHours, fitsWindow, hasOverlap, LUNCH_TIMES,
   normalizeLanguages, userMensa, type Lobby, type Member, type Mensa, type LunchHours,
 } from "./lunch";
 
@@ -58,7 +58,7 @@ export function rouletteGroups(state: Demo, date: string, hours: LunchHours): Gr
     return { ...profile, member: { id: `roulette-${name}`, name, avatar: 0 } };
   });
   const starts = LUNCH_TIMES.filter(time =>
-    fitsHours({ date, time }, hours) &&
+    !ended({ date, time }) && fitsHours({ date, time }, hours) &&
     !hasOverlap(state.lobbies, { date, time }, [DEMO_USER.id]),
   );
   const groups: Group[] = [];

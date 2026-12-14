@@ -1,3 +1,4 @@
+import { isPresentation, setPresentation } from "../../packages/lunch-core/src/clock";
 import { reunionDraft } from "../../packages/lunch-core/src/reunionDraft";
 import { exploreOptions } from "../../packages/lunch-core/src/explore";
 import { makeUseHungry } from "../../packages/lunch-core/src/hungry";
@@ -13,7 +14,7 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, DEMO_USER, findByCode, friendlyDate,
+  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, ended, lunchDayOver, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
   mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
@@ -37,17 +38,26 @@ type Tab = typeof tabs[number];
 const generateHex = (bytes: number) => uuid.v4().replace(/-/g, "").slice(0, bytes * 2);
 
 export default function App() {
+  const [session, setSession] = useState(0);
+  function restart(presenting: boolean) {
+    setPresentation(presenting);
+    setSession(previous => previous + 1);
+  }
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <SafeAreaView style={s.screen}>
         <StatusBar barStyle="dark-content"/>
-        <LunchLink/>
+        {isPresentation() && <View style={s.row}>
+          <Action label="Reset demo · 11:55" press={() => restart(true)}/>
+          <Action label="Exit demo" press={() => restart(false)}/>
+        </View>}
+        <LunchLink key={session} startDemo={() => restart(true)}/>
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-function LunchLink() {
+function LunchLink({ startDemo }: { startDemo: () => void }) {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
@@ -81,7 +91,7 @@ function LunchLink() {
     ]);
   }, [rooms.offered?.id]);
   useReminderWatch({ state, onOpen: open });
-  const mine = lobbies.filter(l => attending(l) && l.date >= dateKey())
+  const mine = lobbies.filter(l => attending(l) && !ended(l))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const booking = mine.find(l => l.location === activeMensa && l.date === day && fitsHours(l, hours));
   const matches = recommendLunches(lobbies, { ...(preferences ?? { languages: [], topics: [] }), mood }, DEMO_USER.id, { friends, variety: state.variety });
@@ -185,8 +195,8 @@ function LunchLink() {
     <View style={s.header}>
       <Text style={[s.brand, { fontSize: 21 }]}>lunchlink.</Text>
       {state.user && preferences && !form && <>
-        <Pressable style={s.action} accessibilityRole="button" accessibilityLabel={"Lunch streak, " + weeks + " weeks"}
-          onPress={() => setForm("streak")}><Text style={s.actionText}>🔥 {weeks}</Text></Pressable>
+        {weeks > 0 && <Pressable style={s.action} accessibilityRole="button" accessibilityLabel={"Lunch streak, " + weeks + " weeks"}
+          onPress={() => setForm("streak")}><Text style={s.actionText}>🔥 {weeks}</Text></Pressable>}
         {tab === "For you" ? <Pressable accessibilityRole="button" accessibilityLabel="Campus Mensa"
           style={[s.action, { flexShrink: 1 }]} accessibilityState={{ expanded: venuesOpen }}
           onPress={() => setVenuesOpen(!venuesOpen)}>
@@ -204,6 +214,7 @@ function LunchLink() {
       setPassed([]); setDay(dateKey()); switchTab("For you");
     }}/>
     <Action label="Register with my preferences" press={() => setForm("preferences")}/>
+    <Action label="Start presentation · 11:55" press={startDemo}/>
     <Text style={s.note}>Try fictional lunches without a TUM account or password.</Text>
   </ScrollView>;
   if (!preferences || form === "preferences") return (
@@ -234,7 +245,7 @@ function LunchLink() {
         <Text style={s.title}>Lunch history</Text>
         <Recap state={state}/>
         <Text style={s.h2}>Past lunches</Text>
-        {lobbies.filter(l => attending(l) && l.date < dateKey()).sort((a,b) => b.date.localeCompare(a.date)).map(l =>
+        {lobbies.filter(l => attending(l) && ended(l)).sort((a,b) => b.date.localeCompare(a.date)).map(l =>
           <View key={l.id} style={s.item}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: noteId === l.id }}
               onPress={() => setNoteId(noteId === l.id ? "" : l.id)}>
@@ -289,6 +300,7 @@ function LunchLink() {
       <Action label="Open" press={async () => {
         if (code.trim().toUpperCase().startsWith("LL-R-")) {
           const result = await rooms.run({ op: "get", code: code.trim().toUpperCase() });
+          if (result && ended(result.lunch)) return Alert.alert("This lunch has ended.");
           if (result) open(result.lunch);
           return;
         }
@@ -461,9 +473,9 @@ function LunchLink() {
               <Text style={s.kicker}>{booking ? "You’re going" : `Pick ${passed.length + 1} of ${total}`} · {feature.time}–{timeEnd(feature.time)}</Text>
               <Text style={s.title} accessibilityRole="header">{feature.title}</Text>
               <Text style={s.text}>{booking ? `Meet by the ${lunchMeeting(booking).name.toLowerCase()} · ${mensaInfo(booking.location).floor}` : feature.description || feature.category}</Text>
-              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick, state.blind)}</Text>
+              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick, state.blind, hours)}</Text>
             </View>
-            {!booking && feature.newcomers && <Text style={s.note}>First-timer friendly</Text>}
+            {!booking && feature.newcomers && <Text style={s.note}>Newcomers welcome</Text>}
             {state.blind && !booking ? <Text style={s.note}>{feature.members.length} of {feature.capacity} going · Blind matching</Text> : <People lunch={feature}/>}
             {booking ? <Action kind="primary" label="View lunch" press={() => open(booking)}/> : (
               <>
@@ -484,6 +496,14 @@ function LunchLink() {
                 </View>
               </>
             )}
+          </>
+        ) : lunchDayOver() ? (
+          <>
+            <Text style={s.title}>That’s it for today</Text>
+            <Text style={s.text}>Today’s lunches have ended. Find a group for tomorrow while you’re here.</Text>
+            <Action kind="primary" label="See tomorrow’s lunches" press={() => {
+              setQuery(""); browse(); setDay(dateKey(1));
+            }}/>
           </>
         ) : (
           <>
@@ -522,7 +542,8 @@ function LunchLink() {
             <Action label="Schedule settings" press={() => setEditingTime("week")}/>
             <Action label="Smart reminders" press={() => setForm("reminders")}/>
             <Action label="Lunch history" press={() => setForm("history")}/>
-            <Action label="Sign out" press={() => { setState({ ...state, user: null }); switchTab("For you"); }}/>
+            {!isPresentation() && <Action label="Start presentation · 11:55" press={startDemo}/>}
+            {!isPresentation() && <Action label="Sign out" press={() => { setState({ ...state, user: null }); switchTab("For you"); }}/>}
             <Text style={s.note}>Demo account · Shared lunches use the demo server.</Text>
           </>
         )}

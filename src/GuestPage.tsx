@@ -1,3 +1,4 @@
+import { roomPath } from "../packages/lunch-core/src/clock";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CheckCircle2, MapPin, UtensilsCrossed } from "lucide-react";
 import { friendlyDate, lunchMeeting, meetingPoint, mensaInfo, timeEnd } from "./model";
@@ -38,7 +39,7 @@ export function GuestPage({ token }: { token: string }) {
         return;
       }
       const body: GuestRequest = { op, token, client, name: op === "guestJoin" ? name : undefined };
-      const response = await fetch("/api/rooms", {
+      const response = await fetch(roomPath(), {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body), signal: controller.signal,
       });

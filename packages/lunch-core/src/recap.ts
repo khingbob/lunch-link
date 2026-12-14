@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import type { Demo } from "./bookings";
 import type { Category, Member } from "./lunch";
 import { lunchEnd } from "./chat";
@@ -65,7 +66,7 @@ function wrappedStory(semester: string, lunches: number, hosted: number, people:
 
 type Mate = { member: Member; friend: boolean; lunches: number; latest: string };
 
-export function recap({ user, lobbies, friends }: Demo, now = new Date()) {
+export function recap({ user, lobbies, friends }: Demo, now = new Date(campusNow())) {
   const today = campusDate.format(now);
   const completed = lobbies.filter(lunch =>
     user && lunch.members.some(m => m.id === user.id) &&

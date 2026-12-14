@@ -1,12 +1,14 @@
 import { useRef, type ReactNode } from "react";
 import { ArrowRight, Check, Clock3, Globe2, MapPin, ScanFace, Search, Sparkles, Undo2, X } from "lucide-react";
 import {
-  lunchMeeting, mensaInfo, timeEnd, type Lobby, matchReason, type Match,
+  lunchMeeting, mensaInfo, timeEnd, type Lobby, type LunchHours, matchReason, type Match,
 } from "./model";
 import { cadence } from "./ScheduleControls";
 import "./discover.css";
 
 type Props = {
+  afterHours: boolean;
+  hours: LunchHours;
   pick?: Match;
   booking?: Lobby;
   alternative?: Lobby;
@@ -24,7 +26,7 @@ type Props = {
   onPreferences: () => void;
 };
 
-export function Discover({ pick, booking, alternative, total, passed, faces, blind,
+export function Discover({ afterHours, hours, pick, booking, alternative, total, passed, faces, blind,
   onPass, onUndo, onSearch, onOpen, onJoin, onSign, onAdjust, onPreferences }: Props) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const lunch = booking ?? pick?.lobby;
@@ -65,9 +67,9 @@ export function Discover({ pick, booking, alternative, total, passed, faces, bli
                 <span className="round-progress" aria-hidden="true">
                   {Array.from({ length: total }, (_, i) => <i className={i <= passed ? "filled" : ""} key={i}/>)}
                 </span>
-                Pick {passed + 1} of {total}{pick.lobby.newcomers && <span> · First-timer friendly</span>}
+                Pick {passed + 1} of {total}{pick.lobby.newcomers && <span> · Newcomers welcome</span>}
               </>
-            ) : "No match right now"}
+            ) : afterHours ? "Lunch at the Mensa" : "No match right now"}
           </div>
           <div aria-live="polite" aria-atomic="true">
             {lunch ? (
@@ -85,13 +87,13 @@ export function Discover({ pick, booking, alternative, total, passed, faces, bli
                 {booking ? (
                   <p className="feature-description booked-meeting"><strong>Meet by the {lunchMeeting(lunch).name.toLowerCase()} · {mensaInfo(lunch.location).floor}</strong><br/>{lunchMeeting(lunch).directions}</p>
                 ) : <p className="feature-description">{lunch.description || lunch.category}</p>}
-                {browsing && <p className="feature-reason"><Sparkles size={16}/>{matchReason(browsing, blind)}</p>}
+                {browsing && <p className="feature-reason"><Sparkles size={16}/><span>{matchReason(browsing, blind, hours)}</span></p>}
                 {booking && <p className="feature-reason"><Globe2 size={16}/>{lunch.languages.join(", ")}</p>}
               </div>
             ) : (
               <>
-                <h2>{alternative ? "A little flexibility?" : "Try another break"}</h2>
-                <p className="feature-description">{alternative
+                <h2>{afterHours ? "That’s it for today" : alternative ? "A little flexibility?" : "Try another break"}</h2>
+                <p className="feature-description">{afterHours ? "Today’s lunches have ended. Find a group for tomorrow while you’re here." : alternative
                   ? `“${alternative.title}” has room at ${alternative.time}, outside your break.`
                   : "No open tables fit your preferences for this break. Try another time or browse all lunches."}</p>
               </>
@@ -113,7 +115,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces, bli
             ) : (
               <>
                 {alternative && <button className="button secondary" onClick={() => onAdjust(alternative)}>Try {alternative.time}</button>}
-                <button className="button primary" onClick={onSearch}>All lunches</button>
+                <button className="button primary" onClick={onSearch}>{afterHours ? "See tomorrow’s lunches" : "All lunches"}</button>
               </>
             )}
           </div>

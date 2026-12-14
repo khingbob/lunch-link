@@ -1,7 +1,7 @@
 import { seriesFrom } from "./series";
 import type { restoreDemo } from "./demo";
 import {
-  dateKey, DEFAULT_MENSA, DEMO_USER, fitsHours, leaveLobby,
+  ended, DEFAULT_MENSA, DEMO_USER, fitsHours, leaveLobby,
   type Lobby, type Mensa, type LunchHours,
 } from "./lunch";
 
@@ -9,7 +9,7 @@ export type Demo = ReturnType<typeof restoreDemo>;
 export const attending = (lunch: Lobby) => lunch.members.some(m => m.id === DEMO_USER.id);
 
 export function findByCode(lobbies: Lobby[], code: string) {
-  return lobbies.find(lunch => lunch.date >= dateKey() && lunch.inviteCode === code.trim().toUpperCase());
+  return lobbies.find(lunch => !ended(lunch) && lunch.inviteCode === code.trim().toUpperCase());
 }
 
 export function blindPreview(lunch: Lobby, blind = false) {
@@ -25,7 +25,7 @@ export function searchLunches(
   blind = false,
 ) {
   const term = query.trim().toLowerCase();
-  return lobbies.filter(lunch => lunch.location === mensa && lunch.date === date && lunch.visibility === "public" &&
+  return lobbies.filter(lunch => lunch.location === mensa && lunch.date === date && !ended(lunch) && lunch.visibility === "public" &&
     fitsHours(lunch, window) &&
     [lunch.title, lunch.description, lunch.category, blindPreview(lunch, blind) ? "" : lunch.host.name, ...lunch.languages, ...(lunch.tags ?? [])]
       .some(value => value.toLowerCase().includes(term)));

@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import type { restoreDemo } from "./demo";
 import type { Rooms } from "./useRooms";
 import { lunchEnd } from "./chat";
@@ -9,7 +10,7 @@ export type LunchAgainProps = { rooms?: Rooms; state: Demo; onChange: (next: Dem
 // Fictional replies to Alex. Only the mutual result leaves this module.
 const demoReplies = new Set(["sophie", "amina", "leo"]);
 
-export function reunionChoices({ user, lobbies, reunion }: Demo, now = new Date()) {
+export function reunionChoices({ user, lobbies, reunion }: Demo, now = new Date(campusNow())) {
   if (!user) return [];
   const picks = new Set(reunion?.ownerId === user.id && Array.isArray(reunion.picks) ? reunion.picks : []);
   const mates = new Map<string, { member: Member; date: string }>();
@@ -30,7 +31,7 @@ export function reunionChoices({ user, lobbies, reunion }: Demo, now = new Date(
   });
 }
 
-export function toggleReunion(state: Demo, memberId: string, now = new Date()): Demo {
+export function toggleReunion(state: Demo, memberId: string, now = new Date(campusNow())): Demo {
   const choices = reunionChoices(state, now);
   if (!state.user || !choices.some(({ member }) => member.id === memberId)) return state;
   const picks = choices.filter(({ member, selected }) => member.id === memberId ? !selected : selected)

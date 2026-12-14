@@ -2,7 +2,7 @@ import { invitationLunch, type FriendInvite } from "./invitations";
 import { seriesDates } from "./series";
 import { restoreTimetable, restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
 import {
-  assignDemoTables, dateKey, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
+  assignDemoTables, dateKey, ended, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
   LUNCH_ENDS, LUNCH_TIMES, MENSAS, type Category, type Lobby, type Mensa, type TimeWindow,
   restoreState,
 } from "./lunch";
@@ -109,7 +109,7 @@ export function restoreDemo(raw: string | null) {
 export function suggestedStart(lobbies: Lobby[], date: string, availability: LunchHours) {
   const window = Array.isArray(availability) || availability?.date === date ? availability : null;
   const free = LUNCH_TIMES.filter((time) =>
-    fitsHours({ date, time }, window) &&
+    !ended({ date, time }) && fitsHours({ date, time }, window) &&
     !hasOverlap(lobbies, { date, time }, [DEMO_USER.id]),
   );
   return !window && free.includes("12:00") ? "12:00" : free[0];
@@ -131,4 +131,28 @@ export function nearestOpening(options: Lobby[], availability: TimeWindow): Lobb
     }
   }
   return nearest;
+}
+
+// Returning demo accounts can keep their existing friends and notes. New students
+// start without the historical fixture used in the original returning-user demo.
+export function restoreStudent(raw: string | null) {
+  const state = restoreDemo(raw);
+  if (!state.friends.length && !state.lunchNotes?.["demo-past-1"]) {
+    state.lobbies = state.lobbies.filter(lunch => lunch.id !== "demo-past-1");
+  }
+  return state;
+}
+
+// A presentation is disposable. Every run starts with Alex's first free hour.
+export function presentationStudent(): ReturnType<typeof restoreStudent> {
+  const state = restoreStudent(null);
+  const date = dateKey();
+  const availability = { date, start: "12:00", end: "13:00" };
+  return {
+    ...state, user: DEMO_USER, availability, dayBreaks: { [date]: availability },
+    preferences: {
+      languages: ["English"], topics: ["Just chatting"],
+      interests: ["Making new friends", "Photography"], mensa: DEFAULT_MENSA,
+    },
+  };
 }

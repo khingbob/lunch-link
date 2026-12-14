@@ -1,6 +1,14 @@
 # LunchLink demo handoff
 
-The latest prototype code is `919304d` on `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
+Use the tip of `feature/mobile-demo`. The initial handoff checkpoint is `0b8fbaf`. The previous web demo is at `2deeba7` on `feature/tuesday-prototype`. Both are feature branches. Keep main untouched. Use isolated feature worktrees and review and test before integrating into develop.
+
+## Monday presentation · 14 December
+
+Start with the [hybrid script](presentation/README.md). The in-room operator runs the app. Remote presenters play Alex and Sophie. Use [presentation mode](http://localhost:5200/?demo=1) or the [offline walkthrough](presentation/backup.html). Install dependencies before presenting. The web fonts now come from the lockfile.
+
+The team removed Concierge and voice input in `9a78c8f`. Codex implemented the owner’s five presentation fixes and the icebreaker on web and native. The time in presentation mode is 11:55 Europe/Berlin on the current campus date. Reset replaces local presentation state, leaving normal accounts and existing shared rooms alone. Presentation rooms have a separate in-memory store. A reset is a fresh run, so generate fresh invites. Real-time reminders are suppressed in this mode.
+
+Codex reviewed the browser flow at 390 × 844 and 1280 × 720 with Playwright CLI 0.1.26. The first pick, arrival, open chat, bird sign, photography reveal and reset were observed. Web and mobile TypeScript checks passed. Node was v26.13.0. No automated test suite or native device run for this checkpoint at the owner’s request. Teammates should check native layout and time-dependent fixtures, especially tests assuming today's sample lunches remain open after 14:00.
 
 ## Run locally
 
@@ -10,7 +18,7 @@ Use Node 22.13 or later. Run `npm ci` at the repository root and `npm ci --prefi
 
 Use the `lunch-link-mobile` worktree on `feature/mobile-demo`. The prototype is the only scope. Use Git CLI and Codex worktrees. Push tested features individually. Do not merge to main without explicit approval. The four local `feature/refine-*` investigations are integrated into the commits below. No separate merge is needed.
 
-### Latest additions · teammate verification pending
+### Earlier additions · teammate verification pending
 
 The owner asked Codex to stop testing and leave verification to teammates. The following changes were pushed without tests or builds. Use the branch tip. Commit `fae7f91` restores the existing private mutual match module after a filename collision in `6772950`.
 
@@ -23,22 +31,20 @@ The owner asked Codex to stop testing and leave verification to teammates. The f
 ### Current walkthrough
 
 - `713d005` **Continue as a demo student** enters immediately, including after sign-out. **Register with my preferences** starts Languages → Interests. This resolves the ambiguous login request in favor of instant demo entry. Switch Mensa only from the top right of For you. Garching is the default.
-- `a52be28` The header flame opens Lunch streak. **Profile → Lunch history** contains Wrapped and the collapsed friendship graph. Open **Smart reminders** separately.
+- `a52be28` Once a streak exists, the header flame opens Lunch streak. **Profile → Lunch history** contains Wrapped and the collapsed friendship graph. Open **Smart reminders** separately.
 - `0a96298` For you uses today. Pick other dates in Search. Use **Lunch hours → Schedule settings** or **Profile → Schedule settings** for weekly hours and .ics imports. A manual override replaces an imported break for that date.
 - `7bf774c` **Invite code** is beside **Create lunch**. Try `LL-GARCH7`. Hosting goes through Details → Time & place → Group. Check Back preserves the draft. Tables remain optional.
-- `bf0a353` Open **Concierge** beside Explore or from the web sidebar under For you. The web route is `/#/for-you/concierge`. Type or tap **Speak**. A listening bubble appears and the final transcript starts the search automatically. **Edit request** revises the result. Joining always needs a separate action. Without a provider key, local matching works.
 - `e2a0146` Explore explains the five options in a single menu. Both clients use `packages/lunch-core/src/explore.ts`.
 
-### Verification and next session
+### Historical verification before Concierge removal
 
 Codex implemented the owner’s design requests on web and native. 252 tests passed across 24 files. Web build, mobile typecheck and Expo iOS and Android bundle exports passed. Playwright CLI in Chrome verified instant entry, venue persistence, Profile, Explore, schedule navigation, hosting through submission and the updated concierge smoke test. Home had no horizontal overflow across eight widths from 320 to 1280 pixels. Native interaction mocks covered registration, settings, scheduling, hosting, invite codes and voice cancellation.
 
-Run the Playwright CLI check from [README](README.md#checks) in a fresh session. Use the CLI skill, not MCP. CLI browser launch needs sandbox approval. The smoke test simulates German speech and a keyless server. Physical microphone permissions, real provider responses and installed iOS and Android builds remain unverified. Next check those on devices, then recheck the final small-screen Code label and hosted-lunch console after the React key fix. The web server was running at http://localhost:5200 at handoff.
 
 ## What works
 
 - The React and Vite website and Expo SDK 58 React Native app share TypeScript domain logic in `packages/lunch-core/src`. Start in `src/App.tsx` or `apps/mobile/App.tsx`.
-- Try Garching, English and Side projects. Join a weekly lunch, check the meeting landmark, show the group sign and expand the optional table map. Try Lina as a friend, or open the private demo invitation with `LL-GARCH7`.
+- Try Garching, English and Side projects. Join a weekly lunch, check the meeting landmark, show the group sign and expand the optional table map. Open the private demo invitation with `LL-GARCH7`.
 - Demo lunches last 45 minutes between 11 and 14. An overlap blocks joining or hosting. Repeat bookings cover four weeks. Hosts can choose a meeting landmark without assigning a table.
 - The web demo uses localStorage. Mobile uses a device-local JSON file. Student accounts, sample profiles, directions and physical table occupancy are simulated. The [demo walkthrough](README.md) covers the new features.
 
@@ -54,17 +60,15 @@ Run the Playwright CLI check from [README](README.md#checks) in a fresh session.
 
 Codex implemented the student shortlist on web and native, one push per feature. The owner selected the features and requested a compact demo. See [walkthrough](README.md#try-the-social-features). No new dependencies are needed.
 
-- Discovery defaults to Balanced. Mood is temporary. Familiarity and blind previews persist. Check `recommendLunches` in `lunch.ts` before changing rankings. Autopilot and the concierge use the same eligibility checks.
-- Open `packages/lunch-core/src/concierge.ts` for fallback matching, `server/concierge.ts` for the optional OpenAI request and `apps/mobile/modules/lunch-voice` for system speech. The server reads the process environment. No live key was used. The demo has no account controls or spending limits, so keep it on a trusted network.
+- Discovery defaults to Balanced. Mood is temporary. Familiarity and blind previews persist. Check `recommendLunches` in `lunch.ts` before changing rankings. Autopilot shares eligibility checks.
 - The live invitation watch is session-only and uses the selected Mensa. Plus One guest links expire with the shared room. Profile recaps use Munich time and assume attendance at the end of a booked lunch. Streaks count weeks with a first meeting. The graph stays collapsed in Profile.
 
 ### Verification at 65e607e
 
 247 tests passed, including mocked provider and speech cases. Web build, mobile typecheck and both Expo bundle exports passed. Mocked web and native component checks exercised voice transcript editing on web, break length, search and preview. Native mocks also checked cancellation, preference persistence, booking and chat.
 
-Playwright CLI 0.1.26 passed the [Chrome smoke test](checks/concierge.js) at 360 × 800 after approval to run outside the sandbox. It simulated German speech and checked transcript editing, the 45-minute minimum, local matching and preview without booking. At 320 × 700, blind matching and Adventurous persisted through reload. The real keyless endpoint returned HTTP 204 and the client displayed a local match. Neither the preferences nor the result dialog overflowed horizontally.
+Playwright CLI 0.1.26 passed the former Chrome smoke test at 360 × 800 after approval to run outside the sandbox. It simulated German speech and checked transcript editing, the 45-minute minimum, local matching and preview without booking. At 320 × 700, blind matching and Adventurous persisted through reload. The real keyless endpoint returned HTTP 204 and the client displayed a local match. Neither the preferences nor the result dialog overflowed horizontally.
 
-Live microphone, real provider responses, native builds and physical device checks remain open for the new flows. Check iOS permission prompts and Android speech cancellation after rebuilding. Recheck on a phone with reduced motion enabled.
 
 ## Earlier verification at 3fea181
 
