@@ -37,7 +37,7 @@ it("uses the booked Mensa's walk, buffer and Munich time across DST", () => {
   ]);
   expect(plans[0].leaveTime).toBe("11:45");
   expect(plans[1].leaveTime).toBe("12:25");
-  expect(plans[1].message).toContain("Foyer stairs");
+  expect(plans[1].message).not.toContain("Foyer stairs");
   expect(plans[1].message).toContain("Mensa Arcisstraße");
 });
 

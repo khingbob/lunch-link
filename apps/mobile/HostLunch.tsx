@@ -193,10 +193,7 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
             <Text style={s.note}>{dates.length} lunches over four weeks{frequency === "daily" && ", on weekdays only"}.</Text>
           )}
 
-          {picker("Meet at", lunchMeeting({ meetingSpot: draft.meetingSpot, location: venue.name }).name,
-            spots.map(spot => spot.name),
-            meetingSpot => change({ meetingSpot }))}
-          <Text style={s.note}>{venue.name} · {venue.floor} · {lunchMeeting({ meetingSpot: draft.meetingSpot, location: venue.name }).directions}</Text>
+          <Text style={s.note}>{venue.name} · Agree where to meet in the group chat.</Text>
         </>}
         {last && <>
           <View style={s.summary}>
@@ -205,7 +202,7 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
               {friendlyDate(draft.date)} · {draft.time}
               {frequency !== "once" && ` · ${repeats[frequency]} × ${dates.length}`}
             </Text>
-            <Text style={s.note}>{venue.name} · {draft.meetingSpot}</Text>
+            <Text style={s.note}>{venue.name}</Text>
           </View>
           <View style={s.row}>
             <View style={s.flex}>

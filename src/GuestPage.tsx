@@ -107,8 +107,8 @@ export function GuestPage({ token }: { token: string }) {
             </form>}
           {status === "joined" && lunch && <>
             <div className="guest-meeting">
-              <strong>Meet at {meetingPoint(lunch)}</strong>
-              <p>{lunchMeeting(lunch).directions}</p>
+              <strong>{lunch.location}</strong>
+              <p>Your host will share where to meet in the group chat.</p>
             </div>
             {confirm ? <>
               <p>Leaving frees your seat. You’ll need a new link to rejoin.</p>

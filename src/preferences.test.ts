@@ -59,7 +59,7 @@ describe("registration preferences UI", () => {
     expect(selector).toContain("Maximus-von-Imhof-Forum 5");
   });
 
-  it("renders the selected Mensa and floor on the table sign", () => {
+  it("renders the selected Mensa on the table sign without a meeting spot", () => {
     const sign = renderToStaticMarkup(createElement(TableSign, {
       lunch: {
         id: "arcis-1",
@@ -80,8 +80,7 @@ describe("registration preferences UI", () => {
       onBack() {},
     }));
     expect(sign).toContain("LunchLink · Mensa Arcisstraße");
-    expect(sign).toContain("Foyer stairs");
-    expect(sign).toContain("Foyer");
+    expect(sign).not.toContain("Foyer stairs");
     expect(sign).not.toContain("Mensa Garching");
   });
 });

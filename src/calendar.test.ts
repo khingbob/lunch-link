@@ -16,26 +16,27 @@ it("exports only the requested dates with their meeting places, times and escape
   for (const line of text.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
 });
 
-it("gives a meeting point when the host skips the table", () => {
-  const text = calendarFile([{ ...initialState().lobbies[0], tableNumber: undefined }]);
-  expect(text).toContain("LOCATION:Mensa Garching - 1. OG - Main stairs");
+it("names the Mensa and points people to the group chat to agree where to meet", () => {
+  const text = calendarFile([{ ...initialState().lobbies[0], tableNumber: undefined }]).replace(/\r\n /g, "");
+  expect(text).toContain("LOCATION:Mensa Garching - Boltzmannstraße 19");
+  expect(text).toContain("group chat");
   expect(text).not.toContain("undefined");
 });
 
-it("puts the selected meeting place in the calendar", () => {
+it("leaves the meeting place out of the calendar", () => {
   const text = calendarFile([{ ...initialState().lobbies[0], meetingSpot: "Courtyard" }]).replace(/\r\n /g, "");
-  expect(text).toContain("Courtyard");
-  expect(text).toContain("nearest corner of the courtyard");
-  expect(text).not.toContain("Meet by the main stairs");
+  expect(text).not.toContain("Courtyard");
+  expect(text).not.toContain("Meet by");
 });
 
-it("exports the selected Mensa address and meeting spot for non-Garching lunches", () => {
+it("exports the selected Mensa address for non-Garching lunches", () => {
   const text = calendarFile([{
     ...initialState().lobbies[0],
     location: "Mensa Arcisstraße",
     meetingSpot: "Foyer stairs",
     tableNumber: undefined,
   }]).replace(/\r\n /g, "");
-  expect(text).toContain("LOCATION:Mensa Arcisstraße - Foyer - Foyer stairs - Arcisstraße 17");
+  expect(text).toContain("LOCATION:Mensa Arcisstraße - Arcisstraße 17");
+  expect(text).not.toContain("Foyer stairs");
   expect(text).not.toContain("Boltzmannstrasse 19");
 });

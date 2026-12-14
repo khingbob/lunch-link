@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, ChevronRight, Clock3, MapPin, Search, Sparkles, Undo2, X } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, Compass, Clock3, MapPin, Search, Sparkles, Undo2, X } from "lucide-react";
 import {
-  friendlyDate, lunchMeeting, mensaInfo, type Lobby, type LunchHours, matchReason, type Match,
+  friendlyDate, mensaInfo, type Lobby, type LunchHours, matchReason, type Match,
 } from "./model";
 import { cadence } from "./ScheduleControls";
 import "./discover.css";
@@ -23,6 +23,7 @@ type Props = {
   onUndo: () => void;
   onSearch: () => void;
   onMyLunches: () => void;
+  onExplore: () => void;
   onOpen: (lunch: Lobby, reveal?: "map" | "people") => void;
   onJoin: (lunch: Lobby) => void;
   onAdjust: (lunch: Lobby) => void;
@@ -30,20 +31,20 @@ type Props = {
 };
 
 export function Discover({ afterHours, weekend, hours, next, pick, booking, alternative, total, passed, faces, blind,
-  onPass, onUndo, onSearch, onMyLunches, onOpen, onJoin, onAdjust, onPreferences }: Props) {
+  onPass, onUndo, onSearch, onMyLunches, onExplore, onOpen, onJoin, onAdjust, onPreferences }: Props) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const lunch = !booking ? pick?.lobby : undefined;
   const seats = lunch && lunch.capacity - lunch.members.length;
 
   return (
-    <section className="for-you" aria-label="For you">
+    <section className="for-you" aria-label="Home">
       <article className="fy-card fy-next">
         <h2 className="fy-label"><CalendarDays size={15}/> Your next lunch</h2>
         {next ? (
           <button className="fy-next-body" onClick={onMyLunches} aria-label={`Your next lunch: ${next.title}. Open My lunches`}>
             <span className="fy-when">{friendlyDate(next.date)} · {next.time}</span>
             <strong className="fy-title">{next.title}</strong>
-            <span className="fy-meta"><MapPin size={14}/>{next.location} · Meet by the {lunchMeeting(next).name.toLowerCase()}</span>
+            <span className="fy-meta"><MapPin size={14}/>{next.location}</span>
             <span className="fy-footer">
               {faces(next)}
               <span>{next.members.length} going</span>
@@ -134,6 +135,13 @@ export function Discover({ afterHours, weekend, hours, next, pick, booking, alte
           )}
         </div>
       </article>
+
+      <button className="fy-explore" onClick={onExplore}>
+        <Compass size={20} aria-hidden="true"/>
+        <span><strong>Explore other ways to find lunch</strong>
+          <small>I’m hungry now, Lunch Roulette, Autopilot and more</small></span>
+        <ChevronRight size={18} aria-hidden="true"/>
+      </button>
 
       <div className="fy-links">
         {lunch && passed > 0 ? (

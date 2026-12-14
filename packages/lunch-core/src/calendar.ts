@@ -1,4 +1,4 @@
-import { lunchMeeting, meetingPoint, mensaInfo, tablePlace, timeEnd, type Lobby } from "./lunch";
+import { mensaInfo, timeEnd, type Lobby } from "./lunch";
 
 // Fold calendar content lines by UTF-8 byte count without splitting characters.
 function fold(line: string) {
@@ -49,23 +49,19 @@ function calendarEvent(lobby: Lobby, minutes?: number) {
     `DTSTART;TZID=Europe/Berlin:${stamp}`,
     `DTEND;TZID=Europe/Berlin:${end}`,
     `SUMMARY:${escape(lobby.title)}`,
-    `LOCATION:${escape(`${venue.name} - ${venue.floor} - ${meetingPoint(lobby)} - ${venue.address}`)}`,
+    `LOCATION:${escape(`${venue.name} - ${venue.address}`)}`,
     `DESCRIPTION:${escape(`${lobby.description}\n${directions}`)}`,
     ...(minutes ? [
       "BEGIN:VALARM",
       `TRIGGER:-PT${minutes}M`,
       "ACTION:DISPLAY",
-      `DESCRIPTION:${escape(`Time to leave for ${venue.name} · ${meetingPoint(lobby)}`)}`,
+      `DESCRIPTION:${escape(`Time to leave for ${venue.name}`)}`,
       "END:VALARM",
     ] : []),
     "END:VEVENT",
   ];
 }
 
-function lunchDirections(lobby: Lobby) {
-  const spot = lunchMeeting(lobby);
-  const next = lobby.tableNumber === undefined
-    ? "Find seats together."
-    : `Then head to demo table ${lobby.tableNumber}. ${tablePlace(lobby.tableNumber).directions}`;
-  return `${spot.directions} ${next}`;
+function lunchDirections(_lobby: Lobby) {
+  return "Agree where to meet in the LunchLink group chat.";
 }

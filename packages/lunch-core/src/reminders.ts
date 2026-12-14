@@ -1,6 +1,6 @@
 import { campusNow } from "./clock";
 import { attending, type Demo } from "./bookings";
-import { friendlyDate, lunchStart, MENSAS, meetingPoint, type Lobby, type Mensa } from "./lunch";
+import { friendlyDate, lunchStart, MENSAS, type Lobby, type Mensa } from "./lunch";
 
 export type ReminderSettings = {
   enabled: boolean;
@@ -52,7 +52,7 @@ export function reminderPlans(state: ReminderState, now = campusNow()) {
     return [{
       key: JSON.stringify([lunch.id, lunch.date, lunch.time]),
       lunch, start, leaveAt, leaveTime: clock.format(leaveAt),
-      message: `${lunch.location} · ${meetingPoint(lunch)} · ${lunch.time} · ${lunch.title}`,
+      message: `${lunch.location} · ${lunch.time} · ${lunch.title}`,
     }];
   }).sort((a, b) => a.leaveAt - b.leaveAt);
 }

@@ -70,7 +70,7 @@ import {
   Gamepad2,
   Lightbulb,
   type LucideIcon,
-  UserPlus, Pencil,
+  UserPlus, Pencil, House,
 } from "lucide-react";
 import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
@@ -84,6 +84,7 @@ import {
   type FriendInvite, browseOrder, lunchRound, type Match,
 } from "./model";
 import { InterestOptions, LanguageOptions, MensaSelector, PreferenceForm } from "./PreferenceForm";
+import { SignUp } from "./SignUp";
 import { Meetup, TableSign } from "./LunchPicks";
 
 import { calendarFile } from "./calendar";
@@ -292,7 +293,7 @@ function LobbyCard({
       </div>
       <div className="card-location">
         <MapPin size={14} />
-        <span>{joined ? `${lobby.location} · ${meetingPoint(lobby)}` : lobby.location}</span>
+        <span>{lobby.location}</span>
         {lobby.visibility === "private" && (
           <span className="private-tag">
             <LockKeyhole size={11} /> Invite only
@@ -518,20 +519,13 @@ function LunchForm({
             </label>
           </div>
           {!lunch && <FrequencyPicker value={frequency} onChange={setFrequency} dates={dates}/>}
-          <label>
-            Meeting place · {venue.floor}
-            <select name="meetingSpot" value={meetingSpot} onChange={event => change({ meetingSpot: event.target.value as MeetingSpot })}>
-              {spots.map(spot => <option key={spot.name}>{spot.name}</option>)}
-            </select>
-            <small className="meeting-hint">{lunchMeeting(draft).directions}</small>
-          </label>
         </>}
         {last && <>
           <div className="form-venue">
             <MapPin size={16} aria-hidden="true"/>
             <span><strong>{draft.title}</strong><br/>
               {friendlyDate(date)} · {time}{frequency !== "once" && ` · ${cadence[frequency]} × ${dates.length}`}
-              <br/>{venue.name} · {meetingSpot}</span>
+              <br/>{venue.name}</span>
           </div>
           <div className="capacity-row">
             <div>
@@ -620,6 +614,7 @@ export default function App() {
   const [regularOnly, setRegularOnly] = useState(false);
   const [friendsOnly, setFriendsOnly] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const [signingUp, setSigningUp] = useState(false);
   const [seatsOnly, setSeatsOnly] = useState(false);
   const [sort, setSort] = useState("default");
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -1063,7 +1058,7 @@ export default function App() {
   const alternative = availability && !Array.isArray(availability) && !featured ?
     nearestOpening(matches.map(({ lobby }) => lobby).filter(lobby => !passed.includes(lobby.id)), availability) : undefined;
   const titles = {
-    discover: "For you",
+    discover: "Home",
     lunches: "Lunches",
     chat: "Chat",
   };
@@ -1168,6 +1163,26 @@ export default function App() {
     );
   }
 
+  if (!state.user && signingUp) {
+    return (
+      <main className="demo-landing registration-screen">
+        <div className="demo-landing-copy">
+          <div className="brand">
+            <span className="brand-mark"><UtensilsCrossed size={23} /></span>
+            <span>lunchlink<span className="brand-period">.</span></span>
+          </div>
+          <SignUp onBack={() => setSigningUp(false)} onVerified={() => {
+            // A new account starts with empty preferences, then picks a Mensa, languages and interests.
+            setSigningUp(false);
+            setRegistering(true);
+            setState(current => ({ ...current, user: DEMO_USER, preferences: null }));
+          }}/>
+        </div>
+        <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" />
+      </main>
+    );
+  }
+
   if (!state.user) {
     return (
       <main className="demo-landing">
@@ -1181,14 +1196,14 @@ export default function App() {
             Discover a small, welcoming lunch group at your campus Mensa, or
             invite others to your own table.
           </p>
+          <button className="button primary" onClick={() => setSigningUp(true)}>
+            Sign up with email <ArrowRight size={17} />
+          </button>
           <button
-            className="button primary"
+            className="text-button register-link"
             onClick={() => enterDemo(state.preferences ?? { languages: [], topics: [], interests: [] })}
           >
-            Continue as a demo student <ArrowRight size={17} />
-          </button>
-          <button className="text-button register-link" onClick={() => setRegistering(true)}>
-            Register with my preferences
+            Skip and continue as a demo student
           </button>
           <a className="text-button" href="?demo=1">Start presentation · 11:55</a>
           <p className="demo-landing-note">
@@ -1226,8 +1241,8 @@ export default function App() {
           className={view === "discover" ? "nav-item active" : "nav-item"}
           onClick={() => navigate("discover")}
         >
-          <Compass size={19} />
-          For you
+          <House size={19} />
+          Home
         </button>
         <button className={view === "lunches" ? "nav-item active" : "nav-item"} onClick={browse}>
           <CalendarDays size={19} />
@@ -1410,12 +1425,9 @@ export default function App() {
                     <ChevronDown size={14}/>
                   </button>
                 )}
-                {view === "discover" && <button aria-label="Explore lunches" onClick={() => setModal("explore")}>
-                  <Compass size={16}/>Explore
-                </button>}
                 {browsing && (
                   <button className="back-picks" onClick={passed.length && !booking ? undoPass : () => navigate("discover")}>
-                    {passed.length && !booking ? <><Undo2 size={15}/> Undo pass</> : <><Sparkles size={15}/> For you</>}
+                    {passed.length && !booking ? <><Undo2 size={15}/> Undo pass</> : <><Sparkles size={15}/> Home</>}
                   </button>
                 )}
               </div>
@@ -1437,6 +1449,7 @@ export default function App() {
                 onUndo={undoPass}
                 onSearch={browse}
                 onMyLunches={() => { browse(); setLunchTab("mine"); }}
+              onExplore={() => setModal("explore")}
                 onPreferences={() => setRegistering(true)}
                 onAdjust={lunch => setBreak({ start: lunch.time, end: timeEnd(lunch.time) })}
                 onOpen={openDetails}
@@ -1631,15 +1644,6 @@ export default function App() {
                 )}
                 {(detailView === "Overview" || !isJoined || isPast) && (
                   <>
-                    {!isPast && (
-                      <div className="meeting-spot">
-                        <MapPin size={20} aria-hidden="true"/>
-                        <div>
-                          <strong>Meet by the {lunchMeeting(selected).name.toLowerCase()} · {mensaInfo(selected.location).floor}</strong>
-                          <p>{lunchMeeting(selected).directions}</p>
-                        </div>
-                      </div>
-                    )}
                     {isJoined && !isPast && (
                       <>
                         <Meetup lunch={selected} onSign={() => showSign(selected)} />

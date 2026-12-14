@@ -61,10 +61,9 @@ function openRoom(input: Lobby, code: string, client: string, at: number): Room 
   // Demo lunches hosted by fictional students start with a short planning thread.
   if (input.id.startsWith("crowd-")) {
     const others = lunch.members.filter(m => m.id !== DEMO_USER.id && !m.id.startsWith("guest-"));
-    const spot = (input.meetingSpot ?? "entrance").toLowerCase();
     const lines = [
-      `Hi all! I’ll be by the ${spot} a few minutes before ${input.time}.`,
-      "Sounds good. I’ll grab a tray and come find you.",
+      `Hi all! Shall we meet at the main entrance at ${input.time}?`,
+      "Works for me. I’ll be the one with the lemon-yellow tote bag.",
       "Running from a lecture, might be 5 minutes late. Save me a seat!",
     ];
     others.slice(0, 3).forEach((m, index) =>

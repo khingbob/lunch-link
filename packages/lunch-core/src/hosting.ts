@@ -4,7 +4,7 @@ import {
 } from "./lunch";
 import { seriesDates, type Frequency } from "./series";
 
-export const hostSteps = ["Details", "Time & place", "Group"] as const;
+export const hostSteps = ["Details", "Date & time", "Group"] as const;
 
 // Give feedback before the final submit. createSeries and updateLobby still validate on save.
 export function inspectHostDraft(lobbies: Lobby[], draft: NewLobby, frequency: Frequency, original?: Lobby) {

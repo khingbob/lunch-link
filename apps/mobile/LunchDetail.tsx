@@ -25,7 +25,6 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
   const host = lunch.host.id === DEMO_USER.id;
   const dates = seriesFrom(state.lobbies, lunch);
   const booked = dates.filter(attending).length;
-  const spot = lunchMeeting(lunch);
   const venue = mensaInfo(lunch.location);
   const sign = signFor(lunch.id);
   const time = `${friendlyDate(lunch.date)} · ${lunch.time}`;
@@ -48,12 +47,12 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
 
   if (signing && joined) return (
     <ScrollView contentContainerStyle={[s.sign, { backgroundColor: sign.paper }]}>
-      <Text style={[s.kicker, { color: sign.ink }]}>LunchLink · {venue.name} · {venue.floor}</Text>
+      <Text style={[s.kicker, { color: sign.ink }]}>LunchLink · {venue.name}</Text>
       <Text style={s.glyph} accessibilityLabel={sign.name}>{sign.glyph}</Text>
-      <Text style={[s.signText, { color: sign.ink }]}>{spot.name}</Text>
+      <Text style={[s.signText, { color: sign.ink }]}>{lunch.title}</Text>
       <Text style={[s.h2, { color: sign.ink }]}>{time}</Text>
-      <Action kind="outline" label="Share meeting directions" press={() => {
-        void Share.share({ message: meetingNote(lunch) }).catch(() => Alert.alert("Meeting directions", meetingNote(lunch)));
+      <Action kind="outline" label="Share lunch details" press={() => {
+        void Share.share({ message: meetingNote(lunch) }).catch(() => Alert.alert("Lunch details", meetingNote(lunch)));
       }}/>
       <Action kind="primary" label="Back to lunch" press={toggleSign}/>
     </ScrollView>
@@ -67,10 +66,6 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
       </View>
       <Text accessibilityRole="header" style={s.title}>{lunch.title}</Text>
       <Text style={s.text}>{time} · {lunch.location}</Text>
-      <View style={s.stack}>
-        <Text style={s.h2}>Meet by the {spot.name.toLowerCase()} · {venue.floor}</Text>
-        <Text style={s.text}>{spot.directions}</Text>
-      </View>
       {joined && <Action label={`${sign.glyph}  Show ${sign.name.toLowerCase()} sign`} kind="primary" press={toggleSign}/>}
       {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
       {joined && <LunchDNA lunch={lunch} state={state}/>}
@@ -100,7 +95,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
           <Action label={datesOpen ? "Hide dates" : `${lunch.series?.frequency} · See ${dates.length} dates`}
             press={() => setDatesOpen(!datesOpen)}/>
           {datesOpen && dates.map(date => (
-            <Text key={date.id} style={s.note}>{friendlyDate(date.date)} · {date.time} · {lunchMeeting(date).name}
+            <Text key={date.id} style={s.note}>{friendlyDate(date.date)} · {date.time}
               {attending(date) ? "  ✓" : ""}</Text>
           ))}
         </View>

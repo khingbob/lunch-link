@@ -90,11 +90,11 @@ describe("friend invite controls", () => {
     expect(controls([], [lunch, sample])).not.toContain("Invite Sophie");
   });
 
-  it("offers a local preview with the current table and hides replies after cancellation", () => {
+  it("offers a local preview and hides replies after cancellation", () => {
     const inbox = (lobbies: Lobby[]) =>
       renderToStaticMarkup(createElement(FriendInbox, { ...props, lobbies, onRespond() {} }));
     const preview = inbox([{ ...lunch, tableNumber: 16 }]);
-    expect(preview).toContain("Table 16");
+    expect(preview).toContain(lunch.location);
     expect(preview).toContain("Accept as Sophie");
     expect(preview).not.toContain(lunch.inviteCode);
     expect(inbox([])).toBe("");

@@ -238,7 +238,7 @@ export function SeriesSummary({ lunches }: { lunches: Lobby[] }) {
       <ul>
         {lunches.map(lunch => (
           <li key={lunch.id}>
-            <CalendarDays size={14}/>{shortDate(lunch.date)} · {lunch.time} · {meetingPoint(lunch)}
+            <CalendarDays size={14}/>{shortDate(lunch.date)} · {lunch.time} · {lunch.location}
             {lunch.members.some(m => m.id === DEMO_USER.id) ? <Check aria-label="Going" size={16}/> :
               lunch.members.length === lunch.capacity ? "Full" : null}
           </li>

@@ -4,7 +4,7 @@ import {
   ArrowLeft, Bird, Cherry, ChevronRight, Citrus, Clover,
   Fish, Flower2, Moon, Sun,
 } from "lucide-react";
-import { friendlyDate, lunchMeeting, mensaInfo, signFor, type Lobby } from "./model";
+import { friendlyDate, mensaInfo, signFor, type Lobby } from "./model";
 
 const icons = { Cherry, Clover, Sun, Moon, Fish, Lemon: Citrus, Bird, Flower: Flower2 };
 
@@ -22,23 +22,21 @@ export function TableSign({ lunch, onBack }: { lunch: Lobby; onBack: () => void 
     }
     try {
       await navigator.clipboard.writeText(text);
-      setNotice("Meeting directions copied.");
+      setNotice("Lunch details copied.");
     } catch {
       setManual(true);
-      setNotice("Select and copy the directions below.");
+      setNotice("Select and copy the details below.");
     }
   }
   return (
     <div className="table-sign" style={{ backgroundColor: paper, color: ink }}>
       <p>LunchLink · {venue.name}</p>
       <Icon aria-hidden="true" strokeWidth={1.6} />
-      <strong>{lunchMeeting(lunch).name}</strong>
-      <p>{venue.floor}</p>
-      <p>{friendlyDate(lunch.date)} · {lunch.time}</p>
+      <strong>{friendlyDate(lunch.date)} · {lunch.time}</strong>
       <p>Hold this up so your group can spot you.</p>
-      <button className="button" onClick={shareDirections}>Share meeting directions</button>
+      <button className="button" onClick={shareDirections}>Share lunch details</button>
       {notice && <p role="status">{notice}</p>}
-      {manual && <textarea readOnly aria-label="Meeting directions" rows={6} value={meetingNote(lunch)}
+      {manual && <textarea readOnly aria-label="Lunch details" rows={6} value={meetingNote(lunch)}
         style={{ width: "100%", fontSize: 16 }} onFocus={event => event.target.select()}/>}
       <button className="button" onClick={onBack}><ArrowLeft size={16} /> Back to lunch</button>
     </div>
