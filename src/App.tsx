@@ -9,6 +9,7 @@ import { ReminderWatch, Reminders } from "./Reminders";
 import { alarmMinutes } from "../packages/lunch-core/src/reminders";
 import { LunchDNA } from "./LunchDNA";
 import "./navigation.css";
+import { PhonePreview, inPhoneFrame, usePhonePreview } from "./PhonePreview";
 import { recap } from "../packages/lunch-core/src/recap";
 import { Recap, Streak } from "./Recap";
 import { Chat } from "./Chat";
@@ -19,6 +20,7 @@ import { Roulette } from "./Roulette";
 import {
   useEffect,
   useRef,
+  useCallback,
   useState,
   type FormEvent,
   type ReactNode,
@@ -29,6 +31,7 @@ import {
   ArrowDownUp,
   ArrowRight,
   Bell,
+  Smartphone,
   Undo2,
   CalendarDays,
   CalendarPlus,
@@ -581,6 +584,8 @@ export default function App() {
   const [seatsOnly, setSeatsOnly] = useState(false);
   const [sort, setSort] = useState("default");
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [phonePreview, setPhonePreview] = usePhonePreview();
+  const closePhonePreview = useCallback(() => setPhonePreview(false), []);
   const [inviteCode, setInviteCode] = useState("");
   const [inviteError, setInviteError] = useState("");
   const [rating, setRating] = useState(0);
@@ -1282,6 +1287,14 @@ export default function App() {
               {weeks > 0 && <button className="streak-link" aria-label={`Lunch streak, ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
                 onClick={() => setModal("streak")}>
                 <Flame size={18}/>{weeks}
+              </button>}
+              {!inPhoneFrame && <button
+                className="icon-button phone-toggle"
+                aria-label="Preview on a phone"
+                title="Preview on a phone"
+                onClick={() => setPhonePreview(true)}
+              >
+                <Smartphone size={19} />
               </button>}
               <button
                 className="icon-button notification-button"
@@ -2255,6 +2268,7 @@ export default function App() {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
+      {phonePreview && <PhonePreview onClose={closePhonePreview}/>}
       {state.user && !isPresentation() && <ReminderWatch state={state} onOpen={openDetails}/>}
       <Toaster
         position="bottom-right"
