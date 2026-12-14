@@ -1,0 +1,5 @@
+.agents
+.playwright-cli
+apps/mobile
+presentation
+*.md
