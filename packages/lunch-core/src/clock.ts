@@ -16,7 +16,14 @@ export function campusTime(date: string, time: string) {
   return Date.parse(date + "T" + time + "Z") - offset * 3_600_000;
 }
 export function presentationNow() { return campusTime(day.format(Date.now()), "11:55"); }
-export function campusNow() { return presenting ? presentationNow() : Date.now(); }
+// The demo always runs at a fixed time before lunch service, so every lunch today is still open.
+export const DEMO_TIME = "10:45";
+// The clock starts at 10:45 today when the app opens and then runs normally, so chat replies
+// and reminders still arrive. Unit tests keep the real clock.
+const testing = !!(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VITEST;
+const shift = testing ? 0 : campusTime(day.format(Date.now()), DEMO_TIME) - Date.now();
+export function demoNow() { return Date.now() + shift; }
+export function campusNow() { return presenting ? presentationNow() : demoNow(); }
 export function campusDay(offset = 0) {
   const today = day.format(Date.now());
   if (!offset) return today;

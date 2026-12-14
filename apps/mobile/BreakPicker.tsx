@@ -155,7 +155,7 @@ export function BreakPicker({
             </View>
           </View>
           <View style={styles.dayGrid}>
-            {weekdays.map(w => {
+            {WORKWEEK.map(w => {
               const active = selectedDays.includes(w);
               return (
                 <Pressable

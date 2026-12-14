@@ -266,7 +266,7 @@ export function PreferenceForm({
         {step === 0 ? (
           <>
             <p>Pick the Mensa or StuBistroMensa you eat at most. You can switch any time.</p>
-            <MensaOptions selected={mensa} onChange={setMensa} />
+            <MensaOptions selected={mensa} onChange={next => { setMensa(next); setStep(1); }} />
           </>
         ) : step === 1 ? (
           <>

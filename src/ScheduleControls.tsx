@@ -146,7 +146,7 @@ export function HoursEditor({ hours, onSave, date, current, onDay, matches, time
             </div>
           </div>
           <div className="hours-days" role="group" aria-label="Days of the week">
-            {weekdays.map(day => (
+            {workweek.map(day => (
               <button type="button" key={day} aria-label={days[day]} aria-pressed={selected.includes(day)}
                 onClick={() => setSelected(selected.includes(day)
                   ? selected.filter(d => d !== day)

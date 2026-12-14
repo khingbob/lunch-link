@@ -1,4 +1,4 @@
-import { isPresentation, presentationNow, roomPath } from "./clock";
+import { demoNow, isPresentation, presentationNow, roomPath } from "./clock";
 import { crowdLunches } from "./crowd";
 import { ended } from "./lunch";
 import { createRooms } from "./roomStore";
@@ -13,7 +13,7 @@ let stores: Partial<Record<"live" | "presentation", ReturnType<typeof createRoom
 
 function store() {
   const key = isPresentation() ? "presentation" : "live";
-  return stores[key] ??= createRooms(key === "live" ? Date.now : presentationNow, {
+  return stores[key] ??= createRooms(key === "live" ? demoNow : presentationNow, {
     sampleChat: true,
     sampleLunch: () => crowdLunches().find(l => !ended(l) && l.members.length < l.capacity),
   });

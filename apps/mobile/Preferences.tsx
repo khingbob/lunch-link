@@ -217,7 +217,7 @@ export function Preferences({ initial, availability, lobbies, userId, friends, o
       <Text accessibilityRole="header" style={styles.title}>{STEPS[step].title}</Text>
       <Text style={styles.description}>{STEPS[step].body}</Text>
 
-      {step === 0 ? <MensaPicker selected={mensa} onChange={setMensa}/> : step === 1 ? (
+      {step === 0 ? <MensaPicker selected={mensa} onChange={next => { setMensa(next); setStep(1); }}/> : step === 1 ? (
         <SearchableChipPicker
           selected={languages}
           placeholder="Search or add a language"
