@@ -87,6 +87,14 @@ export function interestChoices(selected: string[], query: string, category?: Ca
   return [...new Set([...selected, ...featuredInterests])];
 }
 
+const BISTRO_SPOTS = [
+  { name: "Entrance", directions: "Wait just inside the entrance, beside the menu board." },
+  { name: "Counter", directions: "Wait at the end of the food counter, away from the queue." },
+  { name: "Window seats", directions: "Wait at the seats nearest the windows." },
+] as const;
+
+// Every Mensa and StuBistroMensa the Studierendenwerk München Oberbayern runs in and
+// around Munich. Meeting spots are illustrative. Schillerstraße is temporarily closed.
 export const MENSAS = [
   {
     name: "Mensa Garching",
@@ -94,6 +102,7 @@ export const MENSAS = [
     shortName: "Garching",
     address: "Boltzmannstraße 19",
     floor: "1. OG",
+    kind: "Mensa",
     hasTableMap: true,
     meetingSpots: [
       { name: "Main stairs", directions: "Wait at the top of the main stairs, on the side facing the food counters." },
@@ -107,6 +116,7 @@ export const MENSAS = [
     shortName: "Arcisstraße",
     address: "Arcisstraße 17",
     floor: "Foyer",
+    kind: "Mensa",
     hasTableMap: false,
     meetingSpots: [
       { name: "Main entrance", directions: "Wait just inside the main entrance doors by the daily menu board." },
@@ -120,6 +130,7 @@ export const MENSAS = [
     shortName: "Weihenstephan",
     address: "Maximus-von-Imhof-Forum 5",
     floor: "Ground floor",
+    kind: "Mensa",
     hasTableMap: false,
     meetingSpots: [
       { name: "Main entrance", directions: "Wait just inside the glass entrance across from the tray return." },
@@ -133,6 +144,7 @@ export const MENSAS = [
     shortName: "Martinsried",
     address: "Großhaderner Straße 6",
     floor: "Ground floor",
+    kind: "Mensa",
     hasTableMap: false,
     meetingSpots: [
       { name: "Main entrance", directions: "Wait in the foyer by the daily menu display." },
@@ -140,8 +152,225 @@ export const MENSAS = [
       { name: "Patio door", directions: "Wait just inside the glass door leading out to the patio." },
     ],
   },
+  {
+    name: "Mensa Leopoldstraße",
+    campus: "Schwabing",
+    shortName: "Leopoldstraße",
+    address: "Leopoldstraße 13a, 80802 München",
+    floor: "Dining hall",
+    kind: "Mensa",
+    hasTableMap: false,
+    meetingSpots: [
+      { name: "Main entrance", directions: "Wait just inside the main entrance by the daily menu board." },
+      { name: "Tray return", directions: "Wait beside the tray return, away from the queue." },
+      { name: "Window tables", directions: "Wait at the first row of tables by the windows." },
+    ],
+  },
+  {
+    name: "Mensa Lothstraße",
+    campus: "Maxvorstadt",
+    shortName: "Lothstraße",
+    address: "Lothstraße 13d, 80335 München",
+    floor: "Dining hall",
+    kind: "Mensa",
+    hasTableMap: false,
+    meetingSpots: [
+      { name: "Main entrance", directions: "Wait just inside the main entrance by the daily menu board." },
+      { name: "Tray return", directions: "Wait beside the tray return, away from the queue." },
+      { name: "Window tables", directions: "Wait at the first row of tables by the windows." },
+    ],
+  },
+  {
+    name: "Mensa Pasing",
+    campus: "Pasing",
+    shortName: "Pasing",
+    address: "Am Stadtpark 20, 81243 München",
+    floor: "Dining hall",
+    kind: "Mensa",
+    hasTableMap: false,
+    meetingSpots: [
+      { name: "Main entrance", directions: "Wait just inside the main entrance by the daily menu board." },
+      { name: "Tray return", directions: "Wait beside the tray return, away from the queue." },
+      { name: "Window tables", directions: "Wait at the first row of tables by the windows." },
+    ],
+  },
+  {
+    name: "Mensa Ottobrunn-Taufkirchen",
+    campus: "Ottobrunn-Taufkirchen",
+    shortName: "Ottobrunn",
+    address: "Willy-Messerschmitt-Straße 5, 82024 Taufkirchen",
+    floor: "Dining hall",
+    kind: "Mensa",
+    hasTableMap: false,
+    meetingSpots: [
+      { name: "Main entrance", directions: "Wait just inside the main entrance by the daily menu board." },
+      { name: "Tray return", directions: "Wait beside the tray return, away from the queue." },
+      { name: "Window tables", directions: "Wait at the first row of tables by the windows." },
+    ],
+  },
+  {
+    name: "StuBistroMensa Garching",
+    campus: "TUM Garching",
+    shortName: "Garching Bistro",
+    address: "Boltzmannstraße 15, 85748 Garching",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Garching Mensa building",
+    campus: "TUM Garching",
+    shortName: "Garching Mensa Bistro",
+    address: "Boltzmannstraße 19, 85748 Garching",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Martinsried",
+    campus: "Campus Martinsried",
+    shortName: "Martinsried Bistro",
+    address: "Großhaderner Straße 9a, 82152 Planegg-Martinsried",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Butenandtstraße",
+    campus: "Großhadern",
+    shortName: "Butenandtstraße",
+    address: "Butenandtstraße 13, Gebäude F, 81375 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Weihenstephan-Maximus",
+    campus: "Freising",
+    shortName: "Weihenstephan Maximus",
+    address: "Maximus-von-Imhof-Forum 5, 85354 Freising",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Weihenstephan-Akademie",
+    campus: "Freising",
+    shortName: "Weihenstephan Akademie",
+    address: "Alte Akademie 1, 85354 Freising",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Oberschleißheim",
+    campus: "Oberschleißheim",
+    shortName: "Oberschleißheim",
+    address: "Sonnenstraße 16a, 85764 Oberschleißheim",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Oettingenstraße",
+    campus: "Lehel",
+    shortName: "Oettingenstraße",
+    address: "Oettingenstraße 67, 80538 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Adalbertstraße",
+    campus: "Maxvorstadt",
+    shortName: "Adalbertstraße",
+    address: "Adalbertstraße 5, 80799 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Akademiestraße",
+    campus: "Maxvorstadt",
+    shortName: "Akademiestraße",
+    address: "Akademiestraße 2–4, 80799 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Schellingstraße",
+    campus: "Maxvorstadt",
+    shortName: "Schellingstraße",
+    address: "Schellingstraße 3, 80799 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Goethestraße",
+    campus: "Ludwigsvorstadt",
+    shortName: "Goethestraße",
+    address: "Goethestraße 70, 80336 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Arcisstraße",
+    campus: "TUM Stammgelände",
+    shortName: "Arcisstraße Bistro",
+    address: "Arcisstraße 12, 80333 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Bernd-Eichinger-Platz",
+    campus: "Maxvorstadt",
+    shortName: "Bernd-Eichinger-Platz",
+    address: "Bernd-Eichinger-Platz 1, 80333 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Olympiacampus",
+    campus: "Olympiapark",
+    shortName: "Olympiacampus",
+    address: "Am Olympiacampus 11, 80809 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
+  {
+    name: "StuBistroMensa Karlstraße",
+    campus: "Maxvorstadt",
+    shortName: "Karlstraße",
+    address: "Karlstraße 6, 80333 München",
+    floor: "Bistro",
+    kind: "StuBistroMensa",
+    hasTableMap: false,
+    meetingSpots: BISTRO_SPOTS,
+  },
 ] as const;
 export type MensaInfo = (typeof MENSAS)[number];
+export const MENSA_KINDS = ["Mensa", "StuBistroMensa"] as const;
 export type Mensa = MensaInfo["name"];
 export const DEFAULT_MENSA: Mensa = "Mensa Garching";
 
@@ -301,9 +530,9 @@ export function tableZone(number: number): string {
 
 type Slot = Pick<Lobby, "date" | "time"> & Partial<Pick<Lobby, "id" | "location">>;
 
+// Lunches have no fixed end, so a student keeps one lunch per day.
 function overlaps(lobby: Lobby, slot: Slot) {
-  return lobby.id !== slot.id && lobby.date === slot.date &&
-    slot.time < timeEnd(lobby.time) && lobby.time < timeEnd(slot.time);
+  return lobby.id !== slot.id && lobby.date === slot.date;
 }
 
 export function occupiedTables(lobbies: Lobby[], slot: Slot) {
@@ -319,7 +548,7 @@ export function occupiedTables(lobbies: Lobby[], slot: Slot) {
 
 export function assertTableFree(lobbies: Lobby[], lunch: Lobby) {
   if (lunch.tableNumber !== undefined && occupiedTables(lobbies, lunch).has(lunch.tableNumber)) {
-    throw new Error(`Table ${lunch.tableNumber} is in use at this time. Change or remove it.`);
+    throw new Error(`Table ${lunch.tableNumber} is already booked that day. Change or remove it.`);
   }
 }
 
@@ -362,9 +591,10 @@ export function validWindow(window: TimeWindow): boolean {
     timeEnd(window.start) <= window.end;
 }
 
+// A lunch fits a break when it starts during it. Lunches have no fixed end.
 export function fitsWindow(lobby: Pick<Lobby, "date" | "time">, window: TimeWindow): boolean {
   return lobby.date === (window.date ?? dateKey()) &&
-    lobby.time >= window.start && timeEnd(lobby.time) <= window.end;
+    lobby.time >= window.start && lobby.time < window.end;
 }
 
 // null means unrestricted. An empty timetable day has no 45-minute opening.
@@ -378,8 +608,54 @@ export function fitsHours(lunch: Pick<Lobby, "date" | "time">, hours: LunchHours
 
 export const dateKey = campusDay;
 
+// The Studierendenwerk Mensas open Monday to Friday only.
+export function isOpenDay(date: string) {
+  const weekday = new Date(date + "T12:00:00Z").getUTCDay();
+  return weekday !== 0 && weekday !== 6;
+}
+
+/** The nth day the Mensa is open. Today counts as 0 when it is open. */
+export function openDay(n = 0) {
+  let seen = -1;
+  for (let offset = 0; ; offset++) {
+    const date = campusDay(offset);
+    if (isOpenDay(date) && ++seen === n) return date;
+  }
+}
+
+/** The first open day after the given date. */
+export function nextOpenDay(date: string) {
+  const cursor = new Date(date + "T12:00:00Z");
+  do cursor.setUTCDate(cursor.getUTCDate() + 1);
+  while (!isOpenDay(cursor.toISOString().slice(0, 10)));
+  return cursor.toISOString().slice(0, 10);
+}
+
+/** The last open day before the given date. */
+export function previousOpenDay(date: string) {
+  const cursor = new Date(date + "T12:00:00Z");
+  do cursor.setUTCDate(cursor.getUTCDate() - 1);
+  while (!isOpenDay(cursor.toISOString().slice(0, 10)));
+  return cursor.toISOString().slice(0, 10);
+}
+
+/** Today when the Mensa is open, otherwise the next open day. */
+export function lunchDay() {
+  return openDay(0);
+}
+
+// Meal service ends at 14:30 from Monday to Thursday and at 14:00 on Fridays.
+export function closingTime(date: string) {
+  return new Date(date + "T12:00:00Z").getUTCDay() === 5 ? "14:00" : "14:30";
+}
+
+export function lunchStart(lunch: Pick<Lobby, "date" | "time">) {
+  return campusTime(lunch.date, lunch.time);
+}
+
+// A lunch stays open until the Mensa closes. Chats close and history begins then.
 export function lunchEnd(lunch: Pick<Lobby, "date" | "time">) {
-  return campusTime(lunch.date, timeEnd(lunch.time));
+  return campusTime(lunch.date, closingTime(lunch.date));
 }
 
 export function ended(lunch: Pick<Lobby, "date" | "time">, now = campusNow()) {
@@ -387,7 +663,7 @@ export function ended(lunch: Pick<Lobby, "date" | "time">, now = campusNow()) {
 }
 
 export function lunchDayOver() {
-  return ended({ date: dateKey(), time: LUNCH_TIMES[LUNCH_TIMES.length - 1] });
+  return !isOpenDay(dateKey()) || ended({ date: dateKey(), time: LUNCH_TIMES[LUNCH_TIMES.length - 1] });
 }
 
 export function friendlyDate(date: string): string {
@@ -495,7 +771,7 @@ export function initialState(): AppState {
         mood: (["Meet new people", "Networking", "Relaxed chat", "Quiet lunch", "Relaxed chat", "Meet new people", "Relaxed chat"] as const)[index],
         newcomers: index === 0 || index === 2,
         title, description, category, tags, languages, time, capacity,
-        date: dateKey(),
+        date: lunchDay(),
         location: "Mensa Garching",
         visibility: inviteCode === DEMO_INVITE_CODE ? "private" : "public",
         inviteCode,
@@ -510,7 +786,7 @@ export function initialState(): AppState {
     title: "Lunch after the lecture",
     description: "A previous fictional lunch with Sophie and Daniel.",
     inviteCode: "LL-PAST1",
-    date: dateKey(-1),
+    date: previousOpenDay(dateKey()),
     members: [people[0], people[1], DEMO_USER],
   });
   const venueSeeds: [string, Mensa, MeetingSpot, string, string, Category, string[], Language[], string, number, number][] = [
@@ -593,7 +869,7 @@ export function initialState(): AppState {
       languages,
       time,
       capacity,
-      date: dateKey(),
+      date: lunchDay(),
       visibility: "public",
       inviteCode: `LL-${id.toUpperCase()}`,
       host: members[0],
@@ -665,10 +941,10 @@ function validateLunch(input: NewLobby): NewLobby {
     Number.isNaN(Date.parse(`${input.date}T12:00:00`))
   )
     throw new Error("Choose today or a future date.");
+  if (!isOpenDay(input.date))
+    throw new Error("The Mensa is closed at weekends. Choose a weekday.");
   if (!LUNCH_TIMES.includes(input.time))
-    throw new Error(
-      "Choose a start time from 11:00 to 13:15. Lunch ends by 14:00.",
-    );
+    throw new Error("Choose a start time from 11:00 to 13:15.");
   return {
     ...input,
     location: venue.name,
@@ -699,7 +975,7 @@ export function assertNoOverlap(
   memberIds: string[],
 ): void {
   if (hasOverlap(lobbies, lunch, memberIds))
-    throw new Error("This time overlaps another lunch booking.");
+    throw new Error("You already have a lunch that day.");
 }
 
 export function getPastLunchMates(lobbies: Lobby[], userId: string, today = dateKey()): Member[] {

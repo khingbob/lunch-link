@@ -1,7 +1,7 @@
 import type { Demo } from "./bookings";
 import {
   assertNoOverlap, createLobby, dateKey, ended, DEMO_USER, fitsHours, fitsWindow, hasOverlap, LUNCH_TIMES,
-  normalizeLanguages, userMensa, type Lobby, type Member, type Mensa, type LunchHours,
+  MENSAS, normalizeLanguages, userMensa, type Lobby, type Member, type Mensa, type LunchHours,
 } from "./lunch";
 
 export type RouletteProps = {
@@ -31,12 +31,17 @@ type Group = {
 
 // Fictional students opted into Roulette only. Each campus has a separate
 // roster, with the same recurring daily breaks for the demo.
-const names: Record<Mensa, string[]> = {
-  "Mensa Garching": ["Noor", "Ben", "Emil", "Clara", "Tariq", "Anya"],
-  "Mensa Arcisstraße": ["Hana", "Felix", "Sam", "Mira", "Jonas", "Zoe"],
-  "Mensa Martinsried": ["Ines", "Tomas", "Kaya", "Paul", "Nadia", "Ari"],
-  "Mensa Weihenstephan": ["Nico", "Yara", "Ada", "Max", "Priya", "Jan"],
-};
+const garching = ["Noor", "Ben", "Emil", "Clara", "Tariq", "Anya"];
+const pool = [
+  "Hana", "Felix", "Sam", "Mira", "Jonas", "Zoe", "Ines", "Tomas", "Kaya", "Paul", "Nadia", "Ari",
+  "Nico", "Yara", "Ada", "Max", "Priya", "Jan", "Lea", "Omar", "Rosa", "Kenji", "Elif", "Matteo",
+];
+// Each Mensa gets its own six names, so rosters stay distinct between campuses.
+function names(location: Mensa) {
+  const index = MENSAS.findIndex(({ name }) => name === location);
+  if (index <= 0) return garching;
+  return Array.from({ length: 6 }, (_, i) => pool[((index - 1) * 6 + i) % pool.length]);
+}
 
 const breaks = [
   { start: "11:00", end: "14:00", languages: ["English", "German"], interests: ["Side projects", "Coffee & cafés"] },
@@ -54,7 +59,7 @@ export function rouletteGroups(state: Demo, date: string, hours: LunchHours): Gr
   if (!languages.length) languages.push("English", "German");
   const interests = state.preferences.interests ?? [];
   const pool = breaks.map((profile, index) => {
-    const name = names[location][index];
+    const name = names(location)[index];
     return { ...profile, member: { id: `roulette-${name}`, name, avatar: 0 } };
   });
   const starts = LUNCH_TIMES.filter(time =>

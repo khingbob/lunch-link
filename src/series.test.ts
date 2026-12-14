@@ -22,10 +22,13 @@ describe("regular lunches", () => {
       "2099-12-18", "2099-12-25", "2100-01-01", "2100-01-08",
     ]);
     expect(seriesDates("2099-12-18", "fortnightly")).toEqual(["2099-12-18", "2100-01-01"]);
+    // Daily lunches skip weekends, when the Mensa is closed.
     const days = seriesDates("2028-02-28", "daily");
-    expect(days).toHaveLength(28);
+    expect(days).toHaveLength(20);
     expect(days.slice(0, 3)).toEqual(["2028-02-28", "2028-02-29", "2028-03-01"]);
-    expect(days.at(-1)).toBe("2028-03-26");
+    expect(days).not.toContain("2028-03-04");
+    expect(days.at(-1)).toBe("2028-03-24");
+    expect(seriesDates("2099-12-19", "weekly")).toEqual([]);
   });
 
   it("allows a cleared date field without silently scheduling an invalid date", () => {
@@ -34,7 +37,7 @@ describe("regular lunches", () => {
   });
 
   it("keeps single lunches separate and returns only new dates", () => {
-    const other = createLobby({ ...lunch, time: "11:15" }, host);
+    const other = createLobby({ ...lunch, time: "11:15", tableNumber: 9 }, { id: "other", name: "Ana", avatar: 4 });
     const created = createSeries([other], lunch, host, "once");
     expect(created).toHaveLength(1);
     expect(created[0].date).toBe(lunch.date);
@@ -57,7 +60,7 @@ describe("regular lunches", () => {
   it("refuses a table conflict or host conflict even on the last date", () => {
     const taken = createLobby({ ...lunch, date: "2100-01-08", time: "12:30" }, DEMO_USER);
     expect(() => createSeries([taken], lunch, host, "weekly")).toThrow(/table 8/i);
-    expect(() => createSeries([taken], { ...lunch, tableNumber: 7 }, DEMO_USER, "weekly")).toThrow(/overlap/i);
+    expect(() => createSeries([taken], { ...lunch, tableNumber: 7 }, DEMO_USER, "weekly")).toThrow(/already have a lunch/i);
   });
 
   it("orders the remaining dates and excludes another series with the same title", () => {
@@ -78,7 +81,7 @@ describe("regular lunches", () => {
   it("checks all dates before committing any seats", () => {
     const dates = createSeries([], lunch, host, "weekly");
     const conflict = createLobby({ ...lunch, date: "2100-01-08", tableNumber: 3 }, DEMO_USER);
-    expect(() => joinSeries([...dates, conflict], dates[0], DEMO_USER, true)).toThrow(/overlap/i);
+    expect(() => joinSeries([...dates, conflict], dates[0], DEMO_USER, true)).toThrow(/already have a lunch/i);
     dates[3].members.push({ id: "friend", name: "Ben", avatar: 6 });
     expect(() => joinSeries(dates, dates[0], DEMO_USER, true)).toThrow(/full/i);
     expect(dates.map((date) => date.members.length)).toEqual([1, 1, 1, 2]);

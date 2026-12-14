@@ -2,7 +2,7 @@ import {
   createSeries, assertNoOverlap, assertTableFree, tablePlace, TABLE_NUMBERS, TABLE_ZONES,
   occupiedTables, createLobby, dateKey, DEMO_INVITE_CODE, DEMO_USER, getPastLunchMates,
   initialState, joinLobby, leaveLobby, normalizeLanguages, normalizeInterests, nearestOpening,
-  recommendLunches, restoreState, restoreDemo, suggestedStart, timeEnd, updateLobby, validWindow,
+  recommendLunches, restoreState, restoreDemo, restoreStudent, openDay, suggestedStart, timeEnd, updateLobby, validWindow,
   MENSAS, DEFAULT_MENSA, userMensa, meetingSpotsFor, INTEREST_CATALOG, interestChoices,
   type NewLobby,
 } from "./model";
@@ -16,24 +16,24 @@ describe("demo discovery", () => {
     expect(nearestOpening([halfPast, one], window)).toBe(halfPast);
     expect(nearestOpening([], window)).toBeUndefined();
   });
-  it("adds public tables for both future day shortcuts to existing sessions only once", () => {
-    const restored = restoreDemo(JSON.stringify(initialState()));
-    for (const date of [dateKey(1), dateKey(2)]) {
+  it("adds public tables for the next Mensa days to existing sessions only once", () => {
+    const restored = restoreStudent(JSON.stringify(initialState()));
+    for (const date of [openDay(1), openDay(2)]) {
       const tables = restored.lobbies.filter((lunch) => lunch.date === date);
       expect(tables.length).toBeGreaterThan(1);
       expect(tables.every((lunch) => lunch.visibility === "public" &&
         lunch.members.some(({ id }) => id === lunch.host.id))).toBe(true);
     }
-    const future = restored.lobbies.find((lunch) => lunch.date === dateKey(1))!;
+    const future = restored.lobbies.find((lunch) => lunch.date === openDay(1))!;
     future.members.push(DEMO_USER);
-    expect(restoreDemo(JSON.stringify(restored)).lobbies).toEqual(restored.lobbies);
+    expect(restoreStudent(JSON.stringify(restored)).lobbies).toEqual(restored.lobbies);
   });
-  it("offers a host a full slot within their break, avoiding their bookings", () => {
+  it("offers a host a start within their break, avoiding days they already have lunch", () => {
     const booking = joinLobby(initialState().lobbies[0], DEMO_USER);
-    const availability = { date: dateKey(), start: "12:15", end: "14:00" };
-    expect(suggestedStart([booking], dateKey(), availability)).toBe("12:45");
-    expect(suggestedStart([booking], dateKey(1), availability)).toBe("12:00");
-    expect(suggestedStart([booking], dateKey(), { ...availability, end: "13:00" })).toBeUndefined();
+    const availability = { date: openDay(1), start: "12:15", end: "14:00" };
+    expect(suggestedStart([booking], booking.date, { ...availability, date: booking.date })).toBeUndefined();
+    expect(suggestedStart([booking], openDay(1), availability)).toBe("12:15");
+    expect(suggestedStart([booking], openDay(2), availability)).toBe("12:00");
   });
 });
 
@@ -93,13 +93,13 @@ describe("Mensa tables", () => {
   it.each([0, 97, 1.5])("rejects invalid table %s", (tableNumber) => {
     expect(() => createLobby({ ...input, tableNumber }, DEMO_USER)).toThrow(/table/i);
   });
-  it("blocks overlapping groups including invite-only lunches but allows back-to-back lunches and edits", () => {
+  it("keeps a table for one group per day, including invite-only lunches, and allows edits", () => {
     const original = createLobby({ ...input, visibility: "private" }, DEMO_USER);
     const other = { ...original, id: "another", time: "12:30" };
     expect(occupiedTables([original], other)).toContain(1);
     expect(() => assertTableFree([original], other)).toThrow(/table/i);
-    expect(() => assertTableFree([original], { ...other, time: "12:45" })).not.toThrow();
-    expect(() => assertTableFree([original], { ...other, date: dateKey(1) })).not.toThrow();
+    expect(() => assertTableFree([original], { ...other, time: "13:15" })).toThrow(/table/i);
+    expect(() => assertTableFree([original], { ...other, date: openDay(1) })).not.toThrow();
     expect(() => assertTableFree([original], original)).not.toThrow();
   });
   it("upgrades old sessions without losing bookings or assigning conflicting tables", () => {
@@ -193,13 +193,13 @@ describe("Garching pilot rules", () => {
       createLobby({ ...input, date: "2020-01-01" }, DEMO_USER),
     ).toThrow("future");
   });
-  it("allows back-to-back bookings and rejects overlaps", () => {
+  it("keeps one lunch per day because lunches have no fixed end", () => {
     const lunch = createLobby(input, DEMO_USER);
     expect(() =>
-      assertNoOverlap([lunch], { ...input, time: "12:30" }, [DEMO_USER.id]),
-    ).toThrow("overlaps");
+      assertNoOverlap([lunch], { ...input, time: "13:15" }, [DEMO_USER.id]),
+    ).toThrow("already have a lunch that day");
     expect(() =>
-      assertNoOverlap([lunch], { ...input, time: "12:45" }, [DEMO_USER.id]),
+      assertNoOverlap([lunch], { ...input, date: openDay(1) }, [DEMO_USER.id]),
     ).not.toThrow();
     expect(() => assertNoOverlap([lunch], lunch, [DEMO_USER.id])).not.toThrow();
   });

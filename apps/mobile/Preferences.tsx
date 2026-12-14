@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
-  CATEGORIES, interestChoices, LANGUAGES, dateKey, mensaInfo,
+  CATEGORIES, interestChoices, LANGUAGES, MENSA_KINDS, MENSAS, dateKey, mensaInfo, type Mensa,
   normalizeInterests, normalizeLanguages, recommendLunches, userMensa,
   type Category, type LunchHours, type Lobby, type Preferences as PreferencesType,
 } from "@lunchlink/core";
@@ -119,7 +119,41 @@ function SearchableChipPicker({
   );
 }
 
+function MensaPicker({ selected, onChange }: { selected: Mensa; onChange: (mensa: Mensa) => void }) {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const shown = MENSAS.filter(venue => !term ||
+    `${venue.name} ${venue.address} ${venue.campus}`.toLowerCase().includes(term));
+  return (
+    <View>
+      <TextInput style={styles.input} accessibilityLabel="Search Mensas" placeholder="Search by name, street or area"
+        placeholderTextColor="#65796b" value={query} onChangeText={setQuery}/>
+      {MENSA_KINDS.map(kind => {
+        const venues = shown.filter(venue => venue.kind === kind);
+        return venues.length > 0 && (
+          <View key={kind} style={styles.venues}>
+            <Text style={styles.group}>{kind === "Mensa" ? "MENSAS" : "STUBISTROMENSAS"}</Text>
+            {venues.map(venue => {
+              const checked = venue.name === selected;
+              return (
+                <Pressable key={venue.name} accessibilityRole="radio" accessibilityState={{ checked }}
+                  onPress={() => onChange(venue.name)}
+                  style={({ pressed }) => [styles.venue, checked && styles.venueSelected, pressed && styles.pressed]}>
+                  <Text style={styles.venueName}>{venue.name}{checked ? "  ✓" : ""}</Text>
+                  <Text style={styles.venueAddress}>{venue.address}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        );
+      })}
+      {!shown.length && <Text style={styles.description}>No Mensa matches “{query.trim()}”.</Text>}
+    </View>
+  );
+}
+
 const STEPS = [
+  { label: "Mensa", title: "Where do you usually have lunch?", body: "Pick the Mensa or StuBistroMensa you eat at most. You can switch any time." },
   { label: "Languages", title: "Which languages do you speak?", body: "Pick any you’d like to chat in, or leave this open." },
   { label: "Interests", title: "What do you like talking about?", body: "Choose a few interests or add your own. Shared interests come first." },
 ] as const;
@@ -134,7 +168,7 @@ export function InterestOptions({ selected, onChange }: { selected: string[]; on
 
 export function Preferences({ initial, availability, lobbies, userId, friends, onSave, onCancel }: Props) {
   const [step, setStep] = useState(0);
-  const mensa = userMensa(initial);
+  const [mensa, setMensa] = useState<Mensa>(() => userMensa(initial));
   const [languages, setLanguages] = useState(initial?.languages ?? []);
   const [interests, setInterests] = useState<string[]>(() =>
     initial?.interests?.length ? initial.interests : (initial?.topics ?? []),
@@ -183,7 +217,7 @@ export function Preferences({ initial, availability, lobbies, userId, friends, o
       <Text accessibilityRole="header" style={styles.title}>{STEPS[step].title}</Text>
       <Text style={styles.description}>{STEPS[step].body}</Text>
 
-      {step === 0 ? (
+      {step === 0 ? <MensaPicker selected={mensa} onChange={setMensa}/> : step === 1 ? (
         <SearchableChipPicker
           selected={languages}
           placeholder="Search or add a language"
@@ -257,4 +291,10 @@ const styles = StyleSheet.create({
   back: { justifyContent: "center", paddingHorizontal: 12, minHeight: 50, maxWidth: "40%" },
   primary: { flex: 1, justifyContent: "center", minHeight: 50, padding: 12, backgroundColor: "#245c4b", borderRadius: 12 },
   pressed: { opacity: 0.72 },
+  venues: { gap: 6, marginBottom: 14 },
+  group: { color: "#6b7a70", fontSize: 11, fontWeight: "700", letterSpacing: 1 },
+  venue: { borderWidth: 1, borderColor: "#dbe4dc", borderRadius: 12, backgroundColor: "#fff", paddingVertical: 10, paddingHorizontal: 14 },
+  venueSelected: { borderColor: "#245c4b", backgroundColor: "#eef5ed" },
+  venueName: { color: "#1d392c", fontSize: 15, fontWeight: "700" },
+  venueAddress: { color: "#6b7a70", fontSize: 13, marginTop: 2 },
 });

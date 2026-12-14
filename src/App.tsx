@@ -74,7 +74,7 @@ import {
 import {
   withLunchNote, blindPreview, surprisePick, VARIETY, varietyHint, MOODS, type Mood, CATEGORIES, DEFAULT_MENSA, DEMO_INVITE_CODE, DEMO_USER, LUNCH_TIMES, lunchMeeting,
   meetingPoint, meetingSpotsFor, mensaInfo, type MeetingSpot, type Mensa, STORAGE_KEY,
-  assertNoOverlap, assertTableFree, dateKey, ended, lunchDayOver, fitsHours, friendlyDate, getPastLunchMates,
+  assertNoOverlap, assertTableFree, dateKey, ended, isOpenDay, lunchDay, lunchDayOver, nextOpenDay, fitsHours, friendlyDate, getPastLunchMates,
   hasOverlap, leaveLobby, nearestOpening, recommendLunches, restoreStudent, presentationStudent,
   suggestedStart, timeEnd, updateLobby, userMensa, type Category, type Lobby, type Member,
   type NewLobby, type Preferences, type TimeWindow, createSeries, joinSeries,
@@ -224,7 +224,7 @@ function ChatList({ lunches, onOpen, onBrowse }: {
               <AvatarStack members={lunch.members}/>
               <span>
                 <strong>{lunch.title}</strong>
-                <small>{friendlyDate(lunch.date)} · {lunch.time}–{timeEnd(lunch.time)} · {lunch.location}</small>
+                <small>{friendlyDate(lunch.date)} · {lunch.time} · {lunch.location}</small>
               </span>
               <ChevronRight size={17}/>
             </button>
@@ -269,7 +269,7 @@ function LobbyCard({
           </span>
           {lobby.category}
         </span>
-        {lobby.newcomers && <small className="welcome-note">First-timer friendly</small>}
+        {lobby.newcomers && <small className="welcome-note">New faces welcome</small>}
       </div>
       <button className="card-title" onClick={onOpen}>
         {lobby.title}
@@ -284,7 +284,7 @@ function LobbyCard({
       <div className="card-meta">
         <span>
           <Clock3 size={14} />
-          {lobby.time} - {timeEnd(lobby.time)}
+          {lobby.time}
         </span>
         {lobby.languages.length > 0 && <span><Globe2 size={14} /> {lobby.languages.join(", ")}</span>}
       </div>
@@ -370,7 +370,7 @@ function LunchForm({
   lunch,
   lobbies,
   location = DEFAULT_MENSA,
-  initialDate = dateKey(),
+  initialDate = lunchDay(),
   initialTopic,
   reunion,
   windowFor,
@@ -496,7 +496,11 @@ function LunchForm({
             <label>
               Date
               <input type="date" name="date" min={dateKey()} value={date} required onChange={event => {
-                const next = event.target.value;
+                let next = event.target.value;
+                if (next && !isOpenDay(next)) {
+                  next = nextOpenDay(next);
+                  toast("Mensas are closed at weekends. Moved to " + friendlyDate(next) + ".");
+                }
                 change({ date: next, time: lunch || !next ? time : suggestedStart(lobbies, next, windowFor(next)) ?? "" });
               }}/>
             </label>
@@ -504,7 +508,7 @@ function LunchForm({
               Start time
               <select name="time" value={time} onChange={event => change({ time: event.target.value })} required>
                 {!time && <option value="" disabled>Choose a time</option>}
-                {LUNCH_TIMES.map(slot => <option key={slot} value={slot}>{slot}–{timeEnd(slot)}</option>)}
+                {LUNCH_TIMES.map(slot => <option key={slot} value={slot}>{slot}</option>)}
               </select>
             </label>
           </div>
@@ -523,7 +527,7 @@ function LunchForm({
           <div className="form-venue">
             <MapPin size={16} aria-hidden="true"/>
             <span><strong>{draft.title}</strong><br/>
-              {friendlyDate(date)} · {time}–{timeEnd(time)}{frequency !== "once" && ` · ${cadence[frequency]} × ${dates.length}`}
+              {friendlyDate(date)} · {time}{frequency !== "once" && ` · ${cadence[frequency]} × ${dates.length}`}
               <br/>{venue.name} · {meetingSpot}{tableNumber && ` · Table ${tableNumber}`}</span>
           </div>
           <div className="capacity-row">
@@ -565,7 +569,7 @@ function LunchForm({
           <label className="host-welcome">
             <input type="checkbox" name="newcomers" checked={draft.newcomers}
               onChange={event => change({ newcomers: event.target.checked })}/>
-            Welcome first-timers
+            Save a warm seat for first-timers
           </label>
         </>}
       </section>
@@ -631,7 +635,9 @@ export default function App() {
   const venue = mensaInfo(activeMensa);
   const today = dateKey();
   const browsing = view === "lunches" && lunchTab === "all";
-  const day = browsing ? searchDay : today;
+  // After service, and at weekends, For you looks ahead to the next Mensa day.
+  const forYouDay = lunchDayOver() ? nextOpenDay(today) : today;
+  const day = browsing ? searchDay : forYouDay;
   const availability = lunchHours(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
   const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast(message), modal === "friends");
@@ -713,7 +719,7 @@ export default function App() {
     setChoosingDate(false);
     if (view !== next) setQuery("");
     if (next === "discover" && (!round.pick || day !== today)) setPassed([]);
-    if (next === "lunches" && view !== "lunches") setDay(today);
+    if (next === "lunches" && view !== "lunches") setDay(forYouDay);
     setView(next);
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -784,6 +790,10 @@ export default function App() {
     }
   }
   function chooseDay(date: string) {
+    if (!isOpenDay(date)) {
+      date = nextOpenDay(date);
+      toast("Mensas are closed at weekends. Showing " + friendlyDate(date) + ".");
+    }
     setDay(date);
     setChoosingDate(false);
     setPassed([]);
@@ -847,7 +857,7 @@ export default function App() {
     setQuery("");
     setHostingOnly(false);
     setFiltersOpen(false);
-    if (tab === "all") setDay(today);
+    if (tab === "all") setDay(forYouDay);
   }
   function pass() {
     if (!round.pick) return;
@@ -1050,7 +1060,7 @@ export default function App() {
   const alternative = availability && !Array.isArray(availability) && !featured ?
     nearestOpening(matches.map(({ lobby }) => lobby).filter(lobby => !passed.includes(lobby.id)), availability) : undefined;
   const titles = {
-    discover: booking ? "Your lunch" : "Picked for you",
+    discover: "For you",
     lunches: "Lunches",
     chat: "Chat",
   };
@@ -1107,7 +1117,7 @@ export default function App() {
     create: reunion ? `${reunion.location} · Starts invite-only. Invite people after creating the lunch.` : venue.name,
     edit: "Changes apply to this lunch date.",
     detail: selected
-      ? `${friendlyDate(selected.date)} · ${selected.time}–${timeEnd(selected.time)} · ${selected.location}`
+      ? `${friendlyDate(selected.date)} · ${selected.time} · ${selected.location}`
       : "Details for this lunch.",
     sign: "Show this sign to help your group find you.",
     invite: "Enter the code your host shared with you.",
@@ -1410,22 +1420,24 @@ export default function App() {
             {view === "discover" ? (
               <Discover
                 afterHours={lunchDayOver()}
+                weekend={!isOpenDay(today)}
                 hours={availability}
+                next={upcoming[0]}
                 booking={booking}
                 pick={round.pick}
                 total={round.total}
                 passed={passed.length}
                 blind={!!state.blind && !booking}
-                faces={featured && !blindPreview(featured, state.blind) && <AvatarStack members={featured.members}/>}
+                faces={lunch => !blindPreview(lunch, state.blind) && <AvatarStack members={lunch.members}/>}
                 alternative={alternative}
                 onPass={pass}
                 onUndo={undoPass}
-                onSearch={() => { browse(); if (lunchDayOver()) setDay(dateKey(1)); }}
+                onSearch={browse}
+                onMyLunches={() => { browse(); setLunchTab("mine"); }}
                 onPreferences={() => setRegistering(true)}
                 onAdjust={lunch => setBreak({ start: lunch.time, end: timeEnd(lunch.time) })}
                 onOpen={openDetails}
                 onJoin={lunch => join(lunch)}
-                onSign={showSign}
               />
             ) : view === "chat" ? (
               <ChatList lunches={chats} onOpen={openChat} onBrowse={browse}/>
@@ -1701,7 +1713,7 @@ export default function App() {
                         </>}
                       </details>
                     )}
-                    {!isJoined && selected.newcomers && <p className="welcome-note">First time? Your host welcomes newcomers.</p>}
+                    {!isJoined && selected.newcomers && <p className="welcome-note">First time? You’ll be warmly welcomed. This table saves a seat for new faces.</p>}
                     {!isJoined && selected.description && <p className="lunch-note">{selected.description}</p>}
                     {!isJoined && !!selected.tags?.length && (
                       <p className="muted-note">Interests: {selected.tags.join(", ")}</p>

@@ -1,6 +1,8 @@
 # LunchLink
 
-A campus lunch demo with fictional groups at four campus dining halls. Each lunch lasts 45 minutes.
+A campus lunch demo covering every Mensa and StuBistroMensa run by the Studierendenwerk München Oberbayern (24 venues). Lunches have a start time only and last until the Mensa closes: 14:30 Monday to Thursday, 14:00 on Friday. Mensas are closed at weekends, so lunches can only be planned on weekdays, and each student has at most one lunch per day.
+
+To make the demo easy to try, the apps fill the next ten Mensa days with lunches hosted by 32 fictional students (`packages/lunch-core/src/crowd.ts`). Presentation mode (`?demo=1`) leaves them out. Sign-up starts by choosing your usual Mensa.
 
 ## Monday presentation
 
@@ -24,7 +26,7 @@ Choose **Continue as a demo student** to enter instantly or **Register with my p
 - Choose a meeting landmark when hosting. Garching defaults to the main stairs. Everyone sees the landmark and directions, even without a table. After joining, tap **Show table sign** so the group can spot you.
 - At Garching, **Add a table (optional)** adds a destination after the group meets. Open the lunch to see its table on the map. All indoor directions and tables are illustrative. No seats are reserved.
 - After joining, use **Invite** to add a past lunch-mate and open the demo inbox. You can also use **Enter invite code** with `LL-GARCH7`.
-- **Create lunch** supports one-time, daily, weekly and fortnightly schedules. Repeating lunches cover four weeks, including weekends for demonstrations.
+- **Create lunch** supports one-time, daily, weekly and fortnightly schedules. Repeating lunches cover four weeks and skip weekends.
 
 ## Try the social features
 

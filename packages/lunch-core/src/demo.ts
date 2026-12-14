@@ -1,9 +1,10 @@
 import { invitationLunch, type FriendInvite } from "./invitations";
 import { seriesDates } from "./series";
+import { crowdLunches } from "./crowd";
 import { restoreTimetable, restoreDayBreaks, type DayBreaks, restoreHours, type WeeklyHours } from "./schedule";
 import {
   assignDemoTables, dateKey, ended, DEFAULT_MENSA, DEMO_USER, fitsHours, type LunchHours, hasOverlap, initialState,
-  LUNCH_ENDS, LUNCH_TIMES, MENSAS, type Category, type Lobby, type Mensa, type TimeWindow,
+  LUNCH_ENDS, LUNCH_TIMES, MENSAS, openDay, type Category, type Lobby, type Mensa, type TimeWindow,
   restoreState,
 } from "./lunch";
 
@@ -39,8 +40,9 @@ export function restoreDemo(raw: string | null) {
   const state = restoreState(raw) as ReturnType<typeof restoreState> & { timetable?: ReturnType<typeof restoreTimetable>; dayBreaks?: DayBreaks; weeklyHours?: WeeklyHours; invitations?: FriendInvite[] };
   const today = dateKey();
   // Keep dated examples while they are relevant, including saved and attended lunches.
+  // Generated lunches come back fresh each visit. Keep old ones only if the student was involved.
   state.lobbies = state.lobbies.filter((lobby) =>
-    !lobby.id.startsWith("campus-day-") || lobby.date >= today ||
+    !/^(campus-day|crowd)-/.test(lobby.id) || lobby.date >= today ||
     state.saved.includes(lobby.id) || lobby.members.some(({ id }) => id === DEMO_USER.id),
   );
   const fixtures = initialState().lobbies;
@@ -54,16 +56,18 @@ export function restoreDemo(raw: string | null) {
       state.lobbies.push(fixture);
     }
   }
-  const slugByMensa: Record<Mensa, string> = {
+  // Two days of sample tables at the original four campuses. Everything else comes from crowd.ts.
+  const slugByMensa: Partial<Record<Mensa, string>> = {
     "Mensa Garching": "",
     "Mensa Arcisstraße": "arcis",
     "Mensa Weihenstephan": "weihen",
     "Mensa Martinsried": "martins",
   };
-  for (const date of [dateKey(1), dateKey(2)]) {
+  for (const date of [openDay(1), openDay(2)]) {
     const dayNumber = Date.parse(date) / 86_400_000;
     for (const venue of MENSAS) {
       const slug = slugByMensa[venue.name];
+      if (slug === undefined) continue;
       const venueFixture = fixtures.find((item) => item.location === venue.name) ?? fixtures[0];
       for (const slot of [0, 1]) {
         const id = slug ? `campus-day-${slug}-${date}-${slot}` : `campus-day-${date}-${slot}`;
@@ -135,17 +139,23 @@ export function nearestOpening(options: Lobby[], availability: TimeWindow): Lobb
 
 // Returning demo accounts can keep their existing friends and notes. New students
 // start without the historical fixture used in the original returning-user demo.
-export function restoreStudent(raw: string | null) {
+// Both apps also fill the next two weeks with lunches hosted by fictional students,
+// so there is plenty to browse, join and chat in. Presentations leave them out.
+export function restoreStudent(raw: string | null, crowd = true) {
   const state = restoreDemo(raw);
   if (!state.friends.length && !state.lunchNotes?.["demo-past-1"]) {
     state.lobbies = state.lobbies.filter(lunch => lunch.id !== "demo-past-1");
+  }
+  if (crowd) {
+    const known = new Set(state.lobbies.map(({ id }) => id));
+    state.lobbies = assignDemoTables([...state.lobbies, ...crowdLunches().filter(({ id }) => !known.has(id))]);
   }
   return state;
 }
 
 // A presentation is disposable. Every run starts with Alex's first free hour.
 export function presentationStudent(): ReturnType<typeof restoreStudent> {
-  const state = restoreStudent(null);
+  const state = restoreStudent(null, false);
   const date = dateKey();
   const availability = { date, start: "12:00", end: "13:00" };
   return {

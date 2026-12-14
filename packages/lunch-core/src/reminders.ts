@@ -1,7 +1,6 @@
 import { campusNow } from "./clock";
 import { attending, type Demo } from "./bookings";
-import { lunchEnd } from "./chat";
-import { friendlyDate, LUNCH_MINUTES, MENSAS, meetingPoint, type Lobby, type Mensa } from "./lunch";
+import { friendlyDate, lunchStart, MENSAS, meetingPoint, type Lobby, type Mensa } from "./lunch";
 
 export type ReminderSettings = {
   enabled: boolean;
@@ -47,7 +46,7 @@ export function reminderPlans(state: ReminderState, now = campusNow()) {
     const lead = minutes(lunch);
     if (!lead || !attending(lunch) || lunch.waitlist) return [];
     if (!Number.isFinite(Date.parse(lunch.date + "T12:00Z"))) return [];
-    const start = lunchEnd(lunch) - LUNCH_MINUTES * 60_000;
+    const start = lunchStart(lunch);
     if (!Number.isFinite(start) || start <= now) return [];
     const leaveAt = start - lead * 60_000;
     return [{

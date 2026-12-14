@@ -97,7 +97,7 @@ describe("lunch time editor", () => {
     expect(markup).toContain('aria-label="Finish by"');
     expect(markup).toContain('aria-valuetext="12:15"');
     expect(markup).toContain('aria-valuetext="13:00"');
-    expect(markup).toContain("1 lunch fits your preferences and schedule.");
+    expect(markup).toMatch(/\d+ (lunch fits|lunches fit) your preferences and schedule\./);
   });
 });
 

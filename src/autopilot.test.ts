@@ -49,9 +49,10 @@ it("respects weekly hours, date exceptions and imported free windows in priority
   state.weeklyHours[1] = { start: "12:00", end: "12:45" };
   state.dayBreaks[tuesday] = { date: tuesday, start: "13:00", end: "13:45" };
   state.timetable[wednesday] = [];
-  expect(pilotPlan(state).picks.map(p => p.lunch.time)).toEqual(["12:00", "13:00"]);
+  // A lunch fits when it starts inside the break, since lunches have no fixed end.
+  expect(pilotPlan(state).picks.map(p => p.lunch.time)).toEqual(["12:15", "13:00"]);
   state.timetable[tuesday] = [{ date: tuesday, start: "11:45", end: "12:30" }];
-  expect(pilotPlan(state).picks.map(p => p.lunch.time)).toEqual(["12:00", "11:45"]);
+  expect(pilotPlan(state).picks.map(p => p.lunch.time)).toEqual(["12:15", "11:45"]);
 });
 
 it("excludes inaccessible, full, reserved, waitlisted and incompatible tables", () => {
@@ -125,7 +126,8 @@ it("renders anonymous proposals or a hosting fallback without initiating a booki
   expect(preview(demo())).toContain("Turn on Autopilot");
   const active = enabled();
   const markup = preview(active);
-  expect(markup).toContain("12:15–13:00");
+  expect(markup).toContain("12:15");
+  expect(markup).not.toContain("12:15–");
   expect(markup).toContain("Tech &amp; ideas");
   expect(markup).toContain("Accept");
   expect(markup).toContain("Try another");

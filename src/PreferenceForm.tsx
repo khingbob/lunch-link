@@ -5,6 +5,7 @@ import {
   interestChoices,
   LANGUAGES,
   MENSAS,
+  MENSA_KINDS,
   dateKey,
   mensaInfo,
   normalizeInterests,
@@ -152,7 +153,40 @@ export function InterestOptions({ selected, onChange }: {
   );
 }
 
+function MensaOptions({ selected, onChange }: {
+  selected: Mensa;
+  onChange: (mensa: Mensa) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const shown = MENSAS.filter(venue => !term ||
+    `${venue.name} ${venue.address} ${venue.campus}`.toLowerCase().includes(term));
+  return (
+    <div className="preference-options">
+      <input type="search" aria-label="Search Mensas" placeholder="Search by name, street or area"
+        value={query} onChange={event => setQuery(event.target.value)}/>
+      {MENSA_KINDS.map(kind => {
+        const venues = shown.filter(venue => venue.kind === kind);
+        return venues.length > 0 && (
+          <div key={kind} className="mensa-options" role="radiogroup" aria-label={kind === "Mensa" ? "Mensas" : "StuBistroMensas"}>
+            <h2>{kind === "Mensa" ? "Mensas" : "StuBistroMensas"}</h2>
+            {venues.map(venue => (
+              <button key={venue.name} type="button" role="radio" aria-checked={venue.name === selected}
+                className={venue.name === selected ? "selected" : ""} onClick={() => onChange(venue.name)}>
+                <span><strong>{venue.name}</strong><small>{venue.address}</small></span>
+                {venue.name === selected && <Check size={16} aria-hidden="true"/>}
+              </button>
+            ))}
+          </div>
+        );
+      })}
+      {!shown.length && <p className="muted-note">No Mensa matches “{query.trim()}”.</p>}
+    </div>
+  );
+}
+
 const STEPS = [
+  { label: "Mensa", title: "Where do you usually have lunch?" },
   { label: "Languages", title: "Which languages do you speak?" },
   { label: "Interests", title: "What do you like talking about?" },
 ] as const;
@@ -169,7 +203,12 @@ export function MensaSelector({
       <MapPin size={16} aria-hidden/>
       <span>{mensaInfo(selected).shortName}</span>
       <select aria-label="Campus Mensa" value={selected} onChange={event => onSelect(mensaInfo(event.target.value).name)}>
-        {MENSAS.map(venue => <option key={venue.name} value={venue.name}>{venue.name} · {venue.address}</option>)}
+        {MENSA_KINDS.map(kind => (
+          <optgroup key={kind} label={kind === "Mensa" ? "Mensas" : "StuBistroMensas"}>
+            {MENSAS.filter(venue => venue.kind === kind).map(venue =>
+              <option key={venue.name} value={venue.name}>{venue.name} · {venue.address}</option>)}
+          </optgroup>
+        ))}
       </select>
       <ChevronDown size={14} aria-hidden/>
     </label>
@@ -188,7 +227,7 @@ export function PreferenceForm({
   onBack: () => void;
 }) {
   const [step, setStep] = useState(0);
-  const mensa = userMensa(preferences);
+  const [mensa, setMensa] = useState<Mensa>(() => userMensa(preferences));
   const [languages, setLanguages] = useState<string[]>(preferences?.languages ?? []);
   const [interests, setInterests] = useState<string[]>(() =>
     preferences?.interests?.length ? preferences.interests : (preferences?.topics ?? []),
@@ -225,6 +264,11 @@ export function PreferenceForm({
       <section className="registration-step" key={step} aria-labelledby="registration-heading">
         <h1 id="registration-heading" ref={heading} tabIndex={-1}>{STEPS[step].title}</h1>
         {step === 0 ? (
+          <>
+            <p>Pick the Mensa or StuBistroMensa you eat at most. You can switch any time.</p>
+            <MensaOptions selected={mensa} onChange={setMensa} />
+          </>
+        ) : step === 1 ? (
           <>
             <p>Pick any you’d like to chat in, or leave this open.</p>
             <LanguageOptions selected={languages} onChange={setLanguages} />

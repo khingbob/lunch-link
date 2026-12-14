@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Alert, ScrollView, Share, Text, View } from "react-native";
 import {
   attending, DEMO_USER, depart, friendlyDate, getPastLunchMates, hasOverlap, inviteBlock,
-  lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor, timeEnd,
+  lunchMeeting, mensaInfo, respondInvite, sendInvite, seriesFrom, signFor,
   type Demo, type Lobby,
 } from "@lunchlink/core";
 import { canOffer } from "../../packages/lunch-core/src/hungry";
@@ -29,7 +29,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
   const spot = lunchMeeting(lunch);
   const venue = mensaInfo(lunch.location);
   const sign = signFor(lunch.id);
-  const time = `${friendlyDate(lunch.date)} · ${lunch.time}–${timeEnd(lunch.time)}`;
+  const time = `${friendlyDate(lunch.date)} · ${lunch.time}`;
   const friends = getPastLunchMates(state.lobbies, DEMO_USER.id).filter(m => state.friends.includes(m.id));
   const blocked = lunch.members.length >= lunch.capacity ? "This lunch is full." :
     hasOverlap(state.lobbies, lunch, [DEMO_USER.id]) ? "You already have lunch at this time." : "";
@@ -87,7 +87,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
       {rooms.error && <Text style={s.note}>{rooms.error}</Text>}
       {joined && <LunchDNA lunch={lunch} state={state}/>}
       {venue.hasTableMap && lunch.tableNumber && <TableMap tableNumber={lunch.tableNumber}/>}
-      {!joined && lunch.newcomers && <Text style={s.note}>Your host welcomes first-timers.</Text>}
+      {!joined && lunch.newcomers && <Text style={s.note}>First time? You’ll be warmly welcomed. This table saves a seat for new faces.</Text>}
       {joined && <Chat lunch={lunch} rooms={rooms}/>}
       {joined ? <View style={s.stack}>
         <Action label={showArrival ? "Hide group details" : `View arrivals · ${lunch.members.length} of ${lunch.capacity} going`}

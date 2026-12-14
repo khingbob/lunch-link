@@ -1,5 +1,5 @@
 import {
-  assertNoOverlap, assertTableFree, createLobby, friendlyDate, joinLobby,
+  assertNoOverlap, assertTableFree, createLobby, friendlyDate, isOpenDay, joinLobby,
   type Lobby, type Member, type NewLobby,
 } from "./lunch";
 
@@ -11,18 +11,20 @@ export function seriesDates(date: string, frequency: Frequency): string[] {
   // Treat the date as a calendar day. Daylight saving changes must not shift lunch dates.
   const cursor = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(cursor.getTime()) || cursor.toISOString().slice(0, 10) !== date) return [];
+  // The Mensa is closed at weekends, so a series never lands on one.
+  if (!isOpenDay(date)) return [];
   if (frequency === "once") return [date];
   const step = intervalDays[frequency];
   return Array.from({ length: 28 / step }, () => {
     const current = cursor.toISOString().slice(0, 10);
     cursor.setUTCDate(cursor.getUTCDate() + step);
     return current;
-  });
+  }).filter(isOpenDay);
 }
 
 export function createSeries(lobbies: Lobby[], input: NewLobby, host: Member, frequency: Frequency, generateHex?: (bytes: number) => string): Lobby[] {
   const dates = seriesDates(input.date, frequency);
-  if (!dates.length) throw new Error("Choose a valid date.");
+  if (!dates.length) throw new Error(isOpenDay(input.date) ? "Choose a valid date." : "The Mensa is closed at weekends. Choose a weekday.");
   const created = dates.map((date) => {
     const lunch = createLobby({ ...input, date }, host, generateHex);
     try {

@@ -5,7 +5,7 @@ import {
 } from "react-native";
 import {
   MOODS, CATEGORIES, suggestedStart, type LunchHours, friendlyDate, LANGUAGES, LUNCH_TIMES,
-  lunchMeeting, meetingSpotsFor, mensaInfo, TABLE_NUMBERS, tableZone, timeEnd,
+  lunchMeeting, meetingSpotsFor, mensaInfo, TABLE_NUMBERS, tableZone,
   type Lobby, type Mensa, type NewLobby,
 } from "@lunchlink/core";
 
@@ -187,13 +187,13 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
           {picker("Day", draft.date, days, value => change({
             date: value, time: suggestedStart(lobbies, value, windowFor(value)) ?? "",
           }), friendlyDate)}
-          {picker("Time", draft.time, LUNCH_TIMES, time => change({ time }), time => time ? `${time}–${timeEnd(time)}` : "Choose a time")}
+          {picker("Time", draft.time, LUNCH_TIMES, time => change({ time }), time => time || "Choose a time")}
           {picker("Repeat", frequency, Object.keys(repeats) as Frequency[], value => {
             setFrequency(value);
             setError("");
           }, value => repeats[value])}
           {frequency !== "once" && (
-            <Text style={s.note}>{dates.length} lunches over four weeks{frequency === "daily" && ", including weekends"}.</Text>
+            <Text style={s.note}>{dates.length} lunches over four weeks{frequency === "daily" && ", on weekdays only"}.</Text>
           )}
 
           {picker("Meet at", lunchMeeting({ meetingSpot: draft.meetingSpot, location: venue.name }).name,
@@ -225,7 +225,7 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
           <View style={s.summary}>
             <Text style={s.label}>{draft.title}</Text>
             <Text style={s.note}>
-              {friendlyDate(draft.date)} · {draft.time}–{timeEnd(draft.time)}
+              {friendlyDate(draft.date)} · {draft.time}
               {frequency !== "once" && ` · ${repeats[frequency]} × ${dates.length}`}
             </Text>
             <Text style={s.note}>{venue.name} · {draft.meetingSpot}{tableNumber ? ` · Table ${tableNumber}` : ""}</Text>
@@ -252,7 +252,7 @@ export function HostLunch({ reunion, date, start, days, windowFor, language, loc
           </View>
           <Pressable accessibilityRole="checkbox" accessibilityState={{checked: !!draft.newcomers}}
             onPress={() => change({ newcomers: !draft.newcomers })} style={s.row}>
-            <Text style={s.action}>{draft.newcomers ? "☑" : "☐"}  Welcome first-timers</Text>
+            <Text style={s.action}>{draft.newcomers ? "☑" : "☐"}  Save a warm seat for first-timers</Text>
           </Pressable>
           <View style={s.options}>
             <Chip label="Open to all" selected={draft.visibility === "public"}

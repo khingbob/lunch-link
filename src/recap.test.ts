@@ -30,15 +30,15 @@ describe("Lunch streak", () => {
     const history = [lunch("2026-03-16", sophie), lunch("2026-03-23", sophie)];
     expect(at("2026-03-29T21:59Z", ...history).streak.current).toBe(1);
     expect(at("2026-03-29T22:00Z", ...history).streak).toMatchObject({ current: 0, best: 1 });
-    expect(at("2026-03-30T12:00Z", ...history, lunch("2026-03-30", amina)).streak.current).toBe(1);
+    expect(at("2026-03-30T12:30Z", ...history, lunch("2026-03-30", amina)).streak.current).toBe(1);
   });
 
   it("requires a finished group lunch with this user", () => {
     const today = lunch("2026-06-02", sophie);
     const others = { ...lunch("2026-05-28"), members: [sophie, luca] };
     const history = [today, others, lunch("2026-06-01"), lunch("2026-06-03", amina)];
-    expect(at("2026-06-02T10:44:59Z", ...history).streak.current).toBe(0);
-    expect(at("2026-06-02T10:45Z", ...history).streak.current).toBe(1);
+    expect(at("2026-06-02T12:29:59Z", ...history).streak.current).toBe(0);
+    expect(at("2026-06-02T12:30Z", ...history).streak.current).toBe(1);
     expect(recap({ ...demo, user: null }).streak.best).toBe(0);
   });
 
@@ -94,7 +94,7 @@ describe("Friendship graph", () => {
         lunch("2026-05-05", luca), { ...lunch("2026-05-02"), members: [luca, amina] },
       ],
     };
-    const { mates } = recap(state, new Date("2026-05-04T11:00Z"));
+    const { mates } = recap(state, new Date("2026-05-04T12:30Z"));
     expect(mates.map(m => m.member.id).sort()).toEqual([amina.id, daniel.id, sophie.id].sort());
     expect(mates[0]).toMatchObject({ member: daniel, friend: true, lunches: 2, latest: "2026-05-04" });
     expect(mates.filter(m => !m.friend)).toHaveLength(2);

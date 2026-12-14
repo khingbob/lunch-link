@@ -23,7 +23,7 @@ describe("one lunch at a time", () => {
     expect(lunchRound(matches, today, null, []).pick).toEqual(matches[0]);
   });
   it("stops early if the only lunch in a break was passed", () => {
-    const time = { start: "12:15", end: "13:00", date: today };
+    const time = { start: "12:15", end: "12:30", date: today };
     const round = lunchRound(matches, today, time, []);
     expect(round.total).toBe(1);
     expect(round.pick?.lobby.time).toBe("12:15");
@@ -47,18 +47,21 @@ describe("one lunch at a time", () => {
     expect(ranked[0].lobby.id).toBe("lunch-2");
     expect(matchReason(ranked[0])).toContain("AI & machine learning");
   });
-  it("keeps unavailable, private, booked and overlapping lunches out of the round", () => {
+  it("keeps unavailable, private and booked lunches out, and offers nothing more on a booked day", () => {
+    expect(lunchRound(recommendLunches(state.lobbies, preferences, user), today, null, []).total).toBeGreaterThan(1);
     const lobbies = [...state.lobbies];
     lobbies[0] = joinLobby(lobbies[0], DEMO_USER);
     const available = recommendLunches(lobbies, preferences, user);
-    expect(lunchRound(available, today, null, []).total).toBe(1);
-    expect(lunchRound(available, today, null, []).pick?.lobby.time).toBe("13:00");
+    expect(lunchRound(available, today, null, []).total).toBe(0);
   });
 });
 
-it("previews only lunches that fit the whole break", () => {
-  expect(matchesOn(matches, today, { start: "11:30", end: "12:30" })).toHaveLength(0);
-  expect(matchesOn(matches, today, { start: "12:00", end: "13:00" })).toHaveLength(2);
+it("previews lunches that start during the break, since lunches have no fixed end", () => {
+  const early = matchesOn(matches, today, { start: "11:00", end: "11:30" });
+  expect(early).toHaveLength(0);
+  const midday = matchesOn(matches, today, { start: "12:00", end: "13:00" });
+  expect(midday.length).toBeGreaterThan(0);
+  expect(midday.every(({ lobby }) => lobby.time >= "12:00" && lobby.time < "13:00")).toBe(true);
   expect(matchesOn(matches, dateKey(2), null)).toHaveLength(0);
 });
 

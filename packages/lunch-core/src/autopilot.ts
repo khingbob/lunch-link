@@ -1,6 +1,6 @@
 import { campusNow } from "./clock";
 import { attending, type Demo } from "./bookings";
-import { DEMO_USER, fitsHours, recommendLunches, timeEnd, userMensa, type Lobby } from "./lunch";
+import { DEMO_USER, fitsHours, recommendLunches, userMensa, type Lobby } from "./lunch";
 import { lunchHours } from "./schedule";
 
 export type AutopilotProps = {
@@ -90,7 +90,7 @@ export function pilotPlan(state: PilotDemo, now = new Date(campusNow())) {
   }
   const picks = selected.map(({ lobby: lunch, sharedLanguages, sharedInterests }) => ({
     lunch,
-    when: dayLabel(lunch.date) + " · " + lunch.time + "–" + timeEnd(lunch.time),
+    when: dayLabel(lunch.date) + " · " + lunch.time,
     details: [lunch.category, sharedLanguages[0] ?? lunch.languages[0],
       lunch.members.length + " of " + lunch.capacity + " seats taken"].filter(Boolean).join(" · "),
     reason: sharedInterests.length ? "Matches " + sharedInterests.slice(0, 2).join(", ") : undefined,

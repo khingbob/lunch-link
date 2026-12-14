@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { uuid } from "expo";
-import { friendlyDate, timeEnd, userMensa } from "@lunchlink/core";
+import { friendlyDate, userMensa } from "@lunchlink/core";
 import {
   confirmRoulette, rouletteGroups, rouletteNoMatch, roulettePick, type RouletteProps,
 } from "../../packages/lunch-core/src/roulette";
@@ -22,7 +22,7 @@ export function Roulette({ state, date, hours, onConfirm, onCancel }: RoulettePr
         <>
           <View accessibilityLiveRegion="polite" style={{ gap: 16 }}>
             <View style={[s.stack, { padding: 14, backgroundColor: "#eaf1e9", borderRadius: 12 }]}>
-              <Text style={s.h2}>{friendlyDate(date)} · {group.time}–{timeEnd(group.time)}</Text>
+              <Text style={s.h2}>{friendlyDate(date)} · {group.time}</Text>
               <Text style={s.text}>{group.location} · {group.language}</Text>
             </View>
             {group.students.map(({ member, interests }, index) => (

@@ -216,7 +216,7 @@ export function FrequencyPicker({ value, onChange, dates }: {
           <Repeat2 size={17} />
           <div>
             <strong>{dates.length} lunches over four weeks</strong>
-            <p>{dates.length > 4 ? `Every day from ${shortDate(dates[0])} to ${shortDate(dates[dates.length - 1])}, including weekends` : dates.map(shortDate).join(" · ")}</p>
+            <p>{dates.length > 4 ? `Every weekday from ${shortDate(dates[0])} to ${shortDate(dates[dates.length - 1])}` : dates.map(shortDate).join(" · ")}</p>
           </div>
         </div>
       )}

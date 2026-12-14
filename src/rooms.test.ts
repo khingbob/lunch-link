@@ -89,8 +89,8 @@ it("keeps bounded, temporary messages private to attendees while lunch is active
   expect(request({ op: "cancel", client: host, code }).messages).toEqual([]);
 });
 
-it.each([["2099-12-18", "11:45"], ["2099-07-18", "10:45"]])(
-  "expires messages exactly at 12:45 in Munich on %s", (date, utc) => {
+it.each([["2099-12-18", "13:00"], ["2099-07-17", "12:00"]])(
+  "expires messages when the Mensa closes, 14:00 on Fridays in Munich, on %s", (date, utc) => {
     const end = Date.parse(date + "T" + utc + ":00Z");
     let now = end - 1;
     const request = createRooms(() => now);
@@ -184,7 +184,7 @@ it("keeps a shared reunion pick private until both attendees select each other a
   const guestId = get(host).lunch.members[1].id;
   const pick = (client: string, target: string, selected = true) => request({ op: "again", client, code, target, selected });
   expect(() => pick(host, guestId)).toThrow(/after lunch/i);
-  now = Date.parse("2099-12-18T11:45:00Z");
+  now = Date.parse("2099-12-18T13:00:00Z");
   expect(() => pick("outsider", guestId)).toThrow();
   expect(() => pick(other, guestId)).toThrow();
   const baseline = get(other);

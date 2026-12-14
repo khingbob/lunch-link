@@ -2791,3 +2791,53 @@ button:disabled {
   color: var(--muted);
   flex-shrink: 0;
 }
+.mensa-options {
+  margin-top: 18px;
+  display: grid;
+  gap: 6px;
+}
+.mensa-options h2 {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.mensa-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+  text-align: left;
+}
+.mensa-options button:hover {
+  border-color: var(--green);
+}
+.mensa-options button.selected {
+  border-color: var(--green);
+  background: var(--mint);
+}
+.mensa-options button > span {
+  flex: 1;
+  min-width: 0;
+}
+.mensa-options strong {
+  display: block;
+  font-size: 14px;
+}
+.mensa-options small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mensa-options button > svg {
+  color: var(--green);
+  flex-shrink: 0;
+}

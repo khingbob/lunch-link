@@ -1,5 +1,5 @@
 import {
-  seriesFrom, friendlyDate, meetingPoint, timeEnd, type Lobby, type Member, invitationLunch,
+  seriesFrom, friendlyDate, meetingPoint, type Lobby, type Member, invitationLunch,
   inviteBlock, type FriendInvite,
 } from "./model";
 import { ArrowRight, Mail, UserPlus } from "lucide-react";
@@ -70,7 +70,7 @@ export function FriendInbox({ friends, lobbies, invites, onRespond }: InviteProp
         return (
           <article key={`${lunch.id}-${friend.id}`} className="friend-letter">
             <h4>For {friend.name} · {lunch.title}</h4>
-            <p>{friendlyDate(lunch.date)}, {lunch.time}–{timeEnd(lunch.time)} · {lunch.location} · {meetingPoint(lunch)}</p>
+            <p>{friendlyDate(lunch.date)}, {lunch.time} · {lunch.location} · {meetingPoint(lunch)}</p>
             {invite.status === "pending" && dates.length > 1 && (
               <details>
                 <summary>See all {dates.length} dates</summary>

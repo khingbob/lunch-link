@@ -1,7 +1,7 @@
 import { roomPath } from "../packages/lunch-core/src/clock";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CheckCircle2, MapPin, UtensilsCrossed } from "lucide-react";
-import { friendlyDate, lunchMeeting, meetingPoint, mensaInfo, timeEnd } from "./model";
+import { friendlyDate, lunchMeeting, meetingPoint, mensaInfo } from "./model";
 import type { GuestReply, GuestRequest } from "../packages/lunch-core/src/room";
 import "./guest.css";
 
@@ -93,7 +93,7 @@ export function GuestPage({ token }: { token: string }) {
             <p className="guest-kicker">{status === "joined" ? <><CheckCircle2 size={18} /> You’re in, {reply.name}!</> : "Plus One invitation"}</p>
             <h1>{lunch.title}</h1>
             <div className="guest-details">
-              <p><CalendarDays size={20} />{friendlyDate(lunch.date)} · {lunch.time}–{timeEnd(lunch.time)}</p>
+              <p><CalendarDays size={20} />{friendlyDate(lunch.date)} · {lunch.time}</p>
               <p><MapPin size={20} /><span>{lunch.location}<small>{mensaInfo(lunch.location).address}</small></span></p>
             </div>
           </>}

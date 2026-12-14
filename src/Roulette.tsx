@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Shuffle } from "lucide-react";
-import { friendlyDate, timeEnd, userMensa } from "./model";
+import { friendlyDate, userMensa } from "./model";
 import {
   confirmRoulette, rouletteGroups, rouletteNoMatch, roulettePick, type RouletteProps,
 } from "../packages/lunch-core/src/roulette";
@@ -28,7 +28,7 @@ export function Roulette({ state, date, hours, onConfirm, onCancel }: RoulettePr
         <>
           <div aria-live="polite" aria-atomic="true" style={{ display: "grid", gap: 14 }}>
             <div style={{ padding: 14, background: "var(--mint)", borderRadius: 10, color: "var(--green-dark)" }}>
-              <strong style={{ fontSize: 17 }}>{friendlyDate(date)} · {group.time}–{timeEnd(group.time)}</strong>
+              <strong style={{ fontSize: 17 }}>{friendlyDate(date)} · {group.time}</strong>
               <div>{group.location} · {group.language}</div>
             </div>
             {group.students.map(({ member, interests }, index) => (

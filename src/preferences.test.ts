@@ -6,7 +6,7 @@ import { InterestOptions, MensaSelector, PreferenceForm } from "./PreferenceForm
 import { TableSign } from "./LunchPicks";
 
 describe("registration preferences UI", () => {
-  it("starts with languages and links to interests without a venue picker", () => {
+  it("starts by choosing a Mensa from every Studierendenwerk venue, then languages and interests", () => {
     const { lobbies } = restoreDemo(null);
     const markup = renderToStaticMarkup(createElement(PreferenceForm, {
       lobbies,
@@ -16,13 +16,14 @@ describe("registration preferences UI", () => {
       onSave() {},
       onBack() {},
     }));
-    expect(markup).toContain("Which languages do you speak?");
-    expect(markup).toContain('aria-label="Search or add a language"');
+    expect(markup).toContain("Where do you usually have lunch?");
+    expect(markup).toContain('aria-label="Search Mensas"');
+    expect(markup).toContain('aria-label="StuBistroMensas"');
+    expect(markup).toContain("Mensa Leopoldstraße");
     expect(markup).toContain('aria-current="step"');
+    expect(markup).toContain("Languages");
     expect(markup).toContain("Interests");
     expect(markup).toContain("Skip setup");
-    expect(markup).not.toContain('aria-label="Campus Mensa"');
-    expect(markup).not.toContain("Mensa Arcisstraße");
     expect(markup).toContain("at Garching today");
   });
 
@@ -38,7 +39,7 @@ describe("registration preferences UI", () => {
       onBack() {},
     }));
     expect(arcisMarkup).toContain("at Arcisstraße today");
-    expect(arcisMarkup).toContain("Remove English");
+    expect(arcisMarkup).toMatch(/aria-checked="true"[^>]*>[\s\S]{0,200}Mensa Arcisstraße/);
     expect(arcisMarkup).toContain("Cancel");
     expect(arcisMarkup).not.toContain("Skip setup");
     expect(arcisMarkup).not.toContain('aria-label="Campus Mensa"');

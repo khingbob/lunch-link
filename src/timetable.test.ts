@@ -108,11 +108,13 @@ describe("saved timetable", () => {
     const lobbies = ["11:00", "11:15", "12:00", "13:15"].map(time =>
       ({ ...demo.lobbies[0], id: time, date: today, time, members: [] }));
     const matches = recommendLunches(lobbies, demo.preferences, DEMO_USER.id);
-    const available = ["11:00", "13:15"];
+    // A lunch fits when it starts inside a free window.
+    const available = ["11:00", "11:15", "13:15"];
     expect(matchesOn(matches, today, split).map(m => m.lobby.time)).toEqual(available);
     expect(searchLunches(lobbies, today, split, "").map(l => l.time)).toEqual(available);
-    expect(lunchRound(matches, today, split, ["11:00"]).pick?.lobby.time).toBe("13:15");
-    expect(suggestedStart([{ ...lobbies[0], members: [DEMO_USER] }], today, split)).toBe("13:15");
+    expect(lunchRound(matches, today, split, ["11:00", "11:15"]).pick?.lobby.time).toBe("13:15");
+    expect(suggestedStart([], today, split)).toBe("11:00");
+    expect(suggestedStart([{ ...lobbies[0], members: [DEMO_USER] }], today, split)).toBeUndefined();
     const groups = rouletteGroups(demo, today, split);
     expect(groups.length).toBeGreaterThan(0);
     expect(groups.every(group => fitsHours(group, split))).toBe(true);

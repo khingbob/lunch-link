@@ -26,7 +26,7 @@ it("offers an unfamiliar topic without relaxing availability, venue or language"
   const matches = recommendLunches(lobbies, { languages: ["English"], topics: ["Tech & ideas"] }, DEMO_USER.id);
   const first = surprisePick(matches, dateKey(), null, [], "lunch-1", () => 0);
   expect(first?.lobby.id).toBe("lunch-4");
-  expect(surprisePick(matches, dateKey(), { start:"12:00", end:"13:00" }, [], "lunch-1")).toBeUndefined();
+  expect(surprisePick(matches, dateKey(), { start:"13:30", end:"14:00" }, [], "lunch-1")).toBeUndefined();
   expect(surprisePick(matches, dateKey(), null, ["lunch-4"], "lunch-1")).toBeUndefined();
 });
 
@@ -53,17 +53,19 @@ it("keeps the host out of blind previews, search and recommendation explanations
   expect(restoreDemo(JSON.stringify({...demo, blind: true})).blind).toBe(true);
 });
 
-import { lunchEnd } from "../packages/lunch-core/src/chat";
+import { lunchStart } from "../packages/lunch-core/src/lunch";
+import { nextOpenDay } from "./model";
 import { hungryChoice, watchUntil } from "../packages/lunch-core/src/hungry";
 it("matches immediate starts, respects class breaks and shows a future fallback without booking", () => {
   const state = restoreDemo(null);
   const matches = recommendLunches(state.lobbies, { languages: [], topics: [] }, DEMO_USER.id);
-  const now = lunchEnd(state.lobbies[0]) - 55 * 60_000;
+  const today = state.lobbies[0].date;
+  const now = lunchStart(state.lobbies[0]) - 10 * 60_000;
   const until = watchUntil(30,now);
   expect(hungryChoice(state, matches, now, until).lunch?.time).toBe("12:00");
   expect(hungryChoice(state, matches, now, until).immediate).toBe(true);
-  state.timetable[dateKey()] = [];
-  expect(hungryChoice(state, matches, now, until).lunch?.date).toBe(dateKey(1));
+  state.timetable[today] = [];
+  expect(hungryChoice(state, matches, now, until).lunch?.date).toBe(nextOpenDay(today));
   expect(hungryChoice(state, matches, now, until).immediate).toBe(false);
   expect(watchUntil(0,now)).toBe(0);
 });

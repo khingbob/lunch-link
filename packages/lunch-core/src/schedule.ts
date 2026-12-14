@@ -1,5 +1,5 @@
 import type { TimetableBreaks } from "./timetable";
-import { dateKey, LUNCH_ENDS, LUNCH_TIMES, validWindow, type LunchHours, type TimeWindow } from "./lunch";
+import { dateKey, isOpenDay, LUNCH_ENDS, LUNCH_TIMES, openDay, validWindow, type LunchHours, type TimeWindow } from "./lunch";
 
 export const BREAK_MARKS = [...LUNCH_TIMES, ...LUNCH_ENDS.slice(-3)] as const;
 export const MIN_BREAK_STEPS = 3;
@@ -133,7 +133,9 @@ export function hoursLabel(hours: LunchHours): string {
 }
 
 export function lunchDates(timetable: TimetableBreaks, selected: string) {
-  return [...new Set([dateKey(), dateKey(1), dateKey(2), selected, ...Object.keys(timetable)])].sort();
+  // One week of Mensa days, plus any chosen or timetabled weekday.
+  const week = [0, 1, 2, 3, 4].map(openDay);
+  return [...new Set([...week, selected, ...Object.keys(timetable)])].filter(isOpenDay).sort();
 }
 
 export function withDayBreak<T extends Schedule>(state: T, date: string, value: TimeWindow | null) {

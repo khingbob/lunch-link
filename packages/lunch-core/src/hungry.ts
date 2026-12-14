@@ -2,15 +2,14 @@ import { campusNow, roomPath } from "./clock";
 import type * as React from "react";
 import type { Rooms } from "./useRooms";
 import type { Demo } from "./bookings";
-import { lunchEnd } from "./chat";
 import type { Match } from "./discovery";
-import { fitsHours, LUNCH_MINUTES, recommendLunches, userMensa, type Lobby } from "./lunch";
+import { fitsHours, lunchStart, recommendLunches, userMensa, type Lobby } from "./lunch";
 import { lunchHours } from "./schedule";
 
 export function watchUntil(minutes: number, now = campusNow()) {
   return [15, 30, 60].includes(minutes) ? now + minutes * 60_000 : 0;
 }
-const start = (lunch: Lobby) => lunchEnd(lunch) - LUNCH_MINUTES * 60_000;
+const start = (lunch: Lobby) => lunchStart(lunch);
 export function canOffer(lunch: Lobby, now = campusNow()) {
   return lunch.visibility === "public" && start(lunch) >= now && start(lunch) <= now + 3600_000;
 }

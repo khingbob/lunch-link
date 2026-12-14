@@ -14,9 +14,9 @@ import { Alert, BackHandler, Image, Pressable, ScrollView, StatusBar, Text, Text
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { uuid } from "expo";
 import {
-  withLunchNote, MENSAS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, ended, lunchDayOver, DEMO_USER, findByCode, friendlyDate,
+  withLunchNote, MENSAS, MENSA_KINDS, surprisePick, VARIETY, varietyHint, MOODS, type Mood, attending, browseOrder, createSeries, dateKey, ended, isOpenDay, lunchDayOver, nextOpenDay, DEMO_USER, findByCode, friendlyDate,
   getPastLunchMates, activeBreak, withDayBreak, withWeeklyBreaks, fitsHours, joinSeries, lunchMeeting, lunchRound, matchReason,
-  mensaInfo, recommendLunches, searchLunches, suggestedStart, timeEnd, userMensa,
+  mensaInfo, recommendLunches, searchLunches, suggestedStart, userMensa,
   withTimetable, lunchDates, lunchHours, hoursLabel,
   type Lobby, type TimeWindow, type WeeklyHours,
 } from "@lunchlink/core";
@@ -69,7 +69,9 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
   const [signing, setSigning] = useState(false);
   const [searchDay, setDay] = useState(dateKey);
   const browsing = tab === "Lunches" && !mineOnly;
-  const day = browsing ? searchDay : dateKey();
+  // After service, and at weekends, For you looks ahead to the next Mensa day.
+  const forYouDay = lunchDayOver() ? nextOpenDay(dateKey()) : dateKey();
+  const day = browsing ? searchDay : forYouDay;
   const [venuesOpen, setVenuesOpen] = useState(false);
   const [exploring, setExploring] = useState(false);
   const [mood, setMood] = useState<Mood>();
@@ -102,7 +104,7 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
   ]));
   const proposals = pilotSummary(state);
   const { pick, total } = lunchRound(matches, day, hours, passed);
-  const feature = booking ?? pick?.lobby;
+  const feature = booking ? undefined : pick?.lobby;
   const found = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa, state.blind), matches, passed);
   const results = [...found.filter(attending), ...found.filter(l => !attending(l))];
   const mates = getPastLunchMates(lobbies, DEMO_USER.id);
@@ -130,7 +132,7 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
     setExploring(false);
     setEditingTime(false);
     if (next === "For you" && (!pick || day !== dateKey())) setPassed([]);
-    if (next === "Lunches" && tab !== "Lunches") { setDay(dateKey()); setMineOnly(false); }
+    if (next === "Lunches" && tab !== "Lunches") { setDay(forYouDay); setMineOnly(false); }
     setTab(next);
   }
   function browse() {
@@ -141,7 +143,7 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
     setMineOnly(mine);
     setQuery("");
     setEditingTime(false);
-    if (!mine) setDay(dateKey());
+    if (!mine) setDay(forYouDay);
   }
   function open(lunch: Lobby) {
     setSelectedId(lunch.id);
@@ -178,7 +180,7 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
         style={({ pressed }) => [s.item, pressed && s.pressed]}>
         <Text style={s.kicker}>{friendlyDate(lunch.date)} · {lunch.time} {lunch.series && " · " + lunch.series.frequency}</Text>
         <Text style={s.h2}>{lunch.title}</Text>
-        {lunch.newcomers && !attending(lunch) && <Text style={s.note}>First-timer friendly</Text>}
+        {lunch.newcomers && !attending(lunch) && <Text style={s.note}>New faces welcome</Text>}
         <Text style={s.note}>{lunch.waitlist ? lunch.waitlist.offered ? "Seat offered" : "Waitlist · #" + lunch.waitlist.position :
           lunch.reserved ? "Seats held for waitlist" : attending(lunch)
           ? `${lunch.location} · Meet by the ${lunchMeeting(lunch).name.toLowerCase()} · ${mensaInfo(lunch.location).floor}`
@@ -420,13 +422,16 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
   return (
     <>
       {header}
-      {venuesOpen && tab === "For you" && <View style={s.stack}>
-        {MENSAS.map(item => <Action key={item.name} label={item.name} selected={item.name === activeMensa}
-          press={() => {
-            setState({ ...state, preferences: { ...preferences, mensa: item.name } });
-            setPassed([]); setQuery(""); setVenuesOpen(false);
-          }}/>)}
-      </View>}
+      {venuesOpen && tab === "For you" && <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={[s.stack, { paddingHorizontal: 20 }]}>
+        {MENSA_KINDS.map(kind => <View key={kind} style={s.stack}>
+          <Text style={s.kicker}>{kind === "Mensa" ? "Mensas" : "StuBistroMensas"}</Text>
+          {MENSAS.filter(item => item.kind === kind).map(item => <Action key={item.name} label={item.name} selected={item.name === activeMensa}
+            press={() => {
+              setState({ ...state, preferences: { ...preferences, mensa: item.name } });
+              setPassed([]); setQuery(""); setVenuesOpen(false);
+            }}/>)}
+        </View>)}
+      </ScrollView>}
       {temporary && <Text style={s.note}>Storage unavailable. Changes last for this session.</Text>}
       <ScrollView key={tab} contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         {tab === "Lunches" && (
@@ -456,71 +461,82 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
         {tab === "For you" && (
           <View style={s.stack}>
             <View style={s.row}>
-              <Text style={s.h2}>{booking ? "Your lunch" : "Picked for you"}</Text>
+              <Text style={s.h2}>For you</Text>
               <View style={s.inline}>
                 <Action label="Invite code" press={() => { setCode(""); setForm("invite"); }}/>
                 <Action kind="outline" label="+ Create" press={() => setForm("host")}/>
               </View>
             </View>
-            <Action label={"Today · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/>
-            <Action kind="outline" label="Explore" press={() => setExploring(true)}/>
+            <View style={s.inline}>
+              <View style={s.flex}><Action label={friendlyDate(day) + " · " + hoursLabel(hours) + " ▾"} press={() => setEditingTime("day")}/></View>
+              <Action kind="outline" label="Explore" press={() => setExploring(true)}/>
+            </View>
           </View>
         )}
-        {tab === "For you" && (feature ? (
-          <>
-            <Image style={s.hero} source={require("../../public/lunch-friends.jpg")}/>
-            <View style={s.stack}>
-              <Text style={s.kicker}>{booking ? "You’re going" : `Pick ${passed.length + 1} of ${total}`} · {feature.time}–{timeEnd(feature.time)}</Text>
-              <Text style={s.title} accessibilityRole="header">{feature.title}</Text>
-              <Text style={s.text}>{booking ? `Meet by the ${lunchMeeting(booking).name.toLowerCase()} · ${mensaInfo(booking.location).floor}` : feature.description || feature.category}</Text>
-              <Text style={s.note}>{booking ? lunchMeeting(booking).directions : pick && matchReason(pick, state.blind, hours)}</Text>
-            </View>
-            {!booking && feature.newcomers && <Text style={s.note}>Newcomers welcome</Text>}
-            {state.blind && !booking ? <Text style={s.note}>{feature.members.length} of {feature.capacity} going · Blind matching</Text> : <People lunch={feature}/>}
-            {booking ? <Action kind="primary" label="View lunch" press={() => open(booking)}/> : (
-              <>
-                <View style={s.inline}>
-                  <Action kind="outline" label="Pass" press={() => {
-                    setPassed([...passed, feature.id]);
-                    if (passed.length + 1 >= total) browse();
-                  }}/>
-                  <View style={s.flex}>
-                    <Action kind="primary" label={feature.series ? "Choose dates" : "Join lunch"}
-                      press={() => feature.series ? open(feature) : join(feature, false)}/>
-                  </View>
-                </View>
-                <View style={s.row}>
-                  <Action label="Details" press={() => open(feature)}/>
-                  {!!passed.length && <Action label="Undo pass" press={undo}/>}
-                  <Action label="Skip to search" press={() => browse()}/>
-                </View>
-              </>
-            )}
-          </>
-        ) : lunchDayOver() ? (
-          <>
-            <Text style={s.title}>That’s it for today</Text>
-            <Text style={s.text}>Today’s lunches have ended. Find a group for tomorrow while you’re here.</Text>
-            <Action kind="primary" label="See tomorrow’s lunches" press={() => {
-              setQuery(""); browse(); setDay(dateKey(1));
-            }}/>
-          </>
-        ) : (
-          <>
-            <Text style={s.title}>No match this time</Text>
-            {state.timetable[day] ? <>
-              <Text style={s.text}>No groups fit your timetable. Try another date or adjust your break.</Text>
-              <Action kind="primary" label="Adjust break" press={() => setEditingTime("day")} />
+        {tab === "For you" && (
+          <Pressable accessibilityRole="button" accessibilityHint="Opens My lunches"
+            onPress={() => { switchTab("Lunches"); setMineOnly(true); }}
+            style={({ pressed }) => [s.card, pressed && s.pressed]}>
+            <Text style={s.kicker}>Your next lunch</Text>
+            {mine[0] ? <>
+              <Text style={s.cardTitle}>{mine[0].title}</Text>
+              <Text style={s.note}>{friendlyDate(mine[0].date)} · {mine[0].time} · {mensaInfo(mine[0].location).shortName} · Meet by the {lunchMeeting(mine[0]).name.toLowerCase()}</Text>
+              <View style={s.row}>
+                <Text style={s.note}>{mine[0].members.length} going</Text>
+                <Text style={s.link}>My lunches ›</Text>
+              </View>
             </> : <>
-              <Text style={s.text}>Try a different lunch break or browse all groups at {venue.name}.</Text>
+              <Text style={s.cardTitle}>No lunch planned yet</Text>
+              <Text style={s.note}>Join a table below or browse what’s on this week.</Text>
+            </>}
+          </Pressable>
+        )}
+        {tab === "For you" && (
+          <View style={s.card}>
+            <Text style={s.kicker}>Picked for you{feature ? ` · ${passed.length + 1} of ${total}` : ""}</Text>
+            {feature ? <>
+              <Pressable accessibilityRole="button" onPress={() => open(feature)}>
+                <Text style={s.cardTitle}>{feature.title}</Text>
+              </Pressable>
+              <Text style={s.note}>{friendlyDate(feature.date)} · {feature.time} · {feature.tableNumber !== undefined ? "Table " + feature.tableNumber : mensaInfo(feature.location).shortName}</Text>
+              <Text style={s.text} numberOfLines={2}>{feature.description || feature.category}</Text>
+              {pick && <Text style={s.note}>{matchReason(pick, state.blind, hours)}</Text>}
+              {feature.newcomers && <Text style={s.welcome}>New faces welcome</Text>}
+              {state.blind ? <Text style={s.note}>{feature.members.length} of {feature.capacity} going · Blind matching</Text> : <People lunch={feature}/>}
+              <View style={s.inline}>
+                <Action kind="outline" label="Pass" press={() => {
+                  setPassed([...passed, feature.id]);
+                  if (passed.length + 1 >= total) browse();
+                }}/>
+                <View style={s.flex}>
+                  <Action kind="primary" label={feature.series ? "Choose dates" : "Join lunch"}
+                    press={() => feature.series ? open(feature) : join(feature, false)}/>
+                </View>
+              </View>
+              {!!passed.length && <Action label="Undo pass" press={undo}/>}
+            </> : booking ? <>
+              <Text style={s.cardTitle}>You’re set for {friendlyDate(booking.date).replace("Today", "today").replace("Tomorrow", "tomorrow")}</Text>
+              <Text style={s.note}>You’re having lunch at {booking.time}. See what’s on for the rest of the week.</Text>
+              <Action kind="primary" label="Browse lunches" press={() => browse()}/>
+            </> : lunchDayOver() ? <>
+              <Text style={s.cardTitle}>{isOpenDay(dateKey()) ? "That’s it for today" : "The Mensa is closed today"}</Text>
+              <Text style={s.note}>{isOpenDay(dateKey()) ? "Today’s lunches have ended." : "Mensas open Monday to Friday."} Find a group for the next Mensa day.</Text>
+              <Action kind="primary" label="See the next Mensa day" press={() => { setQuery(""); browse(); }}/>
+            </> : state.timetable[day] ? <>
+              <Text style={s.cardTitle}>No match this time</Text>
+              <Text style={s.note}>No groups fit your timetable. Try another date or adjust your break.</Text>
+              <Action kind="primary" label="Adjust break" press={() => setEditingTime("day")}/>
+            </> : <>
+              <Text style={s.cardTitle}>No match this time</Text>
+              <Text style={s.note}>Try a different lunch break or browse all groups at {venue.name}.</Text>
               <Action kind="primary" label="Browse all" press={() => {
                 applyDayBreak(null);
                 setQuery("");
                 browse();
               }}/>
             </>}
-          </>
-        ))}
+          </View>
+        )}
         {browsing && (
           <>
             <TextInput style={s.input} accessibilityLabel="Search lunches" placeholder="Topic, interest, name or language"

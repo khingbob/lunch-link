@@ -80,7 +80,8 @@ it("checks seat availability at redemption and protects outstanding waitlist off
 });
 
 it("closes invitations on cancellation or at the end of lunch", () => {
-  const end = Date.parse("2099-12-18T11:45:00Z");
+  // Lunches last until the Mensa closes: 14:00 on Fridays in Munich.
+  const end = Date.parse("2099-12-18T13:00:00Z");
   let now = end - 1;
   const { issue, request, code } = setup(() => now);
   const token = issue();

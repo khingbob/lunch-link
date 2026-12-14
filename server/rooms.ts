@@ -7,6 +7,7 @@ import {
   createLobby, DEMO_USER, joinLobby, leaveLobby, updateLobby, type Lobby, type Member, type NewLobby,
 } from "../packages/lunch-core/src/lunch";
 import { lunchEnd } from "../packages/lunch-core/src/chat";
+import { lunchStart } from "../packages/lunch-core/src/lunch";
 import type { GuestRequest, GuestReply, RoomRequest, RoomReply } from "../packages/lunch-core/src/room";
 
 type Room = {
@@ -123,7 +124,7 @@ export function createRooms(now = Date.now) {
     if (input.op === "nearby") {
       const offers: Lobby[] = [];
       for (const room of rooms.values()) {
-        const startsIn = room.endsAt - 45 * 60_000 - now();
+        const startsIn = lunchStart(room.lunch) - now();
         if (!room.broadcaster || room.cancelled || room.lunch.visibility !== "public" ||
             room.lunch.location !== input.location || startsIn < 0 || startsIn > 3600_000 ||
             !seats(room).available || room.lunch.members.some(m => m.id === room.guests.get(client)?.id)) continue;
@@ -159,7 +160,7 @@ export function createRooms(now = Date.now) {
       case "get":
         break;
       case "broadcast": {
-        const startsIn = room.endsAt - 45 * 60_000 - at;
+        const startsIn = lunchStart(lunch) - at;
         if (!joined || !guest || lunch.visibility !== "public" || startsIn < 0 || startsIn > 3600_000)
           throw new Error("Offer public seats in the hour before lunch.");
         if (input.selected) checkGuestSeat(room);
