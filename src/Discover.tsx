@@ -113,7 +113,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces, bli
             ) : (
               <>
                 {alternative && <button className="button secondary" onClick={() => onAdjust(alternative)}>Try {alternative.time}</button>}
-                <button className="button primary" onClick={onSearch}>Search lunches</button>
+                <button className="button primary" onClick={onSearch}>All lunches</button>
               </>
             )}
           </div>
@@ -123,7 +123,7 @@ export function Discover({ pick, booking, alternative, total, passed, faces, bli
         {browsing && passed > 0 ? (
           <button onClick={onUndo}><Undo2 size={16}/> Undo pass</button>
         ) : !booking && <button onClick={onPreferences}>Edit preferences</button>}
-        {lunch && <button onClick={onSearch}><Search size={16}/>{booking ? "Search lunches" : "Skip to search"}</button>}
+        {lunch && <button onClick={onSearch}><Search size={16}/>{booking ? "All lunches" : "Skip to search"}</button>}
       </div>
     </section>
   );

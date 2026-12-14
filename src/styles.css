@@ -2757,3 +2757,17 @@ button:disabled {
 .welcome-note { color:var(--green); font-size:13px; font-weight:600; }
 .card-top { flex-wrap:wrap; gap:6px; }
 .explore-options { display:grid; gap:16px; }
+.past-lunches {
+  margin-bottom: 16px;
+}
+.past-lunches span small {
+  display: block;
+  font-size: 11px;
+  color: #80966a;
+}
+.view-tabs.lunch-tabs {
+  margin: 4px 0 20px;
+}
+.lunch-tabs + .lobby-board > :first-child {
+  margin-top: 0;
+}

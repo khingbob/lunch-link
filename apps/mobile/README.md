@@ -33,13 +33,13 @@ npm run export:android
 ## Try the demo
 
 1. Register with English and **Side projects** at the default Garching venue to see a weekly lunch. Open **Choose dates** and join the series.
-2. Check the first-floor meeting place, display the sign and expand the table map. Reopen the app to check **My lunches**.
+2. Check the first-floor meeting place, display the sign and expand the table map. Reopen the app to check **Lunches → My lunches**.
 3. Add Lina in **Profile → Friends & past lunch mates**. Open a booking and choose **Invite friends** to try her response locally.
 4. Use **+ Create** on For you to create a lunch at a different time. Choose a meeting place and leave the table blank. Table numbers and indoor directions are fictional.
-5. Under **For you**, tap **Any time** and choose a lunch break. Drag the range or adjust each end in 15-minute steps. Open **Schedule settings → Weekly hours** for chosen days. Use **Search** to browse groups or use **For you → Invite code** for the demo invite `LL-GARCH7`.
+5. Under **For you**, tap **Any time** and choose a lunch break. Drag the range or adjust each end in 15-minute steps. Open **Schedule settings → Weekly hours** for chosen days. Use **Lunches** to browse groups or use **For you → Invite code** for the demo invite `LL-GARCH7`.
 6. Under **Explore lunches**, try **Matching preferences**, **I’m hungry**, **Autopilot** or **Lunch Roulette**. Open a full table to join its waitlist.
 7. In **Profile → Schedule settings → Import timetable**, pick a university calendar or paste its .ics text. Verify the proposed breaks before applying them.
-8. Switch Mensa on For you and edit interests in **Profile**. Try Arcisstraße with Photography. Your Garching bookings stay in **My lunches**.
+8. Switch Mensa on For you and edit interests in **Profile**. Try Arcisstraße with Photography. Your Garching bookings stay in **Lunches → My lunches**.
 
 ## Shared code
 

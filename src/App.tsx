@@ -89,7 +89,7 @@ import { LunchAgain } from "./LunchAgain";
 import { BringFriend } from "./BringFriend";
 import { Discover } from "./Discover";
 
-type View = "discover" | "lunches" | "search" | "campus";
+type View = "discover" | "lunches" | "campus";
 type Modal =
   | "create"
   | "edit"
@@ -583,14 +583,16 @@ export default function App() {
   const [inviteError, setInviteError] = useState("");
   const [rating, setRating] = useState(0);
   const [feedbackError, setFeedbackError] = useState("");
-  const [lunchTab, setLunchTab] = useState("all");
+  const [lunchTab, setLunchTab] = useState<"all" | "mine">("all");
+  const [hostingOnly, setHostingOnly] = useState(false);
   const [reportText, setReportText] = useState("");
   const storageWarning = useRef(false);
   const popupRef = useRef<HTMLDivElement>(null);
   const activeMensa = userMensa(state.preferences);
   const venue = mensaInfo(activeMensa);
   const today = dateKey();
-  const day = view === "search" ? searchDay : today;
+  const browsing = view === "lunches" && lunchTab === "all";
+  const day = browsing ? searchDay : today;
   const availability = lunchHours(state, day);
   const selected = state.lobbies.find((lobby) => lobby.id === selectedId);
   const rooms = useRooms(state, setState, modal === "detail" ? selected : undefined, message => toast(message), modal === "friends");
@@ -617,7 +619,8 @@ export default function App() {
   const friends = pastMates.filter(({ id }) => state.friends.includes(id));
   const otherPastMates = pastMates.filter(({ id }) => !state.friends.includes(id));
   const isFiltered = Boolean(query.trim()) || (
-    view === "search" && (regularOnly || friendsOnly || seatsOnly || category !== "All lunches" || (availability !== null && !Array.isArray(availability)))
+    browsing ? regularOnly || friendsOnly || seatsOnly || category !== "All lunches" || (availability !== null && !Array.isArray(availability))
+      : view === "lunches" && hostingOnly
   );
 
   useEffect(() => {
@@ -669,9 +672,8 @@ export default function App() {
   function navigate(next: View) {
     setChoosingDate(false);
     if (view !== next) setQuery("");
-    if (next === "lunches") setLunchTab("all");
     if (next === "discover" && (!round.pick || day !== today)) setPassed([]);
-    if (next === "search" && view !== "search") setDay(today);
+    if (next === "lunches" && view !== "lunches") setDay(today);
     setView(next);
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -778,7 +780,8 @@ export default function App() {
     setRegularOnly(false);
     setFriendsOnly(false);
     setCategory("All lunches");
-    if (view === "search") {
+    setHostingOnly(false);
+    if (browsing) {
       setSort("default");
       if (!state.timetable[day]) setBreak(null);
     }
@@ -790,8 +793,17 @@ export default function App() {
     setSeatsOnly(false);
     setRegularOnly(false);
     setFriendsOnly(false);
+    setHostingOnly(false);
     setFiltersOpen(false);
-    navigate("search");
+    setLunchTab("all");
+    navigate("lunches");
+  }
+  function showLunchTab(tab: "all" | "mine") {
+    setLunchTab(tab);
+    setQuery("");
+    setHostingOnly(false);
+    setFiltersOpen(false);
+    if (tab === "all") setDay(today);
   }
   function pass() {
     if (!round.pick) return;
@@ -940,7 +952,7 @@ export default function App() {
       lobby.visibility === "public" ||
       lobby.members.some((member) => member.id === state.user?.id),
   );
-  if (view === "search") {
+  if (browsing) {
     if (sort === "recommended") visibleLobbies = matches.map((match) => match.lobby);
     if (sort === "default") visibleLobbies = browseOrder(visibleLobbies, matches, passed);
     visibleLobbies = visibleLobbies.filter(
@@ -954,14 +966,9 @@ export default function App() {
         (!seatsOnly || (!lobby.reserved && lobby.members.length < lobby.capacity)),
     );
   }
-  if (view === "lunches")
-    visibleLobbies = [...rooms.waiting, ...myLunches].filter((lobby) =>
-      lunchTab === "hosting"
-        ? lobby.host.id === state.user?.id
-        : lunchTab === "upcoming"
-          ? lobby.date >= today
-          : lunchTab === "past" ? lobby.date < today : true,
-    );
+  if (view === "lunches" && !browsing)
+    visibleLobbies = [...rooms.waiting, ...upcoming].filter((lobby) =>
+      !hostingOnly || lobby.host.id === state.user?.id);
   const search = query.trim().toLowerCase();
   function matchesSearch(lobby: Lobby) {
     return `${lobby.title} ${lobby.description} ${lobby.category} ${blindPreview(lobby, state.blind) ? "" : lobby.host.name} ${lobby.location} ${(lobby.tags ?? []).join(" ")}`
@@ -982,6 +989,10 @@ export default function App() {
         second.members.length -
         (first.capacity - first.members.length),
     );
+  if (browsing) {
+    const yours = (lobby: Lobby) => lobby.members.some(member => member.id === state.user?.id);
+    visibleLobbies = [...visibleLobbies.filter(yours), ...visibleLobbies.filter(lobby => !yours(lobby))];
+  }
   const round = lunchRound(matches, day, availability, passed);
   const booking = upcoming.find(lobby =>
     lobby.location === activeMensa &&
@@ -993,11 +1004,13 @@ export default function App() {
     nearestOpening(matches.map(({ lobby }) => lobby).filter(lobby => !passed.includes(lobby.id)), availability) : undefined;
   const titles = {
     discover: booking ? "Your lunch" : "Picked for you",
-    search: "Search lunches",
-    lunches: "My lunches",
+    lunches: "Lunches",
     campus: "Table map",
   };
-  const filterCount = [regularOnly, friendsOnly, seatsOnly, category !== "All lunches"].filter(Boolean).length;
+  const filterCount = browsing ? [regularOnly, friendsOnly, seatsOnly, category !== "All lunches"].filter(Boolean).length : Number(hostingOnly);
+  const hasPlans = rooms.waiting.length + upcoming.length > 0;
+  const pastLunches = myLunches.filter(lobby => lobby.date < today)
+    .sort((first, second) => `${second.date}${second.time}`.localeCompare(`${first.date}${first.time}`));
   const isJoined = selected?.members.some(
     (member) => member.id === state.user?.id,
   );
@@ -1155,15 +1168,9 @@ export default function App() {
           <Compass size={19} />
           For you
         </button>
-        <button className={view === "search" ? "nav-item active" : "nav-item"} onClick={browse}>
-          <Search size={19} /> Search lunches
-        </button>
-        <button
-          className={view === "lunches" ? "nav-item active" : "nav-item"}
-          onClick={() => navigate("lunches")}
-        >
+        <button className={view === "lunches" ? "nav-item active" : "nav-item"} onClick={browse}>
           <CalendarDays size={19} />
-          My lunches
+          Lunches
           {upcoming.length > 0 && (
             <span className="nav-count">{upcoming.length}</span>
           )}
@@ -1300,9 +1307,19 @@ export default function App() {
                 </button>
               </div>
             </div>
-            {(view === "discover" || view === "search") && (
+            {view === "lunches" && (
+              <div className="view-tabs lunch-tabs" role="group" aria-label="Which lunches">
+                {([["all", "All lunches"], ["mine", "My lunches"]] as const).map(([value, label]) => (
+                  <button key={value} className={lunchTab === value ? "selected" : ""}
+                    onClick={() => showLunchTab(value)} aria-pressed={lunchTab === value}>
+                    {label}{value === "mine" && upcoming.length > 0 && ` · ${upcoming.length}`}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(view === "discover" || browsing) && (
               <div className={"discovery-tools" + (view === "discover" && !choosingDate ? " compact-tools" : "")}>
-                {view === "search" && (choosingDate ? (
+                {browsing && (choosingDate ? (
                   <input aria-label="Lunch date" type="date" min={today} defaultValue={day} autoFocus
                     onChange={event => {
                       if (event.target.value && event.target.validity.valid) chooseDay(event.target.value);
@@ -1330,7 +1347,7 @@ export default function App() {
                 {view === "discover" && <button aria-label="Explore lunches" onClick={() => setModal("explore")}>
                   <Compass size={16}/>Explore
                 </button>}
-                {view === "search" && (
+                {browsing && (
                   <button className="back-picks" onClick={passed.length && !booking ? undoPass : () => navigate("discover")}>
                     {passed.length && !booking ? <><Undo2 size={15}/> Undo pass</> : <><Sparkles size={15}/> For you</>}
                   </button>
@@ -1369,30 +1386,8 @@ export default function App() {
               />
             ) : (
               <section className="lobby-board" aria-label="Lunches">
-                {view === "lunches" && proposals && <button className="button secondary" onClick={() => setModal("autopilot")}>Autopilot · {proposals}</button>}
-                {view === "lunches" && (
-                  <div
-                    className="view-tabs"
-                    role="group"
-                    aria-label="Lunch plan view"
-                  >
-                    {[
-                      ["all", "All my lunches"],
-                      ["upcoming", "Upcoming"],
-                      ["past", "Past"],
-                      ["hosting", "I'm hosting"],
-                    ].map(([value, label]) => (
-                      <button
-                        key={value}
-                        className={lunchTab === value ? "selected" : ""}
-                        onClick={() => setLunchTab(value)}
-                        aria-pressed={lunchTab === value}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {view === "lunches" && !browsing && proposals && <button className="button secondary" onClick={() => setModal("autopilot")}>Autopilot · {proposals}</button>}
+                {(browsing || hasPlans) && <>
                 <div className="search-toolbar">
                   <div className="search-field">
                     <Search size={17} />
@@ -1413,7 +1408,7 @@ export default function App() {
                       </button>
                     )}
                   </div>
-                  {view === "search" && (
+                  {view === "lunches" && (
                     <button
                       className={`filter-button ${filtersOpen || filterCount ? "selected" : ""}`}
                       onClick={() => setFiltersOpen(!filtersOpen)}
@@ -1424,7 +1419,14 @@ export default function App() {
                     </button>
                   )}
                 </div>
-                {filtersOpen && view === "search" && (
+                {filtersOpen && !browsing && (
+                  <div className="browse-filters">
+                    <label><input type="checkbox" checked={hostingOnly}
+                      onChange={event => setHostingOnly(event.target.checked)} /> I'm hosting</label>
+                    {filterCount > 0 && <button className="text-button" onClick={clearDiscoveryFilters}>Clear filters</button>}
+                  </div>
+                )}
+                {filtersOpen && browsing && (
                   <div className="browse-filters">
                     <select aria-label="Topic" value={category}
                       onChange={event => setCategory(event.target.value as typeof category)}>
@@ -1444,7 +1446,7 @@ export default function App() {
                   <span>
                     <b>{visibleLobbies.length}</b> {visibleLobbies.length === 1 ? "lunch" : "lunches"}
                   </span>
-                  {view === "search" && <label className="sort-select">
+                  {browsing && <label className="sort-select">
                     <ArrowDownUp size={12} />
                     <select
                       value={sort}
@@ -1459,6 +1461,7 @@ export default function App() {
                     <ChevronDown size={12} />
                   </label>}
                 </div>
+                </>}
                 {visibleLobbies.length > 0 ? (
                   <div className="lobby-grid">
                     {visibleLobbies.map((lobby) => (
@@ -1467,7 +1470,7 @@ export default function App() {
                         lobby={lobby}
                         user={state.user}
                         blind={blindPreview(lobby, state.blind)}
-                        match={view === "search" && !state.blind ? matchesById.get(lobby.id) : undefined}
+                        match={browsing && !state.blind ? matchesById.get(lobby.id) : undefined}
                         onOpen={() => openDetails(lobby)}
                         conflict={hasOverlap(state.lobbies, lobby, [DEMO_USER.id])}
                       />
@@ -1475,16 +1478,16 @@ export default function App() {
                   </div>
                 ) : (
                   <EmptyState
-                    icon={view === "lunches" ? CalendarDays : Soup}
-                    title={isFiltered ? "No lunches match these filters" : "No lunches here yet"}
+                    icon={browsing ? Soup : CalendarDays}
+                    title={isFiltered ? "No lunches match these filters" : browsing ? "No lunches here yet" : "No upcoming lunches"}
                   >
-                    {view === "lunches" ? "Try another tab or browse open tables." :
+                    {!browsing ? "Join an open table or start a lunch of your own." :
                       friendsOnly && !friends.length ? "Add past lunch-mates in Friends to see their plans." :
                       "Try a different day or start a lunch of your own."}
                     <span className="empty-actions">
                       {isFiltered && <button className="button secondary" onClick={clearDiscoveryFilters}>Clear filters</button>}
-                      {view === "lunches" ? (
-                        <button className="button primary" onClick={browse}>Search lunches</button>
+                      {!browsing ? (
+                        <button className="button primary" onClick={() => showLunchTab("all")}>Browse lunches</button>
                       ) : (
                         <button className="button primary" onClick={openCreate}>Create lunch</button>
                       )}
@@ -1538,8 +1541,8 @@ export default function App() {
                 reunion={reunion}
                 location={reunion?.location ?? (initialTable ? DEFAULT_MENSA : activeMensa)}
                 initialTable={initialTable}
-                initialDate={view === "discover" || view === "search" ? day : today}
-                initialTopic={view === "search" && category !== "All lunches" ? category : state.preferences?.topics[0]}
+                initialDate={view === "discover" || browsing ? day : today}
+                initialTopic={browsing && category !== "All lunches" ? category : state.preferences?.topics[0]}
                 windowFor={date => lunchHours(state, date)}
                 defaultLanguage={state.preferences?.languages[0]}
                 onSubmit={submitLunch}
@@ -2005,7 +2008,7 @@ export default function App() {
                 date={day} current={activeBreak(state, day)} onDay={setBreak} weeklyFirst={weeklyFirst}
                 timetable={{ saved: state.timetable, onApply: changes => {
                   setState(current => withTimetable(current, changes));
-                  chooseDay(changes && view === "search" ? Object.keys(changes).sort()[0] : day);
+                  chooseDay(changes && browsing ? Object.keys(changes).sort()[0] : day);
                   setModal(null);
                   toast.success(changes ? "Timetable breaks saved." : "Timetable cleared. Manual hours restored.");
                 } }} />
@@ -2120,6 +2123,20 @@ export default function App() {
             {modal === "streak" && <Streak state={state}/>}
             {modal === "history" && <>
               <Recap state={state}/>
+              {pastLunches.length > 0 && (
+                <section className="detail-members">
+                  <h3>Past lunches</h3>
+                  <ul className="friend-rows past-lunches">
+                    {pastLunches.map(lobby => (
+                      <li key={lobby.id}>
+                        <span>{lobby.title}<small>{friendlyDate(lobby.date)} · {lobby.location}</small></span>
+                        <button className="button secondary" aria-label={`Open ${lobby.title}`}
+                          onClick={() => openDetails(lobby)}>Open</button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <button className="text-button" onClick={() => setModal("profile")}>Back to profile</button>
             </>}
             {modal === "profile" && (

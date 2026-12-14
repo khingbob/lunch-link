@@ -32,7 +32,7 @@ const service = process.env.EXPO_PUBLIC_LUNCH_URL || "http://" + host + ":5200";
 const useHungry = makeUseHungry({ useEffect, useState }, service);
 const useRooms = makeUseRooms({ useEffect, useRef, useState }, service, () => uuid.v4());
 
-const tabs = ["For you", "Search", "My lunches", "Profile"] as const;
+const tabs = ["For you", "Lunches", "Profile"] as const;
 type Tab = typeof tabs[number];
 const generateHex = (bytes: number) => uuid.v4().replace(/-/g, "").slice(0, bytes * 2);
 
@@ -51,13 +51,15 @@ function LunchLink() {
   const { state, setState, temporary } = useDemo();
   const { lobbies, preferences, friends, weeklyHours } = state;
   const [tab, setTab] = useState<Tab>("For you");
+  const [mineOnly, setMineOnly] = useState(false);
   const [form, setForm] = useState<"reunion" | "invite" | "history" | "streak" | "reminders" | "friends" | "matching" | "hungry" | "autopilot" | "roulette" | "host" | "preferences" | null>(null);
   const [noteId, setNoteId] = useState("");
   const [reunion, setReunion] = useState<ReturnType<typeof reunionDraft>>();
   const [selectedId, setSelectedId] = useState("");
   const [signing, setSigning] = useState(false);
   const [searchDay, setDay] = useState(dateKey);
-  const day = tab === "Search" ? searchDay : dateKey();
+  const browsing = tab === "Lunches" && !mineOnly;
+  const day = browsing ? searchDay : dateKey();
   const [venuesOpen, setVenuesOpen] = useState(false);
   const [exploring, setExploring] = useState(false);
   const [mood, setMood] = useState<Mood>();
@@ -91,7 +93,8 @@ function LunchLink() {
   const proposals = pilotSummary(state);
   const { pick, total } = lunchRound(matches, day, hours, passed);
   const feature = booking ?? pick?.lobby;
-  const results = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa, state.blind), matches, passed);
+  const found = browseOrder(searchLunches(lobbies, day, hours, query, activeMensa, state.blind), matches, passed);
+  const results = [...found.filter(attending), ...found.filter(l => !attending(l))];
   const mates = getPastLunchMates(lobbies, DEMO_USER.id);
 
   function back() {
@@ -117,8 +120,18 @@ function LunchLink() {
     setExploring(false);
     setEditingTime(false);
     if (next === "For you" && (!pick || day !== dateKey())) setPassed([]);
-    if (next === "Search" && tab !== "Search") setDay(dateKey());
+    if (next === "Lunches" && tab !== "Lunches") { setDay(dateKey()); setMineOnly(false); }
     setTab(next);
+  }
+  function browse() {
+    switchTab("Lunches");
+    setMineOnly(false);
+  }
+  function showLunches(mine: boolean) {
+    setMineOnly(mine);
+    setQuery("");
+    setEditingTime(false);
+    if (!mine) setDay(dateKey());
   }
   function open(lunch: Lobby) {
     setSelectedId(lunch.id);
@@ -148,7 +161,7 @@ function LunchLink() {
     setTab("For you");
   }
   function list(items: Lobby[]) {
-    return items.length === 0 ? <Text style={s.text}>{tab === "Search"
+    return items.length === 0 ? <Text style={s.text}>{browsing
       ? `No lunches found at ${venue.shortName}. Try another day, time or search.`
       : "Your next lunch will appear here."}</Text> : items.map(lunch => (
       <Pressable key={lunch.id} accessibilityRole="button" onPress={() => open(lunch)}
@@ -343,7 +356,8 @@ function LunchLink() {
         setForm(null);
         setDay(input.date);
         setPassed([]);
-        setTab("My lunches");
+        setTab("Lunches");
+        setMineOnly(true);
         open(created[0]);
       }}/>
   );
@@ -355,7 +369,7 @@ function LunchLink() {
         current={activeBreak(state, day)}
         timetable={{ saved: state.timetable, onApply: changes => {
           setState(withTimetable(state, changes));
-          if (changes && tab === "Search") setDay(Object.keys(changes).sort()[0]);
+          if (changes && browsing) setDay(Object.keys(changes).sort()[0]);
           setPassed([]);
           setEditingTime(false);
         } }}
@@ -403,11 +417,18 @@ function LunchLink() {
       </View>}
       {temporary && <Text style={s.note}>Storage unavailable. Changes last for this session.</Text>}
       <ScrollView key={tab} contentContainerStyle={s.body} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
-        {tab === "Search" && (
+        {tab === "Lunches" && (
+          <View style={s.inline}>
+            <View style={s.flex}><Action kind="outline" label="All lunches" selected={!mineOnly} press={() => showLunches(false)}/></View>
+            <View style={s.flex}><Action kind="outline" label={"My lunches" + (mine.length ? " · " + mine.length : "")}
+              selected={mineOnly} press={() => showLunches(true)}/></View>
+          </View>
+        )}
+        {browsing && (
           <>
             <View style={s.row}>
               <View style={s.stack}>
-                <Text style={s.h2}>{`Search · ${venue.shortName}`}</Text>
+                <Text style={s.h2}>{`Lunches · ${venue.shortName}`}</Text>
                 {days.length > 3 && <Text style={s.note}>{friendlyDate(day)} · Swipe dates below</Text>}
               </View>
               <Action label={hoursLabel(hours) + "  ▾"} press={() => setEditingTime("day")}/>
@@ -449,7 +470,7 @@ function LunchLink() {
                 <View style={s.inline}>
                   <Action kind="outline" label="Pass" press={() => {
                     setPassed([...passed, feature.id]);
-                    if (passed.length + 1 >= total) switchTab("Search");
+                    if (passed.length + 1 >= total) browse();
                   }}/>
                   <View style={s.flex}>
                     <Action kind="primary" label={feature.series ? "Choose dates" : "Join lunch"}
@@ -459,7 +480,7 @@ function LunchLink() {
                 <View style={s.row}>
                   <Action label="Details" press={() => open(feature)}/>
                   {!!passed.length && <Action label="Undo pass" press={undo}/>}
-                  <Action label="Skip to search" press={() => switchTab("Search")}/>
+                  <Action label="Skip to search" press={() => browse()}/>
                 </View>
               </>
             )}
@@ -475,12 +496,12 @@ function LunchLink() {
               <Action kind="primary" label="Browse all" press={() => {
                 applyDayBreak(null);
                 setQuery("");
-                switchTab("Search");
+                browse();
               }}/>
             </>}
           </>
         ))}
-        {tab === "Search" && (
+        {browsing && (
           <>
             <TextInput style={s.input} accessibilityLabel="Search lunches" placeholder="Topic, interest, name or language"
               placeholderTextColor="#65796b" value={query} onChangeText={setQuery}/>
@@ -488,7 +509,7 @@ function LunchLink() {
             {list(results)}
           </>
         )}
-        {tab === "My lunches" && <><Text style={s.title}>My lunches</Text>
+        {tab === "Lunches" && mineOnly && <>
           {proposals && <Action label={"Autopilot · " + proposals} press={() => setForm("autopilot")}/>}
           {list([...rooms.waiting, ...mine])}</>}
         {tab === "Profile" && (
