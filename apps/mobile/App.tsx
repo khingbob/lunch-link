@@ -564,7 +564,7 @@ function LunchLink({ startDemo }: { startDemo: () => void }) {
             <Action label="Lunch history" press={() => setForm("history")}/>
             {!isPresentation() && <Action label="Start presentation · 11:55" press={startDemo}/>}
             {!isPresentation() && <Action label="Sign out" press={() => { setState({ ...state, user: null }); switchTab("Home"); }}/>}
-            <Text style={s.note}>Demo account · Shared lunches use the demo server.</Text>
+            <Text style={s.note}>Demo account</Text>
           </>
         )}
       </ScrollView>

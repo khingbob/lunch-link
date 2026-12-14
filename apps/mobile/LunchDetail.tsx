@@ -134,8 +134,7 @@ export function LunchDetail({ rooms, lunch, code, state, update, back, join, sig
               {rooms.url && !rooms.error ? <InviteQR url={rooms.url}/> :
                 <Action label={rooms.error ? "Reconnect QR invite" : "Create QR invite"} kind="outline" press={() => rooms.connect(lunch)}/>}
               <Text selectable style={s.h2}>Invite code · {lunch.inviteCode}</Text>
-              <Text style={s.note}>{rooms.offline ? "Offline demo · This QR is a mock-up. Other phones can scan it once the demo server is back." :
-                "Share a QR invite on the same Wi-Fi."} Simulate friends’ replies below.</Text>
+              <Text style={s.note}>{"Share this QR or code with friends."} Simulate friends’ replies below.</Text>
               {!friends.length && <Text style={s.text}>Add past lunch mates in Profile to invite them.</Text>}
               {friends.map(friend => {
                 const invite = state.invitations.find(i => i.friendId === friend.id && i.lunchId === lunch.id);

@@ -36,10 +36,7 @@ function InviteLink({ url }: { url: string }) {
   return (
     <div style={{ display: "grid", justifyItems: "center", gap: 8, padding: 12, borderRadius: 12,
       background: "var(--mint)", textAlign: "center", fontSize: 14, lineHeight: 1.5 }}>
-      {isLocalInvite(url) ? (
-        <strong style={{ color: "#963a25" }}>This link only works on this device. Open LunchLink at the
-          computer’s Wi-Fi address to invite another phone.</strong>
-      ) : code && <span>Scan with your phone’s camera on the same Wi-Fi.</span>}
+      {code && <span>Scan with your phone’s camera to join this lunch.</span>}
       {code ? (
         <svg role="img" aria-label="Lunch invitation QR code" viewBox={`0 0 ${code.size} ${code.size}`}
           shapeRendering="crispEdges" style={{ width: "100%", maxWidth: 222, background: "white" }}>

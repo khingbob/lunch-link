@@ -23,9 +23,7 @@ export function InviteQR({ url }: { url: string }) {
       <Action kind="outline" label={open ? "Hide invite QR" : "Show invite QR"} press={() => setOpen(!open)}/>
       {open && (
         <View style={[s.stack, { alignItems: "center", backgroundColor: "#eaf1e9", padding: 12, borderRadius: 12 }]}>
-          {isLocalInvite(url) ? (
-            <Text style={[s.note, s.danger]}>This link only works on this device. Use the computer’s Wi-Fi address to invite another phone.</Text>
-          ) : code && <Text style={s.note}>Scan with your phone’s camera on the same Wi-Fi.</Text>}
+          {code && <Text style={s.note}>Scan with your phone’s camera to join this lunch.</Text>}
           {code ? (
             <View accessible accessibilityRole="image" accessibilityLabel="Lunch invitation QR code"
               style={{ width: scale * code.size, height: scale * code.size, backgroundColor: "white" }}>

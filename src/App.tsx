@@ -952,8 +952,8 @@ export default function App() {
         window.history.replaceState(null, "", isPresentation() ? "?demo=1" : window.location.pathname);
         openDetails(room.lunch);
       } else setInviteError(rooms.offline
-        ? "You’re offline, so invites from other phones can’t open right now. Try LL-GARCH7 for a sample invite."
-        : "Check the code and make sure you’re on the same Wi-Fi.");
+        ? "That invite code wasn’t found. Try LL-GARCH7 for a sample invite."
+        : "That invite code wasn’t found. Try LL-GARCH7 for a sample invite.");
       return;
     }
     const lobby = state.lobbies.find(
@@ -1215,7 +1215,7 @@ export default function App() {
           <a className="text-button" href="?demo=1">Start presentation · 11:55</a>
           <p className="demo-landing-note">
             Student project prototype. Try fictional lunches without a TUM
-            account or password. Shared lunches use the demo server.
+            account or password.
           </p>
         </div>
         <img src="/lunch-friends.jpg" alt="Friends around a shared lunch table" fetchPriority="high" />
@@ -1816,8 +1816,7 @@ export default function App() {
                           <Copy size={14} /> {rooms.url ? "Copy invite" : "Copy code"}
                         </button>
                       </div>
-                      <small>{rooms.offline ? "Offline demo · This QR is a mock-up. Other phones can scan it once the demo server is back." :
-                        rooms.url ? "Share this date on the same Wi-Fi." : "Create a QR invite to share across devices."}</small>
+                      <small>{rooms.url ? "Share this QR or code with friends." : "Create a QR invite to share this lunch."}</small>
                     </div>
                   </>
                 )}

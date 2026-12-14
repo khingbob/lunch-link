@@ -21,7 +21,6 @@ export function Chat({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
   }
   return <section className="lunch-chat">
     <p className="muted-note">Only attendees can read this chat. Use it to agree where to meet. It closes 15 minutes after the start.</p>
-    {rooms.offline && <p className="offline-note" role="status">Offline demo · Sample messages on this device. Replies are simulated until the demo server is back.</p>}
     <div role="log" aria-label="Group chat" ref={log}>
       {messages?.length ? messages.map((message, index) =>
         <p key={index}><strong>{message.name}</strong> <small>{new Date(message.at).toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" })}</small>

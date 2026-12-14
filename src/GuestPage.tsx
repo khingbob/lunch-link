@@ -49,7 +49,7 @@ export function GuestPage({ token }: { token: string }) {
         setError("");
       } else throw new Error();
     } catch {
-      if (pending.current === controller) setError("Can’t reach LunchLink. Check your Wi-Fi and try again.");
+      if (pending.current === controller) setError("Something went wrong. Please try again.");
     } finally {
       clearTimeout(timeout);
       if (pending.current === controller) {

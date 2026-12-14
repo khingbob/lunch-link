@@ -18,7 +18,6 @@ export function Chat({ lunch, rooms }: { lunch: Lobby; rooms: Rooms }) {
     }}/>
     {open && (closed ? <Text style={s.note}>This chat closed 15 minutes after the start.</Text> : <>
       <Text style={s.note}>Only attendees can read this chat. Use it to agree where to meet. It closes 15 minutes after the start.</Text>
-      {rooms.offline && <Text style={s.note}>Offline demo · Sample messages on this device. Replies are simulated until the demo server is back.</Text>}
       <ScrollView nestedScrollEnabled ref={list} style={{ maxHeight: 200 }} onContentSizeChange={() => list.current?.scrollToEnd()}>
         {rooms.reply?.messages.map((message, index) => <Text style={s.text} key={index}>
           <Text style={{ fontWeight: "700" }}>{message.name} · </Text>{message.text}

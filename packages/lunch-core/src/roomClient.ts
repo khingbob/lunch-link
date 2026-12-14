@@ -6,7 +6,9 @@ import { createRooms } from "./roomStore";
 // When the demo server can't be reached (no Wi-Fi, or a static deployment without it), the same
 // room logic runs on this device instead. Chats get a sample thread and fictional replies, so the
 // chat, invite and guest screens still open. Nothing is shared with other devices in this mode.
-let local = false;
+// The demo needs no network: everything runs on this device.
+const ALWAYS_LOCAL = true;
+let local = ALWAYS_LOCAL;
 let stores: Partial<Record<"live" | "presentation", ReturnType<typeof createRooms>>> = {};
 
 function store() {
@@ -21,7 +23,7 @@ function store() {
 export function offlineRooms() { return local; }
 
 /** Test hook: forget the offline store and probe the server again. */
-export function resetOfflineRooms() { local = false; stores = {}; }
+export function resetOfflineRooms() { local = ALWAYS_LOCAL; stores = {}; }
 
 export type Reply<T> = { ok: boolean; data: T & { error?: string; expired?: boolean } };
 
